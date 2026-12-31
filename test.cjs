@@ -11,7 +11,8 @@ assert.strictEqual(Songs.SONGS.length, 4, 'Expected 4 songs')
 for (const song of Songs.SONGS) {
   assert.ok(song.bpm >= 90 && song.bpm <= 160, `${song.id} bpm out of range`)
   assert.ok(song.durationMs >= 45000, `${song.id} duration too short`)
-  assert.ok(song.musicEvents.length > 200, `${song.id} musicEvents too few`)
+  assert.ok(song.audioUrl && song.grid.length > 200 && song.grid.length === song.strength.length)
+  assert.ok(require('fs').statSync(require('path').join(__dirname,song.audioUrl)).size > 100000)
   assert.ok(song.gogoRanges.length === 2, `${song.id} should have 2 Go-Go ranges`)
 
   const counts = {}
@@ -25,6 +26,9 @@ for (const song of Songs.SONGS) {
       assert.ok(note.time >= 0 && note.time <= song.durationMs, `Note time out of bounds in ${song.id}:${diff}`)
       assert.ok(note.time >= prevTime, `Non-monotonic note time in ${song.id}:${diff}`)
       assert.ok(note.time >= rollEnd, `Note overlaps active roll in ${song.id}:${diff}`)
+      assert.ok(note.time - prevTime >= 165, 'Overlapping taps')
+      assert.strictEqual(song.grid[note.beat],note.time)
+      if(note.type!=='roll') assert.ok(song.strength[note.beat]>0,'Tap in a rest')
       prevTime = note.time
       if (note.type === 'roll') {
         assert.ok(note.endTime > note.time + 200, `Invalid roll duration in ${song.id}:${diff}`)
@@ -35,7 +39,7 @@ for (const song of Songs.SONGS) {
     counts[diff] = chart.length
   }
   assert.ok(counts.easy < counts.normal && counts.normal < counts.hard, `${song.id} density should increase: ${JSON.stringify(counts)}`)
-  console.log(`  OK ${song.id} (${song.title}, ${song.bpm} BPM, ${Math.round(song.durationMs / 1000)}s): easy=${counts.easy}, normal=${counts.normal}, hard=${counts.hard}, musicEvents=${song.musicEvents.length}`)
+  console.log(`  OK ${song.id} (${song.title}, ${song.bpm} BPM, ${Math.round(song.durationMs / 1000)}s): easy=${counts.easy}, normal=${counts.normal}, hard=${counts.hard}, grid=${song.grid.length}`)
 }
 
 console.log('\n=== 2. Validating Engine Judgment Windows & Scoring ===')
@@ -96,14 +100,16 @@ console.log('  OK Great/Good/Miss/WrongColor/EasySoft/Arcade/GoGo/BigBonus/Roll 
 
 console.log('\n=== 3. Validating Auto-Play Full AP Clear Across All 4 Songs ===')
 for (const song of Songs.SONGS) {
-  const auto = Engine.createSession(song, 'hard', { autoPlay: true })
+  for (const diff of ['easy','normal','hard']) {
+  const auto = Engine.createSession(song, diff, { autoPlay: true })
   for (let t = 0; t <= song.durationMs + 200; t += 20) auto.update(t)
   const sum = auto.getSummary()
   assert.strictEqual(sum.miss, 0, `${song.id} auto-play missed notes`)
   assert.strictEqual(sum.allGreat, true, `${song.id} auto-play should achieve All Great`)
   assert.strictEqual(sum.grade, 'S', `${song.id} auto-play should get S`)
   assert.strictEqual(sum.passed, true, `${song.id} auto-play should pass`)
-  console.log(`  OK ${song.id}: score=${sum.score}, grade=${sum.grade}, great=${sum.great}/${sum.totalNotes}, rollHits=${sum.rollHits}, soul=${sum.soul}%`)
+  console.log(`  OK ${song.id}/${diff}: score=${sum.score}, grade=${sum.grade}, great=${sum.great}/${sum.totalNotes}, rollHits=${sum.rollHits}, soul=${sum.soul}%`)
+  }
 }
 
 console.log('\nALL TESTS PASSED!')

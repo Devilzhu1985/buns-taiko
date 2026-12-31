@@ -1,65 +1,24 @@
 'use strict'
-const CACHE = 'bunstaiko-v1.0.1'
-const FILES = [
-  './',
-  './index.html',
-  './style.css',
-  './songs.js',
-  './engine.js',
-  './audio.js',
-  './art.js',
-  './app.js',
-  './manifest.webmanifest',
-  './icon-192.png',
-  './icon-512.png',
-  './docs/play.png',
-  './assets/diver-q.webp',
-  './assets/cherry-q.webp',
-  './assets/drummer-taiko.png',
-  './assets/cherry-cheer.png',
-  './assets/bg-matsuri.webp',
-  './assets/bg-candy.webp',
-  './assets/bg-neon.webp',
-  './assets/bg-forest.webp'
-]
-
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())
-  )
-})
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  )
-})
-
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return
-  const url = new URL(event.request.url)
-  const isCode = event.request.mode === 'navigate' || /\.(html|js|css|webmanifest)$/i.test(url.pathname)
-
-  if (isCode) {
-    // Network-first for app shell & code so mobile users always pick up fixes immediately
-    event.respondWith(
-      fetch(event.request)
-        .then(res => {
-          if (res && res.ok) {
-            const copy = res.clone()
-            caches.open(CACHE).then(c => c.put(event.request, copy)).catch(() => {})
-          }
-          return res
-        })
-        .catch(() => caches.match(event.request))
-    )
-    return
-  }
-
-  // Cache-first for static art & images
-  event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
-  )
+const CACHE='bunstaiko-v1.1.0'
+const FILES=['./','./index.html','./style.css','./songs.js','./audio.js','./engine.js','./app.js','./art.js',
+  './manifest.webmanifest','./icon-192.png','./icon-512.png','./docs/play.png',
+  './assets/poster.webp','./assets/cast.webp','./assets/stages.webp','./assets/cherry-q.webp',
+  ...['matsuri.mp3','candy.mp3','neon.mp3','forest.mp3','ka.wav','don.wav','ka2.wav','don2.wav']
+    .map(file=>'./assets/audio/'+file)]
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(CACHE)
+  await cache.addAll(FILES.map(path=>new Request(path,{cache:'reload'})))
+  await self.skipWaiting()
+})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  for(const k of await caches.keys())if(k.startsWith('bunstaiko-')&&k!==CACHE)await caches.delete(k)
+  await self.clients.claim()
+})()))
+self.addEventListener('fetch',e=>{
+  const req=e.request
+  if(req.method!=='GET'||!req.url.startsWith(self.registration.scope))return
+  e.respondWith((async()=>{
+    const cache=await caches.open(CACHE)
+    return await cache.match(req,{ignoreSearch:true})||fetch(req)
+  })())
 })

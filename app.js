@@ -8,7 +8,6 @@
   const $ = id => document.getElementById(id)
 
   const menuScreen = $('menu-screen')
-  const menuBg = $('menu-bg')
   const songGrid = $('song-grid')
   const diffGroup = $('diff-group')
   const btnAuto = $('btn-auto')
@@ -47,7 +46,7 @@
     bgmVol: 78,
     sfxVol: 92,
     offsetMs: 0,
-    reducedMotion: false,
+    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     records: {}
   }
 
@@ -69,6 +68,37 @@
   const save = loadSave()
   Audio.setVolumes(save.bgmVol / 100, save.sfxVol / 100)
   stage.setReducedMotion(save.reducedMotion)
+  document.body.classList.toggle('reduce',save.reducedMotion)
+  let previewTimer,noticeTimer,request=0,timings=[],previewing=''
+  function message(text){
+    clearTimeout(noticeTimer)
+    $('notice').textContent=text;$('notice').hidden=false
+    noticeTimer=setTimeout(()=>$('notice').hidden=true,3500)
+  }
+  function stopPreview(){
+    clearTimeout(previewTimer)
+    previewing=''
+    if(phase==='menu') Audio.stopSong()
+    for(const el of songGrid.querySelectorAll('.preview.on'))el.classList.remove('on')
+  }
+  async function preview(s){
+    const stop=previewing===s.id
+    stopPreview()
+    if(stop)return
+    save.selectedSong=s.id;previewing=s.id
+    persist();renderMenu()
+    try{
+      if(await Audio.startSong(s,{preview:true})) previewTimer=setTimeout(stopPreview,11100)
+    }catch{if(phase==='menu'){stopPreview();message('试听加载失败，请检查网络或重新打开游戏。')}}
+  }
+  const padTimers=new WeakMap()
+  function tapPad(color,side){
+    const pad=document.querySelector('.pad-btn[data-color="'+color+'"][data-side="'+side+'"]')
+    if(!pad)return
+    clearTimeout(padTimers.get(pad))
+    pad.classList.add('pressed')
+    padTimers.set(pad,setTimeout(()=>pad.classList.remove('pressed'),92))
+  }
 
   let phase = 'menu' // menu | playing | paused | result
   let session = null
@@ -83,42 +113,27 @@
 
   function renderMenu() {
     const activeSong = getSong(save.selectedSong)
-    menuBg.style.backgroundImage = `url("${activeSong.bg}")`
-
-    btnAuto.textContent = `自动观摩：${save.autoPlay ? '开' : '关'}`
     btnAuto.classList.toggle('active', save.autoPlay)
-    btnAndroid.textContent = window.androidVersion ? `检查更新 v${window.androidVersion}` : '下载安卓版'
-    btnPlay.textContent = `▶ 开始敲鼓 · ${activeSong.title}`
-
-    songGrid.innerHTML = ''
+    btnAuto.setAttribute('aria-pressed',String(save.autoPlay))
+    btnAndroid.querySelector('span').textContent=window.androidVersion?'检查更新':'安卓版'
+    btnAndroid.setAttribute('aria-label',window.androidVersion?'检查更新':'下载安卓版')
+    btnPlay.textContent=save.autoPlay?'开始观摩':'开始敲鼓'
+    songGrid.innerHTML=''
     for (const s of SONGS) {
-      const rec = save.records[recKey(s.id, save.selectedDiff)]
-      const isSelected = s.id === save.selectedSong
-      const card = document.createElement('button')
-      card.type = 'button'
-      card.className = `song-card${isSelected ? ' selected' : ''}`
-      card.style.setProperty('--card-accent', s.accent)
-      card.innerHTML = `
-        <img class="song-thumb" src="${s.bg}" alt="${s.subtitle}">
-        <span class="song-badge">${s.bpm} BPM</span>
-        ${rec ? `<span class="song-grade-pill">${rec.grade}${rec.fullCombo ? ' ★' : ''}</span>` : ''}
-        ${isSelected ? `<span class="song-selected-tag">已选</span>` : ''}
-        <div class="song-body">
-          <div class="song-title">${s.title}</div>
-          <div class="song-sub">${s.subtitle} · ${s.genre}</div>
-          <div class="song-meta">
-            <span>${'★'.repeat(s.difficultyStars[save.selectedDiff] || 2)}</span>
-            <span>${rec ? `最高 ${rec.score.toLocaleString()}` : '未挑战'}</span>
-          </div>
-        </div>
-      `
-      card.addEventListener('click', () => {
-        Audio.unlock()
-        Audio.playCue('select')
-        save.selectedSong = s.id
-        persist()
-        renderMenu()
-      })
+      const rec=save.records[recKey(s.id,save.selectedDiff)]
+      const selected=s.id===save.selectedSong
+      const card=document.createElement('div')
+      card.className='song-card'+(selected?' selected':'')
+      const pos=(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
+      const dur=Math.round(s.durationMs/1000)
+      card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
+        <span class="artwork" style="background-position:${pos}"><b>0${s.index+1}</b></span>
+        <span class="song-info"><span class="song-title">${s.title}</span>
+          <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · 1:${String(dur-60).padStart(2,'0')}</span>
+          ${rec?'<span class="record">'+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
+        </span></button><button class="preview${previewing===s.id?' on':''}" title="试听 / 停止" aria-label="试听 ${s.title}"><i></i></button>`
+      card.querySelector('.song-main').onclick=()=>preview(s)
+      card.querySelector('.preview').onclick=()=>preview(s)
       songGrid.appendChild(card)
     }
 
@@ -127,6 +142,7 @@
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
+      btn.setAttribute('aria-pressed',String(save.selectedDiff===d.id))
       btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 音符</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
@@ -142,6 +158,8 @@
   function updateHUD() {
     if (!session) return
     const st = session.state
+    if(st.lastHUD===st.score+'-'+st.miss)return
+    st.lastHUD=st.score+'-'+st.miss
     const done = st.great + st.good + st.miss
     const acc = done > 0 ? ((st.great + st.good * 0.5) / done) * 100 : 100
     hudScore.textContent = st.score.toLocaleString()
@@ -159,7 +177,7 @@
     if (!ev) return
     if (ev.kind === 'bigBonus') {
       stage.triggerHitVisual(ev.color || colorHint, 'bigBonus', true)
-      Audio.playHit(ev.color === 'ka' ? 'bigKa' : 'bigDon')
+
       return
     }
     if (ev.kind === 'roll') {
@@ -170,7 +188,8 @@
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
       stage.triggerHitVisual(col, ev.kind, big)
-      if (save.autoPlay) Audio.playHit(big ? (col === 'ka' ? 'bigKa' : 'bigDon') : col)
+      if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
+      if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       const milestone = Math.floor(ev.combo / 25)
       if (milestone > prevComboMilestone && ev.combo >= 25) {
         prevComboMilestone = milestone
@@ -184,23 +203,19 @@
     }
   }
 
-  function performStrike(color, side) {
+  function performStrike(color, side, stamp) {
     if (phase !== 'playing' || !session) return
     Audio.unlock()
-    const pad = document.querySelector(`.pad-btn[data-color="${color}"][data-side="${side}"]`)
-    if (pad) {
-      pad.classList.add('pressed')
-      setTimeout(() => pad.classList.remove('pressed'), 85)
-    }
-
-    const songMs = Audio.getSongTimeMs()
-    const ev = session.hit(color, songMs)
+    tapPad(color,side)
+    stage.strike(side,false)
+    const songMs=Audio.getSongTimeMs(stamp)
+    const ev=save.autoPlay?null:session.hit(color,songMs)
     const isBigHit = ev && ev.note && isBig(ev.note.type)
     if (ev && ev.kind === 'roll') Audio.playHit('roll')
-    else if (isBigHit) Audio.playHit(color === 'ka' ? 'bigKa' : 'bigDon')
+    else if (isBigHit || ev?.kind==='bigBonus') Audio.playHit(color === 'ka' ? 'bigKa' : 'bigDon')
     else Audio.playHit(color)
 
-    try { if (navigator.vibrate) navigator.vibrate(10) } catch {}
+    try { if (!save.reducedMotion && navigator.vibrate && ev?.kind==='great') navigator.vibrate(isBigHit?18:7) } catch {}
     handleJudgmentEvent(ev, color)
     updateHUD()
   }
@@ -259,6 +274,8 @@
     buddy.style.backgroundImage = 'url("./assets/cherry-q.webp")'
     buddy.style.backgroundPosition = sum.passed ? '50% 100%' : '100% 100%'
 
+    const mean=Math.round(timings.reduce((s,v)=>s+v,0)/Math.max(1,timings.length))
+    $('timing-summary').textContent=timings.length?'命中平均偏差 · '+(mean===0?'正拍':(mean>0?'慢 ':'快 ')+Math.abs(mean)+' ms'):''
     resultModal.classList.remove('hidden')
   }
 
@@ -269,32 +286,75 @@
 
     const songMs = Audio.getSongTimeMs()
     const events = session.update(songMs)
-    if (session.state.gogo && !prevGogo) Audio.playCue('gogo')
+    if (session.state.gogo && !prevGogo) {Audio.playCue('gogo');stage.celebrate('热演')}
     prevGogo = session.state.gogo
 
     for (const ev of events) {
+      if(save.autoPlay){
+        const col=ev.color||window.BunsEngine.noteColor(ev.note.type)
+        const side=(session.state.combo+session.state.rollHits)%2?'L':'R'
+        tapPad(col,side)
+        stage.strike(side,isBig(ev.note.type))
+      }
       handleJudgmentEvent(ev, ev.color)
-      if (save.autoPlay && ev.kind === 'roll') Audio.playHit('roll')
+
     }
     updateHUD()
+    $('progress').style.transform='scaleX('+Math.max(0,songMs/session.state.song.durationMs)+')'
     stage.draw(session.state.song, session.state, songMs, dt, 'playing')
 
     if (session.state.finished) {
-      finishSong()
+      const result=session.getSummary()
+      if(save.reducedMotion){finishSong();return}
+      phase='finale'
+      const endAt=now+1050
+      if(result.passed)stage.celebrate(result.fullCombo?'全连':'过关')
+      else stage.triggerHitVisual('don','miss')
+      function finale(frame){
+        const elapsed=Math.min(.05,(frame-lastFrameMs)/1000)
+        stage.draw(session.state.song,session.state,songMs,elapsed)
+        lastFrameMs=frame
+        if(frame<endAt)rafId=requestAnimationFrame(finale)
+        else finishSong()
+      }
+      rafId=requestAnimationFrame(finale)
       return
     }
     rafId = requestAnimationFrame(loop)
   }
 
-  function startGame() {
-    Audio.unlock()
+  async function startGame() {
+    if(phase==='loading')return
+    stopPreview()
+    const id=++request
+    if(rafId)cancelAnimationFrame(rafId)
+    phase='loading'
+    menuScreen.inert=true
+    pauseModal.inert=true
+    resultModal.inert=true
+    btnPlay.textContent='乐队准备中…'
+    btnPlay.disabled=true
+    $('notice').hidden=true
+    timings=[]
     const song = getSong(save.selectedSong)
     const speed = Number(speedSelect.value) || 1.0
     session = createSession(song, save.selectedDiff, {
-      offsetMs: save.offsetMs,
+      offsetMs: save.autoPlay?0:save.offsetMs*speed,
       autoPlay: save.autoPlay,
       judgeMode: save.judgeMode
     })
+    try{
+      const started=await Audio.startSong(song,{speed,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      if(!started||id!==request)return
+    }catch{
+      if(id===request){backToMenu();message('音乐未就绪，请确认网络与声音权限，再点开始。')}
+      return
+    }finally{
+      btnPlay.disabled=false
+      menuScreen.inert=pauseModal.inert=resultModal.inert=false
+    }
+    if(document.hidden){backToMenu();return}
+    stage.reset()
     prevGogo = false
     prevComboMilestone = 0
 
@@ -310,8 +370,6 @@
     updateHUD()
 
     phase = 'playing'
-    // Start synchronously inside user gesture so iOS Safari / WeChat / WebView unlock cleanly
-    Audio.startSong(song, { speed })
     lastFrameMs = performance.now()
     if (rafId) cancelAnimationFrame(rafId)
     rafId = requestAnimationFrame(now => {
@@ -359,6 +417,7 @@
   }
 
   function backToMenu() {
+    request++
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.stopSong()
     phase = 'menu'
@@ -372,6 +431,7 @@
   // Controls binding
   btnShare.addEventListener('click', () => {
     Audio.unlock()
+    stopPreview()
     if (window.androidVersion) {
       location.href = 'bunstaiko://share-qr'
       return
@@ -424,10 +484,43 @@
   }
   btnSettings.addEventListener('click', () => {
     Audio.unlock()
+    stopPreview()
     syncSettingsUI()
     settingsModal.classList.remove('hidden')
   })
+  const calibrate=$('calibrate')
+  let clock=null, taps=[], ticking=false, timer=0, generation=0
+  function stopCalibration(){
+    generation++;clearTimeout(timer);Audio.endCalibration()
+    clock=null;ticking=false
+    calibrate.textContent='跟拍校准'
+  }
+  function recordTap(){
+    if(!clock)return
+    const ms=clock(), beat=Math.round(ms/500)
+    if(beat<0||beat>15||taps.some(x=>x.beat===beat))return
+    if(beat>0)taps.push({beat,delta:ms-500*beat})
+    calibrate.textContent='继续跟拍 · '+taps.length+' / 8'
+    if(taps.length>=8){
+      const delta=taps.map(x=>x.delta).sort((a,b)=>a-b)
+      save.offsetMs=Math.max(-220,Math.min(220,Math.round((delta[3]+delta[4])/10)*5))
+      stopCalibration();persist();syncSettingsUI()
+      calibrate.textContent='已校准 '+save.offsetMs+' ms · 重测'
+    }
+  }
+  calibrate.onclick=async()=>{
+    if(ticking){recordTap();return}
+    const i=++generation
+    ticking=true;taps=[]
+    calibrate.textContent='听木击声，跟着点这里'
+    try{
+      const elapsed=await Audio.calibration()
+      if(i!==generation)return
+      clock=elapsed;timer=setTimeout(stopCalibration,8700)
+    }catch{stopCalibration();calibrate.textContent='音频未就绪 · 重试'}
+  }
   $('btn-close-settings').addEventListener('click', () => {
+    stopCalibration()
     settingsModal.classList.add('hidden')
     persist()
   })
@@ -452,6 +545,7 @@
   optReduced.addEventListener('change', () => {
     save.reducedMotion = optReduced.checked
     stage.setReducedMotion(save.reducedMotion)
+    document.body.classList.toggle('reduce',save.reducedMotion)
   })
 
   // Multi-touch zero-latency drum pads (pointerdown + touchstart fallback for older WebViews)
@@ -460,18 +554,18 @@
       btn.addEventListener('pointerdown', e => {
         e.preventDefault()
         Audio.unlock()
-        performStrike(btn.dataset.color, btn.dataset.side)
+        performStrike(btn.dataset.color, btn.dataset.side,e.timeStamp)
       })
     } else {
       btn.addEventListener('touchstart', e => {
         e.preventDefault()
         Audio.unlock()
-        performStrike(btn.dataset.color, btn.dataset.side)
+        performStrike(btn.dataset.color, btn.dataset.side,e.timeStamp)
       }, { passive: false })
       btn.addEventListener('mousedown', e => {
         e.preventDefault()
         Audio.unlock()
-        performStrike(btn.dataset.color, btn.dataset.side)
+        performStrike(btn.dataset.color, btn.dataset.side,e.timeStamp)
       })
     }
   })
@@ -480,18 +574,19 @@
   window.addEventListener('keydown', e => {
     if (e.repeat) return
     const k = e.key.toLowerCase()
+    if(ticking && k===' '){e.preventDefault();recordTap();return}
     if (k === 'escape') {
       if (phase === 'playing') pauseGame()
       else if (phase === 'paused') resumeGame()
-      else if (!settingsModal.classList.contains('hidden')) settingsModal.classList.add('hidden')
+      else if (!settingsModal.classList.contains('hidden')) $('btn-close-settings').click()
       else if (!shareModal.classList.contains('hidden')) shareModal.classList.add('hidden')
       return
     }
     if (phase !== 'playing') return
-    if (k === 'd' || k === 'arrowleft') { e.preventDefault(); performStrike('ka', 'L') }
-    else if (k === 'f' || k === 'arrowdown') { e.preventDefault(); performStrike('don', 'L') }
-    else if (k === 'j' || k === 'arrowup') { e.preventDefault(); performStrike('don', 'R') }
-    else if (k === 'k' || k === 'arrowright') { e.preventDefault(); performStrike('ka', 'R') }
+    if (k === 'd' || k === 'arrowleft') { e.preventDefault(); performStrike('ka', 'L',e.timeStamp) }
+    else if (k === 'f' || k === 'arrowdown') { e.preventDefault(); performStrike('don', 'L',e.timeStamp) }
+    else if (k === 'j' || k === 'arrowup') { e.preventDefault(); performStrike('don', 'R',e.timeStamp) }
+    else if (k === 'k' || k === 'arrowright') { e.preventDefault(); performStrike('ka', 'R',e.timeStamp) }
   })
 
   window.addEventListener('resize', () => {
@@ -504,6 +599,7 @@
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && phase === 'playing') pauseGame()
+    if(document.hidden && phase==='menu'){stopPreview();stopCalibration()}
   })
 
   // Callback invoked by Android WebView after injecting window.androidVersion
@@ -512,8 +608,12 @@
   }
 
   // Register SW safely only over http/https (never throws on file://)
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {})
+  if (!window.BunsEmbedded && location.hostname!=='appassets.androidplatform.net' && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    const updating=!!navigator.serviceWorker.controller
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(updating&&phase==='menu'&&!previewing&&!ticking&&settingsModal.classList.contains('hidden')&&shareModal.classList.contains('hidden')) location.reload()
+    },{once:true})
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(() => {})
   }
 
   renderMenu()

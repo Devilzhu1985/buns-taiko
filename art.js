@@ -176,525 +176,223 @@
     return img
   }
 
-  const ASSETS = {
-    drummer: loadImg('./assets/drummer-taiko.png'),
-    cheer: loadImg('./assets/cherry-cheer.png'),
-    buddySheet: loadImg('./assets/cherry-q.webp'),
-    bgs: {}
+  const scene=loadImg('./assets/stages.webp'), cast=loadImg('./assets/cast.webp')
+  const ink='#14152d', cream='#fff3cd', gold='#ffd047'
+  function createStage(canvas){
+    const c=canvas.getContext('2d',{alpha:false})
+    const bg=document.createElement('canvas')
+    let W=0,H=0,D=1,top=0,L=0,Y=0,X=0,R=0,track=0,cached=-1
+    let reduced=false,last=null,hit=0,side='L',both=false,party=0,banner='',dust=[],fly=[],gogo=false
+    function reset(){last=null;hit=party=0;dust=[];fly=[];banner='';cached=-1}
+    function resize(){
+      const r=canvas.getBoundingClientRect()
+      if(!r.width||!r.height)return
+      W=Math.round(r.width);H=Math.round(r.height)
+      D=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2400000/(W*H)))
+      canvas.width=bg.width=Math.round(W*D);canvas.height=bg.height=Math.round(H*D)
+      c.setTransform(D,0,0,D,0,0);c.lineJoin='round'
+      L=Math.min(H*.43,Math.max(88,Math.min(H*.316,192)))
+      top=H-L;Y=top+L*.48;X=Math.max(51,Math.min(W*.158,L*1.34))
+      cached=-1;dust=[];fly=[]
+    }
+    function label(txt,x,y,size,fill=cream,outline=ink,weight=900){
+      c.font=weight+' '+size+'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif'
+      c.textAlign='center';c.textBaseline='middle';c.lineWidth=Math.max(2,size*.16)
+      if(outline){c.strokeStyle=outline;c.strokeText(txt,x,y)}
+      c.fillStyle=fill;c.fillText(txt,x,y)
+    }
+    function scenery(song){
+      if(cached!==song.index&&scene.naturalWidth){
+        const b=bg.getContext('2d')
+        b.setTransform(D,0,0,D,0,0)
+        const w=scene.naturalWidth/2,h=scene.naturalHeight/2
+        const scale=Math.max(W/(w-6),top/(h-6))
+        const sw=W/scale,sh=top/scale
+        b.drawImage(scene,(song.index%2)*w+(w-sw)/2,Math.floor(song.index/2)*h+(h-sh)*.43,sw,sh,0,0,W,top+1)
+        const shade=b.createLinearGradient(0,0,0,top)
+        shade.addColorStop(0,'#10112838');shade.addColorStop(.58,'#11152d08');shade.addColorStop(1,'#130d31a6')
+        b.fillStyle=shade;b.fillRect(0,0,W,top);cached=song.index
+      }
+      if(cached===song.index)c.drawImage(bg,0,0,W,H)
+      else {c.fillStyle=ink;c.fillRect(0,0,W,H)}
+    }
+    function sparkle(x,y,n,power=1,colors=[gold,cream,'#ff593b','#56f5fa','#ff82a1'],firework=false){
+      if(reduced)return
+      const unit=clamp(W/800,.64,1.4)
+      for(let i=0;i<n;i++){
+        const a=i/n*TAU+Math.random()*.2
+        const speed=(Math.random()*.65+.4)*power*unit
+        dust.push({x,y,vx:Math.cos(a)*speed*280,vy:(Math.sin(a)*310-100)*speed,
+          size:(3+Math.random()*5)*unit,age:0,life:(.26+.3*Math.random())*(firework?1.6:1),
+          color:colors[i%colors.length],rot:a,star:i%4===0,firework})
+      }
+      if(dust.length>144)dust.splice(0,dust.length-144)
+    }
+    function strike(hand,strong){side=hand;hit=1;both=strong}
+    function celebrate(n){
+      banner=typeof n==='number'?n+' 连击！':n+'！'
+      party=1
+      sparkle(W*.13,top*.36,35,1.2,undefined,true)
+      sparkle(W*.87,top*.36,35,1.2,undefined,true)
+    }
+    function triggerHitVisual(color,kind,big){
+      last={color,kind,big,age:0}
+      if(kind==='miss')return
+      both=both||big
+      const tone=color==='ka'?'#39deff':'#ff5327'
+      sparkle(X,Y,kind==='roll'?6:big?30:kind==='great'?17:9,big?1.26:.82,[tone,gold,cream,cream])
+      if(!reduced && kind!=='roll')fly.push({color,age:0})
+    }
+    function sprite(col,row,x,y,size,mirror=false){
+      if(!cast.naturalWidth)return
+      const w=cast.naturalWidth/3,h=cast.naturalHeight/2
+      c.save();c.translate(x,y);if(mirror)c.scale(-1,1)
+      c.drawImage(cast,col*w+1,row*h+1,w-2,h-2,-size*.5,-size,size,size)
+      c.restore()
+    }
+    function showStage(song,s,t,pulse){
+      const bad=last?.kind==='miss' && last.age<.52
+      const heroSize=Math.min(top*.87,W*.49,435)
+      const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
+      const left=W*.5-dx,right=W*.5+dx
+      if(!reduced && (gogo||party>.2)){
+        c.save();c.globalAlpha=(.065+.06*pulse)*(party>0?1.55:1)
+        c.translate(W*.5,top*.51);c.rotate(t*.00012)
+        c.fillStyle=gold
+        for(let j=0;j<20;j++){
+          c.rotate(Math.PI/10);c.beginPath();c.moveTo(0,0);c.lineTo(W*1.5,0);c.lineTo(W*1.5,W*.17);c.fill()
+        }c.restore()
+      }
+      const h=hit>.28
+      const base=top+heroSize*.035
+      sprite(h?(both?2:1):0,0,left,base,heroSize,h&&side==='L')
+      const bounce=reduced?0:(pulse*.06+hit*.04)*heroSize
+      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,top-bounce,heroSize*.93)
+      const comboSize=Math.min(top*.27,W*(s.combo>=100?.096:.132),116)
+      const cy=top*.48, mid=W/2
+      const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
+      if(t<song.grid[8]){
+        label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
+        label('准备',mid,cy+comboSize*.83,comboSize*.32,cream)
+      }else if(s.combo>0 || s.autoPlay){
+        const scale=reduced?1:1+.19*Math.pow(hit,3)
+        label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
+        label(gogo?'热演 ×1.2':'连 击',mid,cy+comboSize*.77,Math.max(11,comboSize*.31),gold)
+      }else if(bad)label('再来！',mid,cy,comboSize*.54,cream)
+      if(party>0){
+        c.save();c.translate(mid,top*.17);c.rotate(-.06)
+        const f=Math.min(top*.131,W*.065)*Math.min(1,party*5)
+        if(f>1)label(banner,0,0,f,gold)
+        c.restore()
+      }
+      if(h&&!reduced && !bad){
+        c.save();c.globalAlpha=hit
+        c.translate(left+(both?0:side==='L'?-1:1)*heroSize*.073,top-heroSize*.29)
+        star(c,0,0,heroSize*.21*(1-hit*.53),10,.35)
+        c.fillStyle='#fff4ac';c.fill();c.restore()
+      }
+    }
+    function trackView(song,s,t,pulse){
+      const frame=gogo?gold:'#ffd691'
+      const line=clamp(L*.037,2,7)
+      c.fillStyle=ink;c.fillRect(0,top,W,L)
+      c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
+      c.fillStyle=gogo?'#47172c':'#21233e'
+      c.fillRect(0,Y-R*1.16,W,2.32*R)
+      const xAt=ms=>X+(ms-t)*track
+      c.fillStyle='#fff4df30'
+      for(let i=0;i<song.grid.length;i+=2){
+        const x=xAt(song.grid[i]);if(x<0)continue
+        if(x>W)break
+        if(i%8===0)c.fillRect(x-1,Y-R*1.21,2,R*2.42)
+        else {circle(c,x,Y,2,'#ffeeb461')}
+      }
+      const ok=last && last.kind!=='miss'
+      const glow=ok?clamp(1-last.age/.21,0,1):0
+      const color=last?.color==='ka'?'#29cfff':'#ff5644'
+      circle(c,X,Y,R*1.18,'#0d0e23',ok&&glow?color:frame,Math.max(2,R*.12))
+      circle(c,X,Y,R*.91,glow>0?color+'84':'#353453',cream,2)
+      circle(c,X,Y,R*.22,cream)
+      if(!reduced && pulse>.02){
+        c.globalAlpha=pulse*.7;circle(c,X,Y,R*(1.17+(1-pulse)*.32),null,gold,3);c.globalAlpha=1
+      }
+      if(glow>0&&!reduced){
+        c.globalAlpha=glow
+        circle(c,X,Y,R*(1.1+(1-glow)*1.36),null,gold,6*glow)
+        circle(c,X,Y,R*glow,'#ffffe8')
+        c.globalAlpha=1
+      }
+      for(const n of s.notes){
+        if(n.hit||n.missed)continue
+        const x=xAt(n.time)
+        if(x>W+R*2)break
+        const roll=n.type==='roll',big=window.BunsEngine.isBig(n.type)
+        const col=window.BunsEngine.noteColor(n.type)
+        let pos=x
+        if(roll){
+          const end=xAt(n.endTime)
+          if(end<X)continue
+          const r=R*.7
+          pos=Math.max(X,x)
+          roundRectPath(c,pos-r,Y-r,end-pos+r*2,r*2,r)
+          c.fillStyle=gold;c.fill();c.strokeStyle=cream;c.lineWidth=3;c.stroke()
+          if(x<=X && end-X>R*1.8)label(n.rollHits+' 连打',Math.min(W-R*1.3,(X+end)/2+R*.5),Y,Math.min(R*.62,18),ink,null)
+        }
+        const sz=R*(big?2.93:2.13)
+        if(big)circle(c,pos,Y,R*1.25,'#fffbd4',gold,4)
+        c.drawImage(bunSprites[col][gogo?'happy':'smile'],pos-sz/2,Y-sz/2,sz,sz)
+        if(pos<X-R)continue
+        const wording=roll?'连打':(col==='don'?'咚':'咔')+(big?'！':'')
+        label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?gold:col==='don'?'#ff9c89':'#74dbff',null)
+      }
+      if(last&&last.age<.42){
+        const j=last.kind
+        const words={great:'良',good:'可',miss:'不可',bigBonus:'双击',roll:'连打'}
+        const k=reduced?0:last.age/.42
+        c.save();c.globalAlpha=clamp((.42-last.age)/.12,0,1)
+        const large=j==='great'||j==='bigBonus'
+        const size=Math.min(L*.29,W*.077)*(1+Math.exp(-k*7)*.36)
+        label(words[j],X,top-size*(.55+k*.5),size,large?gold:j==='miss'?'#ffa296':cream)
+        const d=s.lastJudge?.deltaMs||0
+        if(!s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
+          label(d>0?'慢':'快',X+size*.94,top-size*.6,size*.48,d>0?'#ffab70':'#74e9ff')
+        c.restore()
+      }
+    }
+    function draw(song,s,t,dt){
+      if(!W||!H)resize()
+      if(!W||!H)return
+      const fraction=((t-song.origin)/song.beatMs%1+1)%1
+      const pulse=reduced?0:(1-fraction)**4
+      const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:2010)
+      track=(W-X)/travel
+      R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:.215))
+      gogo=s.gogo
+      scenery(song)
+      showStage(song,s,t,pulse)
+      trackView(song,s,t,pulse)
+      for(const f of fly){
+        const u=clamp(f.age/.48,0,1),sz=R*1.7*(1-.72*u)
+        c.drawImage(bunSprites[f.color].happy,X+(W*.5-X)*u-sz/2,Y*(1-u)**2-sz/2,sz,sz)
+        f.age+=dt
+      }
+      fly=fly.filter(f=>f.age<.48)
+      for(const p of dust){
+        const u=p.age/p.life
+        c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.globalAlpha=1-u*u
+        c.fillStyle=p.color
+        if(p.star){star(c,0,0,p.size*1.25,4,.32);c.fill()}
+        else c.fillRect(-p.size*.38,-p.size,p.size*.76,p.size*2)
+        c.restore()
+        p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=dt*(p.firework?350:610)
+        p.vx*=Math.exp(-2.1*dt);p.rot+=dt*6;p.age+=dt
+      }
+      dust=dust.filter(p=>p.age<p.life)
+      party=Math.max(0,party-dt*1.08)
+      hit=Math.max(0,hit-dt*5.6)
+      if(last)last.age+=dt
+    }
+    return {resize,draw,reset,strike,celebrate,triggerHitVisual,setReducedMotion:v=>{reduced=v;if(v){dust=[];fly=[]}}}
   }
-
-  function getBg(song) {
-    if (!song || !song.id) return null
-    if (!ASSETS.bgs[song.id]) ASSETS.bgs[song.id] = loadImg(song.bg)
-    return ASSETS.bgs[song.id]
-  }
-
-  // Buddy 3x2 sheet indices:
-  // 0 idle smile | 1 focused | 2 miss scrunch
-  // 3 danger/worry | 4 cheer/gogo | 5 fail cry
-  function pickBuddyFrame(state, songMs, phase) {
-    if (phase === 'result') return state.soul >= 80 ? 4 : 5
-    if (phase === 'menu') return 0
-    if (songMs - state.lastMissMs < 750) return 2
-    if (state.gogo || state.combo >= 20) return 4
-    if (state.soul < 40 && songMs > 8000) return 3
-    if (state.combo >= 5) return 0
-    return 1
-  }
-
-  function createStage(canvas) {
-    const ctx = canvas.getContext('2d')
-    let W = 1280
-    let H = 560
-    let dpr = 1
-    let reducedMotion = false
-
-    const particles = []
-    const flyers = []
-    const ripples = []
-    const popTexts = []
-    let hitBounce = 0
-    let hitFlashDon = 0
-    let hitFlashKa = 0
-    let drumPulse = 0
-    let cheerHop = 0
-    let comboPop = 0
-
-    function resize() {
-      const rect = canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height) return
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
-      W = Math.round(rect.width)
-      H = Math.round(rect.height)
-      canvas.width = Math.round(W * dpr)
-      canvas.height = Math.round(H * dpr)
-    }
-
-    function getLaneMetrics(diffId) {
-      const isCompact = W < 620
-      const laneH = Math.round(clamp(H * (isCompact ? 0.30 : 0.285), 96, 152))
-      const laneY = Math.round(H * (isCompact ? 0.72 : 0.69))
-      const hitX = Math.round(clamp(W * (isCompact ? 0.2 : 0.19), 64, 210))
-      const noteR = Math.round(clamp(laneH * 0.34, 24, 42))
-      const isEasy = diffId === 'easy'
-      const scrollMs = isCompact ? (isEasy ? 2150 : 1950) : (isEasy ? 2400 : 2200)
-      return { laneH, laneY, hitX, noteR, scrollMs, isCompact }
-    }
-
-    function spawnBurst(x, y, color, count = 14, power = 1) {
-      if (reducedMotion) count = Math.min(5, count)
-      const cap = 120
-      for (let i = 0; i < count && particles.length < cap; i++) {
-        const a = Math.random() * TAU
-        const sp = (90 + Math.random() * 210) * power
-        particles.push({
-          x, y,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - 45 * power,
-          r: 2.5 + Math.random() * 4.5 * power,
-          life: 0.4 + Math.random() * 0.28,
-          maxLife: 0.68,
-          color
-        })
-      }
-    }
-
-    function triggerHitVisual(color, judgeKind, big = false) {
-      const m = getLaneMetrics()
-      hitBounce = 1
-      drumPulse = big ? 1.3 : 0.9
-      cheerHop = Math.max(cheerHop, judgeKind === 'great' ? 1 : judgeKind === 'roll' ? 0.65 : 0.4)
-      if (color === 'don') hitFlashDon = 1
-      else hitFlashKa = 1
-
-      if (judgeKind === 'empty') return
-      const ringCol = judgeKind === 'great' ? '#ffe56b' : judgeKind === 'good' ? '#8bf3ff' : judgeKind === 'roll' ? '#ffca3a' : '#ff6b7b'
-      ripples.push({ x: m.hitX, y: m.laneY, r: m.noteR * 0.9, maxR: m.noteR * (big ? 2.5 : 1.9), color: ringCol, life: 0.34, maxLife: 0.34 })
-
-      if (judgeKind === 'great' || judgeKind === 'good' || judgeKind === 'roll' || judgeKind === 'bigBonus') {
-        const bunKind = judgeKind === 'roll' ? 'roll' : color
-        spawnBurst(m.hitX, m.laneY, judgeKind === 'great' || judgeKind === 'bigBonus' ? '#ffe56b' : color === 'don' ? '#ff6f7d' : '#5de3ff', big ? 22 : judgeKind === 'roll' ? 8 : 13, big ? 1.3 : 1)
-        if (!reducedMotion && flyers.length < 18) {
-          flyers.push({
-            kind: bunKind,
-            big,
-            t: 0,
-            dur: 0.56,
-            sx: m.hitX, sy: m.laneY,
-            cx: m.hitX + W * 0.22 + (Math.random() - 0.5) * 80,
-            cy: Math.max(24, m.laneY - H * 0.48),
-            ex: W * 0.72, ey: 34
-          })
-        }
-      }
-
-      const labelMap = {
-        great: ['良!', '#ffe66d'],
-        good: ['可', '#80efff'],
-        miss: ['不可', '#ff7b89'],
-        bigBonus: ['双击!', '#fff27a']
-      }
-      if (labelMap[judgeKind]) {
-        const [text, col] = labelMap[judgeKind]
-        popTexts.push({ text, col, x: m.hitX, y: m.laneY - m.noteR - 14, life: 0.52, maxLife: 0.52, big: judgeKind === 'great' || judgeKind === 'bigBonus' })
-      }
-      if (judgeKind === 'great' || judgeKind === 'good') comboPop = 1
-    }
-
-    function updateFX(dt) {
-      hitBounce = Math.max(0, hitBounce - dt * 5.2)
-      hitFlashDon = Math.max(0, hitFlashDon - dt * 6.0)
-      hitFlashKa = Math.max(0, hitFlashKa - dt * 6.0)
-      drumPulse = Math.max(0, drumPulse - dt * 5.0)
-      cheerHop = Math.max(0, cheerHop - dt * 3.8)
-      comboPop = Math.max(0, comboPop - dt * 5.5)
-
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i]
-        p.life -= dt
-        if (p.life <= 0) { particles.splice(i, 1); continue }
-        p.vy += 420 * dt
-        p.x += p.vx * dt
-        p.y += p.vy * dt
-      }
-      for (let i = flyers.length - 1; i >= 0; i--) {
-        const f = flyers[i]
-        f.t += dt / f.dur
-        if (f.t >= 1) flyers.splice(i, 1)
-      }
-      for (let i = ripples.length - 1; i >= 0; i--) {
-        const r = ripples[i]
-        r.life -= dt
-        if (r.life <= 0) ripples.splice(i, 1)
-      }
-      for (let i = popTexts.length - 1; i >= 0; i--) {
-        const tx = popTexts[i]
-        tx.life -= dt
-        tx.y -= 28 * dt
-        if (tx.life <= 0) popTexts.splice(i, 1)
-      }
-    }
-
-    function drawCoverImage(img, x, y, w, h) {
-      if (!img || !img.complete || !img.naturalWidth) return false
-      const ir = img.naturalWidth / img.naturalHeight
-      const rr = w / h
-      let dw = w, dh = h, dx = x, dy = y
-      if (ir > rr) {
-        dw = h * ir
-        dx = x + (w - dw) / 2
-      } else {
-        dh = w / ir
-        dy = y + (h - dh) / 2
-      }
-      ctx.drawImage(img, dx, dy, dw, dh)
-      return true
-    }
-
-    function drawContainedChar(img, cx, bottomY, size, scaleX = 1, scaleY = 1, rot = 0) {
-      if (!img || !img.complete || !img.naturalWidth) return
-      const ir = img.naturalWidth / img.naturalHeight
-      const h = size
-      const w = h * ir
-      ctx.save()
-      ctx.translate(cx, bottomY)
-      ctx.rotate(rot)
-      ctx.scale(scaleX, scaleY)
-      ctx.drawImage(img, -w / 2, -h, w, h)
-      ctx.restore()
-    }
-
-    function draw(song, state, songMs, dt, phase = 'playing') {
-      // Self-heal canvas size if mobile viewport changed (address bar / rotation / first show)
-      const rect = canvas.getBoundingClientRect()
-      if (rect.width > 0 && rect.height > 0 && (Math.abs(Math.round(rect.width) - W) > 2 || Math.abs(Math.round(rect.height) - H) > 2)) {
-        resize()
-      }
-      updateFX(dt)
-      ctx.save()
-      ctx.scale(dpr, dpr)
-
-      const bpm = song ? song.bpm : 120
-      const beatPhase = ((songMs / (60000 / bpm)) % 1 + 1) % 1
-      const beatPulse = Math.pow(1 - beatPhase, 3)
-      const gogo = state && state.gogo
-      const m = getLaneMetrics(state && state.diffId)
-
-      // 1. Background plate with subtle BPM breathing
-      ctx.fillStyle = '#14172b'
-      ctx.fillRect(0, 0, W, H)
-      const bgImg = getBg(song)
-      const bgScale = reducedMotion ? 1 : 1 + (gogo ? 0.022 : 0.008) * beatPulse
-      ctx.save()
-      ctx.translate(W / 2, H / 2)
-      ctx.scale(bgScale, bgScale)
-      drawCoverImage(bgImg, -W / 2, -H / 2, W, H)
-      ctx.restore()
-
-      // Go-Go Time radiant overlay
-      if (gogo) {
-        const g = ctx.createRadialGradient(W * 0.5, m.laneY, 40, W * 0.5, m.laneY, Math.max(W, H) * 0.72)
-        g.addColorStop(0, `rgba(255, 210, 92, ${0.14 + beatPulse * 0.08})`)
-        g.addColorStop(0.55, `rgba(255, 118, 72, ${0.10 + beatPulse * 0.06})`)
-        g.addColorStop(1, 'rgba(255, 72, 132, 0.04)')
-        ctx.fillStyle = g
-        ctx.fillRect(0, 0, W, H)
-      }
-
-      // 2. Stage Characters above the track
-      const laneTop = m.laneY - m.laneH / 2
-      const stageTop = 58
-      const stageAvailH = Math.max(80, laneTop - stageTop + 26)
-      const charSize = Math.min(stageAvailH * 1.15, m.isCompact ? 170 : 250)
-
-      // Drummer (left side)
-      const drumX = Math.round(clamp(W * (m.isCompact ? 0.24 : 0.22), 78, 280))
-      const drumBottom = laneTop + (m.isCompact ? 18 : 26)
-      const dBob = reducedMotion ? 0 : Math.sin(songMs / (60000 / bpm) * Math.PI) * 3.5
-      const dSquash = 1 + drumPulse * 0.065
-      const dStretch = 1 - drumPulse * 0.055
-      const dRot = reducedMotion ? 0 : Math.sin(songMs / (120000 / bpm) * Math.PI) * 0.025
-
-      // Soft warm spotlight behind drummer on hits
-      if (drumPulse > 0.05 || gogo) {
-        const sg = ctx.createRadialGradient(drumX, drumBottom - charSize * 0.45, 10, drumX, drumBottom - charSize * 0.45, charSize * 0.72)
-        sg.addColorStop(0, `rgba(255, 224, 128, ${Math.min(0.45, drumPulse * 0.26 + (gogo ? 0.14 : 0))})`)
-        sg.addColorStop(1, 'rgba(255, 224, 128, 0)')
-        ctx.fillStyle = sg
-        ctx.beginPath()
-        ctx.arc(drumX, drumBottom - charSize * 0.45, charSize * 0.72, 0, TAU)
-        ctx.fill()
-      }
-      drawContainedChar(ASSETS.drummer, drumX, drumBottom - Math.abs(dBob), charSize, dSquash, dStretch, dRot)
-
-      // Cheer buddy (right side)
-      const cheerX = Math.round(clamp(W * (m.isCompact ? 0.78 : 0.78), W - 280, W - 76))
-      const cHop = reducedMotion ? 0 : (cheerHop * 16 + (gogo ? beatPulse * 14 : beatPulse * 5))
-      const cRot = reducedMotion ? 0 : Math.sin(songMs / (60000 / bpm) * Math.PI) * (gogo ? 0.075 : 0.03)
-      const cheerSize = charSize * 0.92
-      if (gogo) {
-        const cg = ctx.createRadialGradient(cheerX, drumBottom - cheerSize * 0.45, 10, cheerX, drumBottom - cheerSize * 0.45, cheerSize * 0.7)
-        cg.addColorStop(0, `rgba(255, 130, 190, ${0.18 + beatPulse * 0.12})`)
-        cg.addColorStop(1, 'rgba(255, 130, 190, 0)')
-        ctx.fillStyle = cg
-        ctx.beginPath()
-        ctx.arc(cheerX, drumBottom - cheerSize * 0.45, cheerSize * 0.7, 0, TAU)
-        ctx.fill()
-      }
-      drawContainedChar(ASSETS.cheer, cheerX, drumBottom - cHop, cheerSize, 1 + cheerHop * 0.04, 1 - cheerHop * 0.03, cRot)
-
-      // Dynamic micro-expression bubble using original cherry-q.webp 3x2 sheet!
-      if (ASSETS.buddySheet && ASSETS.buddySheet.complete && ASSETS.buddySheet.naturalWidth && !m.isCompact) {
-        const frame = pickBuddyFrame(state || { soul: 0, combo: 0, gogo: false, lastMissMs: -9999 }, songMs, phase)
-        const col = frame % 3
-        const row = Math.floor(frame / 3)
-        const sw = ASSETS.buddySheet.naturalWidth / 3
-        const sh = ASSETS.buddySheet.naturalHeight / 2
-        const br = 30
-        const bx = cheerX + cheerSize * 0.36
-        const by = Math.max(stageTop + br + 6, drumBottom - cheerSize * 0.86)
-        ctx.save()
-        ctx.beginPath(); ctx.arc(bx, by, br + 3, 0, TAU)
-        ctx.fillStyle = '#fffaf0'; ctx.fill()
-        ctx.strokeStyle = gogo ? '#ffd257' : (song && song.accent) || '#ff88a8'
-        ctx.lineWidth = 3; ctx.stroke()
-        ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.clip()
-        ctx.fillStyle = '#ffeef2'; ctx.fillRect(bx - br, by - br, br * 2, br * 2)
-        ctx.drawImage(ASSETS.buddySheet, col * sw, row * sh, sw, sh, bx - br, by - br, br * 2, br * 2)
-        ctx.restore()
-      }
-
-      // 3. Note Track Lane (high-contrast dark glass rail)
-      const laneGrad = ctx.createLinearGradient(0, laneTop, 0, laneTop + m.laneH)
-      laneGrad.addColorStop(0, 'rgba(18, 20, 38, 0.86)')
-      laneGrad.addColorStop(0.5, gogo ? 'rgba(42, 24, 38, 0.90)' : 'rgba(22, 25, 44, 0.90)')
-      laneGrad.addColorStop(1, 'rgba(14, 16, 30, 0.92)')
-      ctx.fillStyle = laneGrad
-      ctx.fillRect(0, laneTop, W, m.laneH)
-
-      // Top & bottom glossy rail borders
-      ctx.fillStyle = gogo ? '#ffce54' : 'rgba(255, 245, 224, 0.78)'
-      ctx.fillRect(0, laneTop, W, 3)
-      ctx.fillRect(0, laneTop + m.laneH - 3, W, 3)
-      ctx.fillStyle = gogo ? 'rgba(255, 118, 72, 0.55)' : (song ? song.accent + '66' : 'rgba(255,255,255,0.22)')
-      ctx.fillRect(0, laneTop + 3, W, 3)
-      ctx.fillRect(0, laneTop + m.laneH - 6, W, 3)
-
-      // Track-wide hit glow
-      if (hitFlashDon > 0.02 || hitFlashKa > 0.02) {
-        const fg = ctx.createLinearGradient(m.hitX - 60, 0, W * 0.65, 0)
-        const c = hitFlashDon >= hitFlashKa ? `rgba(255, 92, 102, ${hitFlashDon * 0.34})` : `rgba(80, 214, 255, ${hitFlashKa * 0.34})`
-        fg.addColorStop(0, c)
-        fg.addColorStop(1, 'rgba(255,255,255,0)')
-        ctx.fillStyle = fg
-        ctx.fillRect(0, laneTop + 6, W, m.laneH - 12)
-      }
-
-      // Measure lines synced to song barTimesMs
-      const trackSpan = W - m.hitX + 40
-      const msToX = tMs => m.hitX + ((tMs - songMs) / m.scrollMs) * trackSpan
-      if (song && song.barTimesMs) {
-        ctx.strokeStyle = gogo ? 'rgba(255, 224, 130, 0.35)' : 'rgba(255, 255, 255, 0.22)'
-        ctx.lineWidth = 2
-        for (const bt of song.barTimesMs) {
-          const x = msToX(bt)
-          if (x < m.hitX - 24 || x > W + 10) continue
-          ctx.beginPath()
-          ctx.moveTo(x, laneTop + 8)
-          ctx.lineTo(x, laneTop + m.laneH - 8)
-          ctx.stroke()
-        }
-      }
-
-      // Go-Go Time ribbon inside track
-      if (song && song.gogoRanges) {
-        for (const [ga, gb] of song.gogoRanges) {
-          const x1 = Math.max(0, msToX(ga))
-          const x2 = Math.min(W, msToX(gb))
-          if (x2 <= 0 || x1 >= W) continue
-          ctx.fillStyle = 'rgba(255, 198, 66, 0.12)'
-          ctx.fillRect(x1, laneTop + 6, x2 - x1, m.laneH - 12)
-        }
-      }
-
-      // Target hit receptor circle
-      const targetScale = 1 + hitBounce * 0.11
-      ctx.save()
-      ctx.translate(m.hitX, m.laneY)
-      ctx.scale(targetScale, targetScale)
-      circle(ctx, 0, 0, m.noteR * 1.18, 'rgba(255, 255, 255, 0.1)', 'rgba(255, 248, 228, 0.6)', 2.5)
-      circle(ctx, 0, 0, m.noteR * 0.98, 'rgba(16, 18, 34, 0.72)', gogo ? '#ffce54' : 'rgba(255,255,255,0.85)', 3.5)
-      if (hitFlashDon > 0.05) circle(ctx, 0, 0, m.noteR * 0.95, `rgba(255, 72, 92, ${hitFlashDon * 0.62})`)
-      if (hitFlashKa > 0.05) circle(ctx, 0, 0, m.noteR * 0.95, `rgba(56, 198, 255, ${hitFlashKa * 0.62})`)
-      ctx.restore()
-
-      // Hit ripples
-      for (const r of ripples) {
-        const p = 1 - r.life / r.maxLife
-        const rad = r.r + (r.maxR - r.r) * p
-        ctx.save()
-        ctx.globalAlpha = 1 - p
-        circle(ctx, r.x, r.y, rad, null, r.color, 5 * (1 - p * 0.6))
-        ctx.restore()
-      }
-
-      // 4. Draw Notes (rolls first so heads & singles sit crisply on top)
-      if (state && state.notes) {
-        // Golden rolls
-        for (const note of state.notes) {
-          if (note.type !== 'roll') continue
-          const x1 = msToX(note.time)
-          const x2 = msToX(note.endTime)
-          if (x2 < m.hitX - 60 || x1 > W + 60) continue
-          const ry = m.laneY
-          const rr = m.noteR * 0.88
-          const barL = Math.max(-20, x1)
-          const barR = Math.min(W + 40, x2)
-          if (barR > barL) {
-            const bg = ctx.createLinearGradient(0, ry - rr, 0, ry + rr)
-            bg.addColorStop(0, '#fff29c')
-            bg.addColorStop(0.5, '#ffb703')
-            bg.addColorStop(1, '#d96b00')
-            ctx.save()
-            roundRectPath(ctx, barL, ry - rr * 0.72, barR - barL, rr * 1.44, rr * 0.72)
-            ctx.fillStyle = bg; ctx.fill()
-            ctx.strokeStyle = '#fff9de'; ctx.lineWidth = 3; ctx.stroke()
-            ctx.restore()
-          }
-          // Roll end cap
-          if (x2 > -40 && x2 < W + 40) {
-            circle(ctx, x2, ry, rr * 0.62, '#ffd140', '#fff7d4', 3)
-          }
-          // Roll head bun
-          if (x1 > -60 && x1 < W + 60) {
-            const sprite = bunSprites.roll.smile
-            const size = rr * 2.55
-            ctx.drawImage(sprite, x1 - size / 2, ry - size / 2, size, size)
-          }
-          // Live roll counter label
-          if (note.rollHits > 0 && x1 < m.hitX + 40 && x2 > m.hitX - 40) {
-            ctx.save()
-            ctx.font = '900 22px "Segoe UI", system-ui, sans-serif'
-            ctx.textAlign = 'center'
-            ctx.strokeStyle = '#2e1600'; ctx.lineWidth = 5
-            ctx.strokeText(`${note.rollHits} 连打!`, m.hitX, laneTop - 12)
-            ctx.fillStyle = '#ffe55c'
-            ctx.fillText(`${note.rollHits} 连打!`, m.hitX, laneTop - 12)
-            ctx.restore()
-          }
-        }
-
-        // Single buns (drawn right-to-left so earlier notes render in front)
-        for (let i = state.notes.length - 1; i >= 0; i--) {
-          const note = state.notes[i]
-          if (note.type === 'roll' || note.hit) continue
-          const x = msToX(note.time)
-          if (x < -80 || x > W + 80) continue
-          const isDon = note.type === 'don' || note.type === 'bigDon'
-          const isBigNote = note.type === 'bigDon' || note.type === 'bigKa'
-          const r = m.noteR * (isBigNote ? 1.24 : 0.96)
-          const size = r * 2.58
-          const wobble = reducedMotion ? 0 : Math.sin(songMs * 0.011 + note.id) * 2.4
-          const sprite = bunSprites[isDon ? 'don' : 'ka'][gogo ? 'happy' : 'smile']
-
-          ctx.save()
-          if (note.missed) ctx.globalAlpha = 0.35
-          if (isBigNote) {
-            circle(ctx, x, m.laneY + wobble, r * 1.15, isDon ? 'rgba(255, 110, 120, 0.28)' : 'rgba(90, 224, 255, 0.28)')
-          }
-          ctx.drawImage(sprite, x - size / 2, m.laneY - size / 2 + wobble, size, size)
-          ctx.restore()
-        }
-      }
-
-      // 5. Flying hit buns arcing up into the soul gauge!
-      for (const f of flyers) {
-        const u = f.t
-        const x = (1 - u) * (1 - u) * f.sx + 2 * (1 - u) * u * f.cx + u * u * f.ex
-        const y = (1 - u) * (1 - u) * f.sy + 2 * (1 - u) * u * f.cy + u * u * f.ey
-        const sc = (f.big ? 1.18 : 0.92) * (1 - u * 0.42)
-        const sprite = bunSprites[f.kind].happy
-        const size = m.noteR * 2.3 * sc
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.rotate(u * 2.4)
-        ctx.globalAlpha = 1 - u * 0.35
-        ctx.drawImage(sprite, -size / 2, -size / 2, size, size)
-        ctx.restore()
-      }
-
-      // 6. Particles
-      for (const p of particles) {
-        ctx.save()
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife)
-        circle(ctx, p.x, p.y, p.r, p.color)
-        ctx.restore()
-      }
-
-      // 7. Judgment floating texts
-      for (const tx of popTexts) {
-        const a = clamp(tx.life / tx.maxLife, 0, 1)
-        ctx.save()
-        ctx.globalAlpha = a
-        ctx.font = `${tx.big ? 900 : 800} ${tx.big ? 28 : 23}px "Segoe UI", "Microsoft YaHei", sans-serif`
-        ctx.textAlign = 'center'
-        ctx.lineWidth = 6
-        ctx.strokeStyle = 'rgba(20, 12, 28, 0.9)'
-        ctx.strokeText(tx.text, tx.x, tx.y)
-        ctx.fillStyle = tx.col
-        ctx.fillText(tx.text, tx.x, tx.y)
-        ctx.restore()
-      }
-
-      // 8. Combo badge on left side above hit circle
-      if (state && state.combo >= 3) {
-        const cx = m.hitX
-        const cy = laneTop - (m.isCompact ? 34 : 44)
-        const s = 1 + comboPop * 0.16
-        ctx.save()
-        ctx.translate(cx, cy)
-        ctx.scale(s, s)
-        ctx.textAlign = 'center'
-        ctx.font = '900 38px "Segoe UI", system-ui, sans-serif'
-        ctx.lineWidth = 8
-        ctx.strokeStyle = '#24132b'
-        ctx.strokeText(String(state.combo), 0, 0)
-        ctx.fillStyle = gogo ? '#ffe65b' : '#fff8e8'
-        ctx.fillText(String(state.combo), 0, 0)
-        ctx.font = '800 12px "Segoe UI", "Microsoft YaHei", sans-serif'
-        ctx.lineWidth = 4
-        ctx.strokeText('COMBO', 0, 15)
-        ctx.fillStyle = gogo ? '#ffbc42' : '#ffcfdf'
-        ctx.fillText('COMBO', 0, 15)
-        ctx.restore()
-      }
-
-      // Go-Go Time floating banner badge
-      if (gogo) {
-        ctx.save()
-        const gx = W / 2
-        const gy = laneTop - (m.isCompact ? 22 : 28)
-        ctx.font = '900 18px "Segoe UI", system-ui, sans-serif'
-        ctx.textAlign = 'center'
-        ctx.lineWidth = 5
-        ctx.strokeStyle = '#3d1500'
-        ctx.strokeText('✨ GO-GO TIME · 1.2× ✨', gx, gy)
-        ctx.fillStyle = '#ffe66d'
-        ctx.fillText('✨ GO-GO TIME · 1.2× ✨', gx, gy)
-        ctx.restore()
-      }
-
-      ctx.restore()
-    }
-
-    resize()
-    return {
-      resize,
-      draw,
-      triggerHitVisual,
-      setReducedMotion: v => { reducedMotion = Boolean(v) }
-    }
-  }
-
-  window.BunsArt = { createStage, bunSprites }
+  window.BunsArt={createStage,bunSprites}
 })()

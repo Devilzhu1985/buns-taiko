@@ -43,7 +43,9 @@ jobs:
           mkdir output
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk output/Buns-Taiko.apk
-            cp android/app/build/outputs/apk/release/app-release.apk output/Buns-Taiko-1.0.1.apk
+            version=$(awk -F"'" '/versionName / {print $2; exit}' android/app/build.gradle)
+            test -n "$version"
+            cp output/Buns-Taiko.apk "output/Buns-Taiko-$version.apk"
           else
             cp android/app/build/outputs/apk/release/app-release-unsigned.apk output/Buns-Taiko-unsigned.apk
           fi
