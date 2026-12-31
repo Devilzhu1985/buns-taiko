@@ -30,6 +30,18 @@
     if (stroke) { c.strokeStyle = stroke; c.lineWidth = l; c.stroke() }
   }
 
+  // Compatible rounded rectangle path (avoids ctx.roundRect crash on older iOS/Android WebView)
+  function roundRectPath(c, x, y, w, h, r) {
+    const rad = Math.max(0, Math.min(r, w / 2, h / 2))
+    c.beginPath()
+    c.moveTo(x + rad, y)
+    c.arcTo(x + w, y, x + w, y + h, rad)
+    c.arcTo(x + w, y + h, x, y + h, rad)
+    c.arcTo(x, y + h, x, y, rad)
+    c.arcTo(x, y, x + w, y, rad)
+    c.closePath()
+  }
+
   function star(c, x, y, r, n = 5, inner = 0.53) {
     c.beginPath()
     for (let i = 0; i < 2 * n; i++) {
@@ -352,6 +364,11 @@
     }
 
     function draw(song, state, songMs, dt, phase = 'playing') {
+      // Self-heal canvas size if mobile viewport changed (address bar / rotation / first show)
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0 && (Math.abs(Math.round(rect.width) - W) > 2 || Math.abs(Math.round(rect.height) - H) > 2)) {
+        resize()
+      }
       updateFX(dt)
       ctx.save()
       ctx.scale(dpr, dpr)
@@ -538,8 +555,7 @@
             bg.addColorStop(0.5, '#ffb703')
             bg.addColorStop(1, '#d96b00')
             ctx.save()
-            ctx.beginPath()
-            ctx.roundRect(barL, ry - rr * 0.72, barR - barL, rr * 1.44, rr * 0.72)
+            roundRectPath(ctx, barL, ry - rr * 0.72, barR - barL, rr * 1.44, rr * 0.72)
             ctx.fillStyle = bg; ctx.fill()
             ctx.strokeStyle = '#fff9de'; ctx.lineWidth = 3; ctx.stroke()
             ctx.restore()

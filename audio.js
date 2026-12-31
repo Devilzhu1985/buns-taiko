@@ -16,20 +16,41 @@
   let paused = false
   let activeSong = null
   let songStartCtxTime = 0
+  let songStartPerfMs = 0
   let pauseElapsedSec = 0
   let speed = 1.0
   let nextEventIdx = 0
   let externalSource = null
   let externalCache = {}
+  let unlockPrimed = false
+
+  function primeMobileUnlock() {
+    if (!ctx || unlockPrimed) return
+    try {
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 22050)
+      const src = ctx.createBufferSource()
+      src.buffer = buf
+      src.connect(ctx.destination)
+      src.start(0)
+      unlockPrimed = true
+    } catch {}
+  }
 
   function ensureCtx() {
     if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume().catch(() => {})
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        try { ctx.resume().catch(() => {}) } catch {}
+      }
+      primeMobileUnlock()
       return ctx
     }
     const AC = window.AudioContext || window.webkitAudioContext
     if (!AC) return null
-    ctx = new AC()
+    try {
+      ctx = new AC()
+    } catch {
+      return null
+    }
     compressor = ctx.createDynamicsCompressor()
     compressor.threshold.value = -14
     compressor.knee.value = 18
@@ -73,6 +94,8 @@
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1
 
     prerenderDrums()
+    try { ctx.resume().catch(() => {}) } catch {}
+    primeMobileUnlock()
     return ctx
   }
 
@@ -81,13 +104,21 @@
     if (!OAC) return
     const sr = ctx.sampleRate || 44100
 
-    function bake(dur, fn) {
-      const oc = new OAC(1, Math.ceil(sr * dur), sr)
-      const nb = oc.createBuffer(1, Math.ceil(sr * 0.25), sr)
-      const d = nb.getChannelData(0)
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-      fn(oc, nb)
-      return oc.startRendering()
+    function bake(dur, fn, onDone) {
+      try {
+        const oc = new OAC(1, Math.ceil(sr * dur), sr)
+        const nb = oc.createBuffer(1, Math.ceil(sr * 0.25), sr)
+        const d = nb.getChannelData(0)
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+        fn(oc, nb)
+        oc.oncomplete = e => {
+          if (e && e.renderedBuffer) onDone(e.renderedBuffer)
+        }
+        const maybePromise = oc.startRendering()
+        if (maybePromise && typeof maybePromise.then === 'function') {
+          maybePromise.then(onDone).catch(() => {})
+        }
+      } catch {}
     }
 
     // DON: warm punchy taiko center
@@ -118,7 +149,7 @@
       const ng = oc.createGain(); ng.gain.setValueAtTime(0.22, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.04)
       ns.connect(flt); flt.connect(ng); ng.connect(oc.destination)
       ns.start(t); ns.stop(t + 0.05)
-    }).then(b => { drumBuffers.don = b })
+    }, b => { drumBuffers.don = b })
 
     // KA: crisp wooden taiko rim
     bake(0.16, (oc, nb) => {
@@ -149,7 +180,7 @@
       const ng = oc.createGain(); ng.gain.setValueAtTime(0.45, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045)
       ns.connect(flt); flt.connect(ng); ng.connect(oc.destination)
       ns.start(t); ns.stop(t + 0.05)
-    }).then(b => { drumBuffers.ka = b })
+    }, b => { drumBuffers.ka = b })
   }
 
   function playHit(kind = 'don') {
@@ -394,13 +425,19 @@
 
   function pumpScheduler() {
     if (!playing || paused || !activeSong || !ctx) return
+    if (ctx.state !== 'running') return
     const lookAheadSec = 0.14
-    const elapsedSongMs = (ctx.currentTime - songStartCtxTime) * 1000 * speed
+    const elapsedSongMs = getSongTimeMs()
+    // Keep audio clock locked if ctx resumed late after mobile unlock
+    const expectedCtxStart = ctx.currentTime - (elapsedSongMs / 1000) / speed
+    if (Math.abs(expectedCtxStart - songStartCtxTime) > 0.18) {
+      songStartCtxTime = expectedCtxStart
+    }
     const horizonMs = elapsedSongMs + lookAheadSec * 1000 * speed
     const evs = activeSong.musicEvents || []
     while (nextEventIdx < evs.length && evs[nextEventIdx].t <= horizonMs) {
       const ev = evs[nextEventIdx++]
-      if (ev.t < elapsedSongMs - 40) continue
+      if (ev.t < elapsedSongMs - 45) continue
       const when = songStartCtxTime + (ev.t / 1000) / speed
       if (when >= ctx.currentTime - 0.01) scheduleEvent(ev, Math.max(ctx.currentTime, when))
     }
@@ -421,42 +458,46 @@
     }
   }
 
-  async function startSong(song, options = {}) {
+  function startSong(song, options = {}) {
     stopSong()
     const c = ensureCtx()
-    if (!c) return false
     activeSong = song
     speed = Number(options.speed) || 1.0
     playing = true
     paused = false
     nextEventIdx = 0
     pauseElapsedSec = 0
+    songStartPerfMs = performance.now() + 80
+    songStartCtxTime = c ? c.currentTime + 0.08 : 0
 
     // Optional external audio support (e.g. drop in lyria-4 MP3 via song.audioUrl)
-    if (song.audioUrl) {
-      const decoded = await loadExternalAudio(song.audioUrl)
-      if (decoded && playing) {
-        const src = c.createBufferSource()
-        src.buffer = decoded
-        src.playbackRate.value = speed
-        src.connect(bgmGain)
-        songStartCtxTime = c.currentTime + 0.08
-        src.start(songStartCtxTime)
-        externalSource = src
-        return true
-      }
+    if (song.audioUrl && c) {
+      loadExternalAudio(song.audioUrl).then(decoded => {
+        if (decoded && playing && !paused) {
+          const src = c.createBufferSource()
+          src.buffer = decoded
+          src.playbackRate.value = speed
+          src.connect(bgmGain)
+          songStartCtxTime = c.currentTime + 0.08
+          songStartPerfMs = performance.now() + 80
+          src.start(songStartCtxTime)
+          externalSource = src
+        }
+      })
+      return true
     }
 
-    songStartCtxTime = c.currentTime + 0.08
-    schedulerId = setInterval(pumpScheduler, 24)
-    pumpScheduler()
+    if (c) {
+      schedulerId = setInterval(pumpScheduler, 24)
+      pumpScheduler()
+    }
     return true
   }
 
   function pauseSong() {
-    if (!playing || paused || !ctx) return
+    if (!playing || paused) return
     paused = true
-    pauseElapsedSec = Math.max(0, ctx.currentTime - songStartCtxTime)
+    pauseElapsedSec = Math.max(0, getSongTimeMs() / 1000 / speed)
     if (schedulerId) { clearInterval(schedulerId); schedulerId = null }
     if (externalSource) {
       try { externalSource.stop() } catch {}
@@ -465,15 +506,17 @@
   }
 
   function resumeSong() {
-    if (!playing || !paused || !ctx || !activeSong) return
+    if (!playing || !paused || !activeSong) return
+    const c = ensureCtx()
     paused = false
-    songStartCtxTime = ctx.currentTime - pauseElapsedSec
-    if (activeSong.audioUrl && externalCache[activeSong.audioUrl]) {
-      const src = ctx.createBufferSource()
+    songStartPerfMs = performance.now() - pauseElapsedSec * 1000
+    songStartCtxTime = c ? c.currentTime - pauseElapsedSec : 0
+    if (activeSong.audioUrl && c && externalCache[activeSong.audioUrl]) {
+      const src = c.createBufferSource()
       src.buffer = externalCache[activeSong.audioUrl]
       src.playbackRate.value = speed
       src.connect(bgmGain)
-      src.start(ctx.currentTime, pauseElapsedSec * speed)
+      src.start(c.currentTime, pauseElapsedSec * speed)
       externalSource = src
       return
     }
@@ -481,8 +524,10 @@
     const evs = activeSong.musicEvents || []
     nextEventIdx = 0
     while (nextEventIdx < evs.length && evs[nextEventIdx].t < elapsedSongMs - 10) nextEventIdx++
-    schedulerId = setInterval(pumpScheduler, 24)
-    pumpScheduler()
+    if (c) {
+      schedulerId = setInterval(pumpScheduler, 24)
+      pumpScheduler()
+    }
   }
 
   function stopSong() {
@@ -497,9 +542,19 @@
   }
 
   function getSongTimeMs() {
-    if (!playing || !ctx) return 0
+    if (!playing) return 0
     if (paused) return pauseElapsedSec * 1000 * speed
-    return (ctx.currentTime - songStartCtxTime) * 1000 * speed
+    // Dual-clock fallback: never freeze at 0ms if mobile AudioContext is suspended
+    if (ctx && ctx.state === 'running') {
+      const ctxMs = (ctx.currentTime - songStartCtxTime) * 1000 * speed
+      const perfMs = (performance.now() - songStartPerfMs) * speed
+      // Keep wall-clock synced to authoritative audio clock when audio is running smoothly
+      if (Math.abs(ctxMs - perfMs) > 250) {
+        songStartPerfMs = performance.now() - ctxMs / speed
+      }
+      return ctxMs
+    }
+    return (performance.now() - songStartPerfMs) * speed
   }
 
   function setVolumes(bgm, sfx) {

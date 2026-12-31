@@ -86,7 +86,11 @@ public class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (HOME.equals(url)) {
-                    view.evaluateJavascript("window.androidVersion=" + JSONObject.quote(BuildConfig.VERSION_NAME), null);
+                    view.evaluateJavascript(
+                        "window.androidVersion=" + JSONObject.quote(BuildConfig.VERSION_NAME)
+                        + ";if(window.onAndroidReady)window.onAndroidReady();",
+                        null
+                    );
                 }
             }
         });

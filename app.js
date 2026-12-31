@@ -190,6 +190,7 @@
     else if (isBigHit) Audio.playHit(color === 'ka' ? 'bigKa' : 'bigDon')
     else Audio.playHit(color)
 
+    try { if (navigator.vibrate) navigator.vibrate(10) } catch {}
     handleJudgmentEvent(ev, color)
     updateHUD()
   }
@@ -266,7 +267,7 @@
       if (save.autoPlay && ev.kind === 'roll') Audio.playHit('roll')
     }
     updateHUD()
-    stage.draw(session.song, session.state, songMs, dt, 'playing')
+    stage.draw(session.state.song, session.state, songMs, dt, 'playing')
 
     if (session.state.finished) {
       finishSong()
@@ -275,7 +276,7 @@
     rafId = requestAnimationFrame(loop)
   }
 
-  async function startGame() {
+  function startGame() {
     Audio.unlock()
     const song = getSong(save.selectedSong)
     const speed = Number(speedSelect.value) || 1.0
@@ -298,10 +299,14 @@
     updateHUD()
 
     phase = 'playing'
-    await Audio.startSong(song, { speed })
+    // Start synchronously inside user gesture so iOS Safari / WeChat / WebView unlock cleanly
+    Audio.startSong(song, { speed })
     lastFrameMs = performance.now()
     if (rafId) cancelAnimationFrame(rafId)
-    rafId = requestAnimationFrame(loop)
+    rafId = requestAnimationFrame(now => {
+      stage.resize()
+      loop(now)
+    })
   }
 
   function pauseGame() {
@@ -412,12 +417,26 @@
     stage.setReducedMotion(save.reducedMotion)
   })
 
-  // Multi-touch zero-latency drum pads
+  // Multi-touch zero-latency drum pads (pointerdown + touchstart fallback for older WebViews)
   document.querySelectorAll('.pad-btn').forEach(btn => {
-    btn.addEventListener('pointerdown', e => {
-      e.preventDefault()
-      performStrike(btn.dataset.color, btn.dataset.side)
-    })
+    if (window.PointerEvent) {
+      btn.addEventListener('pointerdown', e => {
+        e.preventDefault()
+        Audio.unlock()
+        performStrike(btn.dataset.color, btn.dataset.side)
+      })
+    } else {
+      btn.addEventListener('touchstart', e => {
+        e.preventDefault()
+        Audio.unlock()
+        performStrike(btn.dataset.color, btn.dataset.side)
+      }, { passive: false })
+      btn.addEventListener('mousedown', e => {
+        e.preventDefault()
+        Audio.unlock()
+        performStrike(btn.dataset.color, btn.dataset.side)
+      })
+    }
   })
 
   // Keyboard support: D/K = ka, F/J = don, Esc = pause
@@ -441,9 +460,19 @@
   window.addEventListener('resize', () => {
     if (phase === 'playing' || phase === 'paused') stage.resize()
   })
-  window.addEventListener('blur', () => {
-    if (phase === 'playing') pauseGame()
+  window.addEventListener('orientationchange', () => {
+    setTimeout(() => {
+      if (phase === 'playing' || phase === 'paused') stage.resize()
+    }, 120)
   })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && phase === 'playing') pauseGame()
+  })
+
+  // Callback invoked by Android WebView after injecting window.androidVersion
+  window.onAndroidReady = () => {
+    if (phase === 'menu') renderMenu()
+  }
 
   // Register SW safely only over http/https (never throws on file://)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

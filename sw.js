@@ -1,5 +1,5 @@
 'use strict'
-const CACHE = 'bunstaiko-v1.0.0'
+const CACHE = 'bunstaiko-v1.0.1'
 const FILES = [
   './',
   './index.html',
@@ -39,6 +39,26 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return
+  const url = new URL(event.request.url)
+  const isCode = event.request.mode === 'navigate' || /\.(html|js|css|webmanifest)$/i.test(url.pathname)
+
+  if (isCode) {
+    // Network-first for app shell & code so mobile users always pick up fixes immediately
+    event.respondWith(
+      fetch(event.request)
+        .then(res => {
+          if (res && res.ok) {
+            const copy = res.clone()
+            caches.open(CACHE).then(c => c.put(event.request, copy)).catch(() => {})
+          }
+          return res
+        })
+        .catch(() => caches.match(event.request))
+    )
+    return
+  }
+
+  // Cache-first for static art & images
   event.respondWith(
     caches.match(event.request).then(cached => cached || fetch(event.request))
   )
