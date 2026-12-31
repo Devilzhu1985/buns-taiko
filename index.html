@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14172b">
+  <title>软糖太鼓 · Buns Taiko</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- ========== MENU / SONG SELECT ========== -->
+  <section id="menu-screen" class="menu-screen">
+    <div id="menu-bg" class="menu-bg"></div>
+    <div class="menu-inner">
+      <header class="menu-header">
+        <div class="brand">
+          <img class="brand-avatar" src="./assets/diver-q.webp" alt="主角鼓手">
+          <div>
+            <h1>软糖太鼓 · Buns Taiko</h1>
+            <p>4 大主题舞台 · 精准卡拍原创合成曲 · 红咚蓝咔敲起来</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button id="btn-share" class="icon-btn" type="button">扫码分享</button>
+          <button id="btn-android" class="icon-btn" type="button">下载安卓版</button>
+          <button id="btn-auto" class="icon-btn" type="button">自动观摩：关</button>
+          <button id="btn-settings" class="icon-btn" type="button">⚙ 设置</button>
+        </div>
+      </header>
+
+      <div id="song-grid" class="song-grid"></div>
+
+      <div class="menu-launch-bar">
+        <div id="diff-group" class="diff-group"></div>
+        <div class="launch-right">
+          <select id="speed-select" class="speed-select" aria-label="演奏倍速">
+            <option value="1">常速 1.0×</option>
+            <option value="0.75">练习 0.75×</option>
+          </select>
+          <button id="btn-play" class="play-btn" type="button">开始敲鼓</button>
+        </div>
+      </div>
+
+      <div class="menu-tip">
+        PC 键位：<strong>D / K</strong> = 蓝咔（鼓边） · <strong>F / J</strong> = 红咚（鼓心） · <strong>Esc</strong> 暂停　｜　手机 / 平板直接点击下方双半圆鼓面
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== GAMEPLAY SCREEN ========== -->
+  <section id="game-screen" class="game-screen hidden">
+    <header class="hud-bar">
+      <div class="hud-left">
+        <button id="btn-pause" class="icon-btn" type="button">⏸ 暂停</button>
+        <div class="hud-song">
+          <div id="hud-song-title" class="hud-song-title">花火太鼓祭</div>
+          <div id="hud-song-sub" class="hud-song-sub">竹 · 128 BPM</div>
+        </div>
+      </div>
+
+      <div class="soul-wrap">
+        <div class="soul-labels">
+          <span>魂槽 · 80% 及格</span>
+          <span id="hud-soul-pct">0%</span>
+        </div>
+        <div class="soul-track">
+          <div id="soul-fill" class="soul-fill"></div>
+          <div class="soul-pass-line"></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-score">
+          <div id="hud-score-val" class="hud-score-val">0</div>
+          <div id="hud-acc-val" class="hud-acc-val">100.0%</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="stage-area">
+      <canvas id="stage"></canvas>
+    </div>
+
+    <div class="drum-dock">
+      <div class="drum-shell">
+        <button class="pad-btn ka" data-color="ka" data-side="L" type="button">
+          <span class="pad-label">咔</span>
+          <span class="pad-key">D</span>
+        </button>
+        <button class="pad-btn don" data-color="don" data-side="L" type="button">
+          <span class="pad-label">咚</span>
+          <span class="pad-key">F</span>
+        </button>
+        <button class="pad-btn don" data-color="don" data-side="R" type="button">
+          <span class="pad-label">咚</span>
+          <span class="pad-key">J</span>
+        </button>
+        <button class="pad-btn ka" data-color="ka" data-side="R" type="button">
+          <span class="pad-label">咔</span>
+          <span class="pad-key">K</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== PAUSE MODAL ========== -->
+  <div id="pause-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>已暂停</h2>
+      <p id="pause-info" style="color: var(--muted); margin-top: 0;">休息一下，随时继续敲鼓</p>
+      <div class="modal-actions">
+        <button id="btn-resume" class="play-btn" type="button">继续演奏</button>
+        <button id="btn-restart" class="btn-secondary" type="button">重新开始</button>
+        <button id="btn-back-menu" class="btn-secondary" type="button">返回选歌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SETTINGS MODAL ========== -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>游戏设置</h2>
+      <div class="setting-row">
+        <label for="opt-bgm">伴奏音量</label>
+        <input id="opt-bgm" type="range" min="0" max="100" value="78">
+        <span id="opt-bgm-val" class="setting-val">78%</span>
+      </div>
+      <div class="setting-row">
+        <label for="opt-sfx">鼓声音量</label>
+        <input id="opt-sfx" type="range" min="0" max="100" value="92">
+        <span id="opt-sfx-val" class="setting-val">92%</span>
+      </div>
+      <div class="setting-row">
+        <label for="opt-offset">判定偏移</label>
+        <input id="opt-offset" type="range" min="-100" max="100" step="5" value="0">
+        <span id="opt-offset-val" class="setting-val">0 ms</span>
+      </div>
+      <div class="setting-row">
+        <label for="opt-reduced">减弱动效</label>
+        <input id="opt-reduced" type="checkbox">
+        <span class="setting-val">护眼/省电</span>
+      </div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.5;margin:10px 0 0;">
+        提示：若感觉鼓点总偏早或偏晚，可微调判定偏移。日后放入 <code>lyria-4</code> 生成的 MP3 后，只需在 <code>songs.js</code> 填写 <code>audioUrl</code> 即可自动切换播放源。
+      </p>
+      <div class="modal-actions">
+        <button id="btn-close-settings" class="play-btn" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== RESULT MODAL ========== -->
+  <div id="result-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="res-title">演出成功！</h2>
+      <div class="result-top">
+        <div id="res-buddy" class="result-buddy"></div>
+        <div>
+          <div id="res-grade" class="result-grade">S</div>
+          <div id="res-crown" class="result-crown hidden">全连 FC</div>
+        </div>
+      </div>
+      <div class="result-stats">
+        <div class="result-stat"><span>总得分</span><strong id="res-score">0</strong></div>
+        <div class="result-stat"><span>精准度</span><strong id="res-acc">100%</strong></div>
+        <div class="result-stat"><span>良 / 可 / 不可</span><strong id="res-judges">0 / 0 / 0</strong></div>
+        <div class="result-stat"><span>最大连击</span><strong id="res-combo">0</strong></div>
+        <div class="result-stat"><span>魂槽</span><strong id="res-soul">0%</strong></div>
+        <div class="result-stat"><span>连打敲击</span><strong id="res-roll">0</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-res-retry" class="play-btn" type="button">再来一局</button>
+        <button id="btn-res-menu" class="btn-secondary" type="button">返回选歌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== SHARE / QR MODAL ========== -->
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>扫码打开 / 分享游戏</h2>
+      <div class="qr-box">
+        <img src="./docs/play.png" alt="软糖太鼓网页版二维码">
+      </div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.5;margin:10px 0 4px;">
+        iPhone 可在 Safari 中「添加到主屏幕」离线玩；Android 也可点击下方按钮直接下载签名 APK。
+      </p>
+      <p style="font-size:11px;color:#ffd98e;word-break:break-all;margin:4px 0 0;">
+        https://devilzhu1985.github.io/buns-taiko/
+      </p>
+      <div class="modal-actions">
+        <button id="btn-copy-link" class="play-btn" type="button">复制链接</button>
+        <button id="btn-share-apk" class="btn-secondary" type="button">下载安卓版</button>
+        <button id="btn-close-share" class="btn-secondary" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./songs.js"></script>
+  <script src="./engine.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./art.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
