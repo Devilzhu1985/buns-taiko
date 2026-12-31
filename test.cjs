@@ -39,29 +39,30 @@ for (const song of Songs.SONGS) {
 }
 
 console.log('\n=== 2. Validating Engine Judgment Windows & Scoring ===')
+const baseTestNotes = [
+  { id: 1, type: 'don', time: 1000 },
+  { id: 2, type: 'ka', time: 2000 },
+  { id: 3, type: 'don', time: 3000 },
+  { id: 4, type: 'bigDon', time: 4500 },
+  { id: 5, type: 'ka', time: 5500 },
+  { id: 6, type: 'roll', time: 7000, endTime: 8200 }
+]
 const testSong = {
   id: 'unit',
   bpm: 120,
   durationMs: 10000,
   gogoRanges: [[4000, 6000]],
   charts: {
-    normal: [
-      { id: 1, type: 'don', time: 1000 },
-      { id: 2, type: 'ka', time: 2000 },
-      { id: 3, type: 'don', time: 3000 },
-      { id: 4, type: 'bigDon', time: 4500 },
-      { id: 5, type: 'ka', time: 5500 },
-      { id: 6, type: 'roll', time: 7000, endTime: 8200 }
-    ]
+    easy: baseTestNotes,
+    normal: baseTestNotes
   }
 }
 
-const s = Engine.createSession(testSong, 'normal', { offsetMs: 0, autoPlay: false })
-// Great within ±38ms
-assert.strictEqual(s.hit('don', 1020).kind, 'great')
-// Good within ±85ms
-assert.strictEqual(s.hit('ka', 2070).kind, 'good')
-// Wrong color causes miss & breaks combo
+const s = Engine.createSession(testSong, 'normal', { offsetMs: 0, autoPlay: false, judgeMode: 'relaxed' })
+// Relaxed mode: Great within ±65ms, Good within ±130ms
+assert.strictEqual(s.hit('don', 1055).kind, 'great')
+assert.strictEqual(s.hit('ka', 2115).kind, 'good')
+// Wrong color causes miss & breaks combo on normal
 const wrong = s.hit('ka', 3000)
 assert.strictEqual(wrong.kind, 'miss')
 assert.strictEqual(s.state.combo, 0)
@@ -69,17 +70,29 @@ assert.strictEqual(s.state.combo, 0)
 const big1 = s.hit('don', 4500)
 assert.strictEqual(big1.kind, 'great')
 assert.strictEqual(big1.gogo, true)
-const big2 = s.hit('don', 4520)
+const big2 = s.hit('don', 4545)
 assert.strictEqual(big2.kind, 'bigBonus')
-// Auto-miss past MISS_MS
-const autoMiss = s.update(5700)
+// Auto-miss past MISS_MS (185ms in relaxed)
+const autoMiss = s.update(5720)
 assert.strictEqual(autoMiss.length, 1)
 assert.strictEqual(autoMiss[0].kind, 'miss')
 // Active golden roll taps
 assert.strictEqual(s.hit('don', 7200).kind, 'roll')
 assert.strictEqual(s.hit('ka', 7400).kind, 'roll')
 assert.strictEqual(s.state.rollHits, 2)
-console.log('  OK Great/Good/Miss/WrongColor/GoGo/BigBonus/Roll all verified')
+
+// Relaxed EASY mode: wrong drum color downgrades to Good instead of breaking combo
+const se = Engine.createSession(testSong, 'normal', { offsetMs: 0, autoPlay: false, judgeMode: 'arcade' })
+assert.strictEqual(se.hit('don', 1055).kind, 'good') // 55ms is Good in arcade (great=42)
+assert.strictEqual(se.state.soulPass, 80)
+
+const sEasy = Engine.createSession(testSong, 'easy', { offsetMs: 0, autoPlay: false, judgeMode: 'relaxed' })
+const soft = sEasy.hit('ka', 1000) // don note hit with ka on easy relaxed
+assert.strictEqual(soft.kind, 'good')
+assert.strictEqual(soft.wrongColorSoft, true)
+assert.strictEqual(sEasy.state.combo, 1)
+assert.strictEqual(sEasy.state.soulPass, 70)
+console.log('  OK Great/Good/Miss/WrongColor/EasySoft/Arcade/GoGo/BigBonus/Roll all verified')
 
 console.log('\n=== 3. Validating Auto-Play Full AP Clear Across All 4 Songs ===')
 for (const song of Songs.SONGS) {

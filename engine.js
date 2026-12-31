@@ -3,11 +3,32 @@
   if (typeof module === 'object' && module.exports) module.exports = factory()
   else root.BunsEngine = factory()
 })(typeof globalThis !== 'undefined' ? globalThis : window, () => {
-  const GREAT_MS = 38
-  const GOOD_MS = 85
-  const MISS_MS = 130
-  const DOUBLE_BIG_MS = 45
-  const SOUL_PASS = 80
+  const JUDGMENTS = {
+    relaxed: {
+      id: 'relaxed',
+      label: '休闲宽松（推荐）',
+      great: 65,
+      good: 130,
+      miss: 185,
+      soulPass: 70,
+      missPenaltyFactor: 0.72
+    },
+    arcade: {
+      id: 'arcade',
+      label: '街机标准',
+      great: 42,
+      good: 95,
+      miss: 140,
+      soulPass: 80,
+      missPenaltyFactor: 1.05
+    }
+  }
+
+  const GREAT_MS = JUDGMENTS.relaxed.great
+  const GOOD_MS = JUDGMENTS.relaxed.good
+  const MISS_MS = JUDGMENTS.relaxed.miss
+  const DOUBLE_BIG_MS = 65
+  const SOUL_PASS = JUDGMENTS.relaxed.soulPass
 
   function isBig(type) {
     return type === 'bigDon' || type === 'bigKa'
@@ -32,16 +53,25 @@
     return 1.0
   }
 
-  function calcGrade(stats) {
+  function calcGrade(stats, soulPass = SOUL_PASS) {
     if (stats.totalNotes > 0 && stats.great === stats.totalNotes) return 'S'
-    if (stats.soul >= SOUL_PASS && stats.accuracy >= 95) return 'S'
-    if (stats.soul >= SOUL_PASS && stats.accuracy >= 85) return 'A'
-    if (stats.soul >= SOUL_PASS) return 'B'
-    if (stats.soul >= 55) return 'C'
+    if (stats.soul >= soulPass && stats.accuracy >= 95) return 'S'
+    if (stats.soul >= soulPass && stats.accuracy >= 84) return 'A'
+    if (stats.soul >= soulPass) return 'B'
+    if (stats.soul >= Math.max(45, soulPass - 25)) return 'C'
     return 'D'
   }
 
-  function createSession(song, diffId = 'normal', options = {}) {
+  function createSession(song, diffId = 'easy', options = {}) {
+    const judgeMode = options.judgeMode === 'arcade' ? 'arcade' : 'relaxed'
+    const preset = JUDGMENTS[judgeMode]
+    const easyBoost = judgeMode === 'relaxed' && diffId === 'easy' ? 15 : 0
+    const greatMs = preset.great + easyBoost
+    const goodMs = preset.good + easyBoost
+    const missMs = preset.miss + easyBoost
+    const soulPass = preset.soulPass
+    const anyColorEasy = judgeMode === 'relaxed' && diffId === 'easy'
+
     const rawChart = (song.charts && song.charts[diffId]) || []
     const notes = rawChart.map(n => ({
       ...n,
@@ -54,9 +84,9 @@
     }))
     const singleNotes = notes.filter(n => n.type !== 'roll')
     const totalNotes = singleNotes.length
-    const soulPerGreat = totalNotes > 0 ? 112 / totalNotes : 1
-    const soulPerGood = soulPerGreat * 0.55
-    const soulPerMiss = Math.max(1.2, soulPerGreat * 1.15)
+    const soulPerGreat = totalNotes > 0 ? 118 / totalNotes : 1
+    const soulPerGood = soulPerGreat * 0.68
+    const soulPerMiss = Math.max(0.8, soulPerGreat * preset.missPenaltyFactor)
 
     const offsetMs = Number(options.offsetMs) || 0
     const autoPlay = Boolean(options.autoPlay)
@@ -64,6 +94,11 @@
     const state = {
       song,
       diffId,
+      judgeMode,
+      greatMs,
+      goodMs,
+      missMs,
+      soulPass,
       notes,
       totalNotes,
       offsetMs,
@@ -77,15 +112,15 @@
       rollHits: 0,
       soul: 0,
       gogo: false,
-      lastJudge: null, // { kind, deltaMs, noteType, t }
+      lastJudge: null,
       lastMissMs: -99999,
       lastHitMs: -99999,
       finished: false,
-      _pendingBig: null, // { note, color, time }
+      _pendingBig: null,
       _lastAutoRollMs: -9999
     }
 
-    function applyJudge(note, kind, deltaMs, songMs, bigBonus = false) {
+    function applyJudge(note, kind, deltaMs, songMs, bigBonus = false, wrongColorSoft = false) {
       note.hit = kind !== 'miss'
       note.missed = kind === 'miss'
       note.judgment = kind
@@ -116,13 +151,13 @@
       const points = Math.round(base * mult)
       state.score += points
       state.lastHitMs = songMs
-      state.lastJudge = { kind, deltaMs, noteType: note.type, t: songMs, bigBonus }
-      return { kind, note, points, combo: state.combo, gogo, bigBonus }
+      state.lastJudge = { kind, deltaMs, noteType: note.type, t: songMs, bigBonus, wrongColorSoft }
+      return { kind, note, points, combo: state.combo, gogo, bigBonus, wrongColorSoft }
     }
 
     function getActiveRoll(adjMs) {
       for (const note of notes) {
-        if (note.type === 'roll' && adjMs >= note.time - 25 && adjMs <= note.endTime + 35) return note
+        if (note.type === 'roll' && adjMs >= note.time - 30 && adjMs <= note.endTime + 45) return note
       }
       return null
     }
@@ -156,19 +191,19 @@
         state.rollHits += 1
         const pts = Math.round(150 * (gogo ? 1.2 : 1))
         state.score += pts
-        state.soul = Math.min(100, state.soul + 0.35)
+        state.soul = Math.min(100, state.soul + 0.45)
         state.lastHitMs = rawSongMs
         return { kind: 'roll', note: roll, points: pts, combo: state.combo, gogo, color }
       }
 
-      // 3. Find earliest unhit single note inside MISS_MS window
+      // 3. Find closest unhit single note inside missMs window
       let candidate = null
       let bestDelta = Infinity
       for (const note of notes) {
         if (note.type === 'roll' || note.hit || note.missed) continue
         const d = adjMs - note.time
-        if (d < -MISS_MS) break
-        if (Math.abs(d) <= MISS_MS) {
+        if (d < -missMs) break
+        if (Math.abs(d) <= missMs) {
           if (Math.abs(d) < Math.abs(bestDelta)) {
             candidate = note
             bestDelta = d
@@ -180,15 +215,19 @@
       const absD = Math.abs(bestDelta)
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
+        if (anyColorEasy) {
+          // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
+          return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
+        }
         return applyJudge(candidate, 'miss', bestDelta, rawSongMs)
       }
 
-      if (absD <= GREAT_MS) {
+      if (absD <= greatMs) {
         const res = applyJudge(candidate, 'great', bestDelta, rawSongMs)
         if (isBig(candidate.type)) state._pendingBig = { note: candidate, color, time: adjMs }
         return res
       }
-      if (absD <= GOOD_MS) {
+      if (absD <= goodMs) {
         const res = applyJudge(candidate, 'good', bestDelta, rawSongMs)
         if (isBig(candidate.type)) state._pendingBig = { note: candidate, color, time: adjMs }
         return res
@@ -224,7 +263,7 @@
       } else {
         for (const note of notes) {
           if (note.type === 'roll' || note.hit || note.missed) continue
-          if (adjMs - note.time > MISS_MS) {
+          if (adjMs - note.time > missMs) {
             events.push(applyJudge(note, 'miss', adjMs - note.time, rawSongMs))
           }
         }
@@ -240,11 +279,13 @@
       const soul = Math.round(state.soul * 10) / 10
       const fullCombo = state.miss === 0 && state.great + state.good === state.totalNotes && state.totalNotes > 0
       const allGreat = state.great === state.totalNotes && state.totalNotes > 0
-      const passed = soul >= SOUL_PASS
-      const grade = calcGrade({ totalNotes: state.totalNotes, great: state.great, soul, accuracy })
+      const passed = soul >= soulPass
+      const grade = calcGrade({ totalNotes: state.totalNotes, great: state.great, soul, accuracy }, soulPass)
       return {
         songId: song.id,
         diffId,
+        judgeMode,
+        soulPass,
         score: state.score,
         great: state.great,
         good: state.good,
@@ -265,6 +306,7 @@
   }
 
   return {
+    JUDGMENTS,
     GREAT_MS,
     GOOD_MS,
     MISS_MS,

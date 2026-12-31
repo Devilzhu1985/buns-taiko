@@ -24,12 +24,15 @@
   const btnPause = $('btn-pause')
   const hudTitle = $('hud-song-title')
   const hudSub = $('hud-song-sub')
+  const hudSoulLabel = $('hud-soul-label')
   const hudSoulPct = $('hud-soul-pct')
+  const soulPassLine = $('soul-pass-line')
   const soulFill = $('soul-fill')
   const hudScore = $('hud-score-val')
   const hudAcc = $('hud-acc-val')
 
   const pauseModal = $('pause-modal')
+  const pauseDiffGroup = $('pause-diff-group')
   const settingsModal = $('settings-modal')
   const shareModal = $('share-modal')
   const resultModal = $('result-modal')
@@ -38,7 +41,8 @@
 
   const defaultSave = {
     selectedSong: SONGS[0].id,
-    selectedDiff: 'normal',
+    selectedDiff: 'easy',
+    judgeMode: 'relaxed',
     autoPlay: false,
     bgmVol: 78,
     sfxVol: 92,
@@ -84,23 +88,26 @@
     btnAuto.textContent = `自动观摩：${save.autoPlay ? '开' : '关'}`
     btnAuto.classList.toggle('active', save.autoPlay)
     btnAndroid.textContent = window.androidVersion ? `检查更新 v${window.androidVersion}` : '下载安卓版'
+    btnPlay.textContent = `▶ 开始敲鼓 · ${activeSong.title}`
 
     songGrid.innerHTML = ''
     for (const s of SONGS) {
       const rec = save.records[recKey(s.id, save.selectedDiff)]
+      const isSelected = s.id === save.selectedSong
       const card = document.createElement('button')
       card.type = 'button'
-      card.className = `song-card${s.id === save.selectedSong ? ' selected' : ''}`
+      card.className = `song-card${isSelected ? ' selected' : ''}`
       card.style.setProperty('--card-accent', s.accent)
       card.innerHTML = `
         <img class="song-thumb" src="${s.bg}" alt="${s.subtitle}">
         <span class="song-badge">${s.bpm} BPM</span>
         ${rec ? `<span class="song-grade-pill">${rec.grade}${rec.fullCombo ? ' ★' : ''}</span>` : ''}
+        ${isSelected ? `<span class="song-selected-tag">已选</span>` : ''}
         <div class="song-body">
           <div class="song-title">${s.title}</div>
           <div class="song-sub">${s.subtitle} · ${s.genre}</div>
           <div class="song-meta">
-            <span>难度 ${'★'.repeat(s.difficultyStars[save.selectedDiff] || 2)}</span>
+            <span>${'★'.repeat(s.difficultyStars[save.selectedDiff] || 2)}</span>
             <span>${rec ? `最高 ${rec.score.toLocaleString()}` : '未挑战'}</span>
           </div>
         </div>
@@ -140,9 +147,12 @@
     hudScore.textContent = st.score.toLocaleString()
     hudAcc.textContent = `${acc.toFixed(1)}%`
     const soulPct = Math.round(st.soul)
+    const pass = st.soulPass || 70
     hudSoulPct.textContent = `${soulPct}%`
+    hudSoulLabel.textContent = `魂槽 · ${pass}% 及格`
+    soulPassLine.style.left = `${pass}%`
     soulFill.style.width = `${Math.min(100, st.soul)}%`
-    soulFill.classList.toggle('cleared', st.soul >= 80)
+    soulFill.classList.toggle('cleared', st.soul >= pass)
   }
 
   function handleJudgmentEvent(ev, colorHint) {
@@ -282,7 +292,8 @@
     const speed = Number(speedSelect.value) || 1.0
     session = createSession(song, save.selectedDiff, {
       offsetMs: save.offsetMs,
-      autoPlay: save.autoPlay
+      autoPlay: save.autoPlay,
+      judgeMode: save.judgeMode
     })
     prevGogo = false
     prevComboMilestone = 0
@@ -309,11 +320,32 @@
     })
   }
 
+  function renderPauseDiffs() {
+    if (!pauseDiffGroup) return
+    const song = getSong(save.selectedSong)
+    pauseDiffGroup.innerHTML = ''
+    for (const d of DIFFS) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 音符</small>`
+      btn.addEventListener('click', () => {
+        Audio.unlock()
+        Audio.playCue('select')
+        save.selectedDiff = d.id
+        persist()
+        startGame()
+      })
+      pauseDiffGroup.appendChild(btn)
+    }
+  }
+
   function pauseGame() {
     if (phase !== 'playing') return
     phase = 'paused'
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.pauseSong()
+    renderPauseDiffs()
     pauseModal.classList.remove('hidden')
   }
 
@@ -382,10 +414,11 @@
   $('btn-res-menu').addEventListener('click', backToMenu)
 
   // Settings modal
-  const optBgm = $('opt-bgm'), optSfx = $('opt-sfx'), optOffset = $('opt-offset'), optReduced = $('opt-reduced')
+  const optBgm = $('opt-bgm'), optSfx = $('opt-sfx'), optJudge = $('opt-judge'), optOffset = $('opt-offset'), optReduced = $('opt-reduced')
   function syncSettingsUI() {
     optBgm.value = save.bgmVol; $('opt-bgm-val').textContent = `${save.bgmVol}%`
     optSfx.value = save.sfxVol; $('opt-sfx-val').textContent = `${save.sfxVol}%`
+    optJudge.value = save.judgeMode || 'relaxed'
     optOffset.value = save.offsetMs; $('opt-offset-val').textContent = `${save.offsetMs} ms`
     optReduced.checked = Boolean(save.reducedMotion)
   }
@@ -407,6 +440,10 @@
     save.sfxVol = Number(optSfx.value)
     $('opt-sfx-val').textContent = `${save.sfxVol}%`
     Audio.setVolumes(null, save.sfxVol / 100)
+  })
+  optJudge.addEventListener('change', () => {
+    save.judgeMode = optJudge.value === 'arcade' ? 'arcade' : 'relaxed'
+    persist()
   })
   optOffset.addEventListener('input', () => {
     save.offsetMs = Number(optOffset.value)

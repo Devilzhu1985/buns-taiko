@@ -230,13 +230,14 @@
       canvas.height = Math.round(H * dpr)
     }
 
-    function getLaneMetrics() {
+    function getLaneMetrics(diffId) {
       const isCompact = W < 620
       const laneH = Math.round(clamp(H * (isCompact ? 0.30 : 0.285), 96, 152))
       const laneY = Math.round(H * (isCompact ? 0.72 : 0.69))
       const hitX = Math.round(clamp(W * (isCompact ? 0.2 : 0.19), 64, 210))
       const noteR = Math.round(clamp(laneH * 0.34, 24, 42))
-      const scrollMs = isCompact ? 1650 : 2100
+      const isEasy = diffId === 'easy'
+      const scrollMs = isCompact ? (isEasy ? 2150 : 1950) : (isEasy ? 2400 : 2200)
       return { laneH, laneY, hitX, noteR, scrollMs, isCompact }
     }
 
@@ -377,7 +378,7 @@
       const beatPhase = ((songMs / (60000 / bpm)) % 1 + 1) % 1
       const beatPulse = Math.pow(1 - beatPhase, 3)
       const gogo = state && state.gogo
-      const m = getLaneMetrics()
+      const m = getLaneMetrics(state && state.diffId)
 
       // 1. Background plate with subtle BPM breathing
       ctx.fillStyle = '#14172b'

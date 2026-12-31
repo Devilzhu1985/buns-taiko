@@ -24,26 +24,29 @@
         <div class="header-actions">
           <button id="btn-share" class="icon-btn" type="button">扫码分享</button>
           <button id="btn-android" class="icon-btn" type="button">下载安卓版</button>
-          <button id="btn-auto" class="icon-btn" type="button">自动观摩：关</button>
           <button id="btn-settings" class="icon-btn" type="button">⚙ 设置</button>
         </div>
       </header>
 
-      <div id="song-grid" class="song-grid"></div>
-
-      <div class="menu-launch-bar">
-        <div id="diff-group" class="diff-group"></div>
-        <div class="launch-right">
-          <select id="speed-select" class="speed-select" aria-label="演奏倍速">
-            <option value="1">常速 1.0×</option>
-            <option value="0.75">练习 0.75×</option>
-          </select>
-          <button id="btn-play" class="play-btn" type="button">开始敲鼓</button>
+      <div class="song-scroll">
+        <div id="song-grid" class="song-grid"></div>
+        <div class="menu-tip">
+          PC 键位：<strong>D / K</strong> = 蓝咔 · <strong>F / J</strong> = 红咚 · <strong>Esc</strong> 暂停　｜　手机 / 平板点下方双半圆鼓面（松难度错色不断连）
         </div>
       </div>
 
-      <div class="menu-tip">
-        PC 键位：<strong>D / K</strong> = 蓝咔（鼓边） · <strong>F / J</strong> = 红咚（鼓心） · <strong>Esc</strong> 暂停　｜　手机 / 平板直接点击下方双半圆鼓面
+      <div class="menu-launch-bar">
+        <div class="launch-controls">
+          <div id="diff-group" class="diff-group"></div>
+          <div class="launch-extras">
+            <select id="speed-select" class="speed-select" aria-label="演奏倍速">
+              <option value="1">常速 1.0×</option>
+              <option value="0.75">慢速 0.75×</option>
+            </select>
+            <button id="btn-auto" class="icon-btn" type="button">自动观摩：关</button>
+          </div>
+        </div>
+        <button id="btn-play" class="play-btn launch-play-btn" type="button">▶ 开始敲鼓</button>
       </div>
     </div>
   </section>
@@ -61,12 +64,12 @@
 
       <div class="soul-wrap">
         <div class="soul-labels">
-          <span>魂槽 · 80% 及格</span>
+          <span id="hud-soul-label">魂槽 · 70% 及格</span>
           <span id="hud-soul-pct">0%</span>
         </div>
         <div class="soul-track">
           <div id="soul-fill" class="soul-fill"></div>
-          <div class="soul-pass-line"></div>
+          <div id="soul-pass-line" class="soul-pass-line" style="left: 70%;"></div>
         </div>
       </div>
 
@@ -108,7 +111,8 @@
   <div id="pause-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2>已暂停</h2>
-      <p id="pause-info" style="color: var(--muted); margin-top: 0;">休息一下，随时继续敲鼓</p>
+      <p id="pause-info" style="color: var(--muted); margin-top: 0;">休息一下，也可以直接切换难度重开</p>
+      <div id="pause-diff-group" class="pause-diff-group"></div>
       <div class="modal-actions">
         <button id="btn-resume" class="play-btn" type="button">继续演奏</button>
         <button id="btn-restart" class="btn-secondary" type="button">重新开始</button>
@@ -130,6 +134,13 @@
         <label for="opt-sfx">鼓声音量</label>
         <input id="opt-sfx" type="range" min="0" max="100" value="92">
         <span id="opt-sfx-val" class="setting-val">92%</span>
+      </div>
+      <div class="setting-row">
+        <label for="opt-judge">判定容错</label>
+        <select id="opt-judge" class="speed-select" style="flex:1;">
+          <option value="relaxed">休闲宽松（推荐，松难度错色不断连）</option>
+          <option value="arcade">街机标准（严格分色与窗口）</option>
+        </select>
       </div>
       <div class="setting-row">
         <label for="opt-offset">判定偏移</label>

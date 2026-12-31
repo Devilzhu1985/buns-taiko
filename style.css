@@ -43,10 +43,8 @@ html, body {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(10px, 2.4vw, 26px);
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
+  padding: clamp(10px, 2vw, 22px) clamp(10px, 2vw, 22px) max(10px, env(safe-area-inset-bottom));
+  overflow: hidden;
   background: #14172b;
 }
 
@@ -70,17 +68,29 @@ html, body {
   position: relative;
   z-index: 1;
   width: min(1140px, 100%);
+  flex: 1;
+  min-height: 0;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 2vh, 22px);
+  gap: clamp(8px, 1.5vh, 16px);
+  overflow: hidden;
+}
+
+.song-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 6px;
 }
 
 .menu-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -149,34 +159,27 @@ html, body {
   .song-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .menu-inner { gap: 10px; }
-  .brand-avatar { width: 46px; height: 46px; border-radius: 14px; }
-  .brand h1 { font-size: 20px; }
-  .brand p { font-size: 11px; }
-  .header-actions { width: 100%; justify-content: space-between; gap: 6px; }
-  .icon-btn { padding: 7px 10px; font-size: 12px; border-radius: 11px; }
-  .song-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .brand-avatar { width: 42px; height: 42px; border-radius: 13px; }
+  .brand h1 { font-size: 18px; }
+  .brand p { font-size: 10px; }
+  .header-actions { gap: 5px; }
+  .icon-btn { padding: 6px 9px; font-size: 12px; border-radius: 10px; }
+  .song-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .song-card { border-radius: 14px; }
   .song-thumb { aspect-ratio: 16 / 10; }
-  .song-body { padding: 8px 9px 10px; gap: 2px; }
-  .song-title { font-size: 14px; }
+  .song-body { padding: 7px 8px 8px; gap: 2px; }
+  .song-title { font-size: 13px; }
   .song-sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .song-meta { font-size: 10px; margin-top: 3px; }
-  .song-badge { top: 6px; right: 6px; font-size: 10px; padding: 2px 6px; }
-  .song-grade-pill { top: 6px; left: 6px; font-size: 10px; padding: 2px 6px; }
-  .menu-launch-bar {
-    position: sticky;
-    bottom: 0;
-    z-index: 6;
-    padding: 10px 12px;
-    border-radius: 18px;
-    gap: 8px;
-    justify-content: center;
-  }
-  .diff-btn { min-width: 64px; padding: 6px 10px; font-size: 13px; border-radius: 11px; }
-  .launch-right { width: 100%; justify-content: space-between; }
-  .play-btn { flex: 1; padding: 11px 18px; font-size: 17px; }
-  .menu-tip { font-size: 11px; }
+  .song-meta { font-size: 10px; margin-top: 2px; }
+  .song-badge { top: 5px; right: 5px; font-size: 9px; padding: 2px 5px; }
+  .song-grade-pill { top: 5px; left: 5px; font-size: 9px; padding: 2px 5px; }
+  .menu-launch-bar { padding: 10px 10px; border-radius: 18px; gap: 8px; }
+  .launch-controls { flex-direction: column; align-items: stretch; gap: 7px; }
+  .diff-group { justify-content: space-between; gap: 6px; }
+  .diff-btn { flex: 1; min-width: 0; padding: 6px 6px; font-size: 12px; border-radius: 11px; }
+  .launch-extras { justify-content: space-between; }
+  .launch-play-btn { width: 100%; padding: 12px 16px; font-size: 18px; border-radius: 16px; }
+  .menu-tip { font-size: 10px; margin-top: 8px; }
 }
 
 .song-card {
@@ -259,16 +262,35 @@ html, body {
 }
 
 .menu-launch-bar {
+  flex: 0 0 auto;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(16, 18, 38, 0.92);
+  border: 2px solid rgba(255, 224, 150, 0.34);
+  border-radius: 22px;
+  padding: 12px 16px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 -6px 26px rgba(0, 0, 0, 0.35);
+}
+
+.launch-controls {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 22px;
-  padding: 14px 18px;
-  backdrop-filter: blur(12px);
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.launch-extras {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.launch-play-btn {
+  width: 100%;
+  text-align: center;
 }
 
 .diff-group {
@@ -276,6 +298,26 @@ html, body {
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.pause-diff-group {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin: 8px 0 6px;
+}
+
+.song-selected-tag {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  background: var(--gold);
+  color: #2b1300;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
 .diff-btn {
@@ -336,7 +378,7 @@ html, body {
   text-align: center;
   font-size: 12px;
   color: rgba(255, 245, 224, 0.68);
-  padding-bottom: 4px;
+  padding: 8px 4px 2px;
 }
 
 /* ==================== GAME SCREEN ==================== */
