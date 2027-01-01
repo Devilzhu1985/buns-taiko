@@ -1,7 +1,6 @@
 package io.github.devilzhu1985.bunstaiko;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -29,31 +28,22 @@ import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.URL;
 import java.util.Collections;
-import javax.net.ssl.HttpsURLConnection;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String MOUNT = "/game-" + BuildConfig.VERSION_CODE + "/";
     private static final String HOME = "https://appassets.androidplatform.net" + MOUNT + "index.html";
-    private static final String REPO = "Devilzhu1985/buns-taiko";
-    private static final String FILE = "Buns-Taiko.apk";
-    private static final String RELEASES = "https://github.com/" + REPO + "/releases/";
-    private static final String PAGE = RELEASES + "latest";
     private static final String WEB = "https://devilzhu1985.github.io/buns-taiko/";
     private static final String QR_FILE = "Buns-Taiko.png";
     private static final Uri QR_URI = Uri.parse("content://io.github.devilzhu1985.bunstaiko.share/" + QR_FILE);
 
     private WebView game;
-    private boolean checking;
+    private AppUpdater updater;
     private long lastPulse;
 
     private void drumPulse(String key) {
@@ -77,6 +67,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        updater = new AppUpdater(this);
         game = new WebView(this);
         game.setBackgroundColor(Color.rgb(20, 23, 43));
         WebSettings prefs = game.getSettings();
@@ -109,10 +100,9 @@ public class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
                 String address = r.getUrl().toString();
                 if (r.isForMainFrame() && HOME.equals(view.getUrl())) {
-                    if (address.equals("bunstaiko://check")) checkUpdates();
+                    if (address.equals("bunstaiko://check")) updater.check();
                     if (address.equals("bunstaiko://share-qr")) shareGame(true);
                     if (address.equals("bunstaiko://share-link")) shareGame(false);
-                    if (address.equals(PAGE) || address.startsWith(RELEASES)) open(address);
                 }
                 return !address.equals(HOME);
             }
@@ -146,7 +136,18 @@ public class MainActivity extends Activity {
         });
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        updater.resume();
+    }
+
+    @Override protected void onDestroy() {
+        updater.close();
+        super.onDestroy();
+    }
+
     @Override protected void onPause() {
+        updater.pause();
         if (game != null && HOME.equals(game.getUrl())) {
             game.evaluateJavascript("window.handleBackground && window.handleBackground()", null);
         }
@@ -221,82 +222,5 @@ public class MainActivity extends Activity {
         @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException(); }
         @Override public int delete(Uri uri, String s, String[] args) { throw new UnsupportedOperationException(); }
         @Override public int update(Uri uri, ContentValues values, String s, String[] args) { throw new UnsupportedOperationException(); }
-    }
-
-    private void open(String address) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address))); }
-        catch (Exception e) { Toast.makeText(this, "请在浏览器打开 GitHub 下载页", Toast.LENGTH_LONG).show(); }
-    }
-
-    private void checkUpdates() {
-        if (checking) return;
-        checking = true;
-        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            HttpsURLConnection conn = null;
-            try {
-                URL api = new URL("https://api.github.com/repos/" + REPO + "/releases/latest");
-                conn = (HttpsURLConnection) api.openConnection();
-                conn.setConnectTimeout(8000);
-                conn.setReadTimeout(10000);
-                conn.setRequestProperty("User-Agent", "BunsTaiko/" + BuildConfig.VERSION_NAME);
-                conn.setRequestProperty("Accept", "application/vnd.github+json");
-                conn.setUseCaches(false);
-                if (conn.getResponseCode() != 200) throw new Exception();
-                StringBuilder buf = new StringBuilder();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        buf.append(line);
-                        if (buf.length() > 1048576) throw new Exception();
-                    }
-                }
-                JSONObject release = new JSONObject(buf.toString());
-                String tag = release.getString("tag_name");
-                if (!tag.matches("v[0-9]{1,4}\\.[0-9]{1,2}\\.[0-9]{1,2}")) throw new Exception();
-                String[] ver = tag.substring(1).split("\\.");
-                int code = Integer.parseInt(ver[0]) * 10000 + Integer.parseInt(ver[1]) * 100 + Integer.parseInt(ver[2]);
-                JSONArray files = release.getJSONArray("assets");
-                String preferred = "Buns-Taiko-" + tag.substring(1) + ".apk";
-                String apk = null;
-                for (int i = 0; i < files.length(); i++) {
-                    JSONObject item = files.getJSONObject(i);
-                    if (item.optLong("size") <= 0) continue;
-                    String name = item.getString("name");
-                    if (preferred.equals(name)) { apk = preferred; break; }
-                    if (FILE.equals(name)) apk = FILE;
-                }
-                if (apk == null) throw new Exception();
-                showUpdate(tag, code, RELEASES + "download/" + tag + "/" + apk);
-            } catch (Exception e) {
-                showUpdate(null, 0, null);
-            } finally {
-                if (conn != null) conn.disconnect();
-            }
-        }, "bunstaiko-version").start();
-    }
-
-    private void showUpdate(String tag, int code, String download) {
-        runOnUiThread(() -> {
-            checking = false;
-            if (isFinishing() || isDestroyed()) return;
-            AlertDialog.Builder box = new AlertDialog.Builder(this);
-            if (tag == null) {
-                box.setTitle("检查更新失败")
-                    .setMessage("当前版本 v" + BuildConfig.VERSION_NAME + "。请检查网络后重试，或打开下载页查看。")
-                    .setPositiveButton("打开下载页", (d, w) -> open(PAGE))
-                    .setNegativeButton("关闭", null);
-            } else if (code > BuildConfig.VERSION_CODE) {
-                box.setTitle("发现新版本 " + tag)
-                    .setMessage("当前版本 v" + BuildConfig.VERSION_NAME + "。下载后直接覆盖安装即可保留存档。")
-                    .setPositiveButton("立即下载", (d, w) -> open(download))
-                    .setNegativeButton("稍后", null);
-            } else {
-                box.setTitle("已是最新版本")
-                    .setMessage("当前版本 v" + BuildConfig.VERSION_NAME + " 已经是最新正式版。")
-                    .setPositiveButton("好的", null);
-            }
-            box.show();
-        });
     }
 }
