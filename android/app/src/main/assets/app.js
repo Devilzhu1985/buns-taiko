@@ -2,8 +2,9 @@
 ;(() => {
   const SAVE_KEY = 'bunstaiko-save-1'
   const { DIFFS, SONGS:originals } = window.BunsSongs
-  // Feature the two latest songs first, retaining the player's library and score history.
-  const festival=window.BunsFestival.slice().sort((a,b)=>Number(b.edition===111)-Number(a.edition===111)||Number(b.edition===110)-Number(a.edition===110)||Number(b.index>=originals.length)-Number(a.index>=originals.length)||Number(!!b.edition)-Number(!!a.edition))
+  // Show recent releases first without discarding existing score history.
+  const festival=window.BunsFestival.slice().sort((a,b)=>
+    (b.edition||0)-(a.edition||0)||Number(b.index>=originals.length)-Number(a.index>=originals.length))
   let SONGS=originals
   const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
@@ -173,7 +174,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition===111?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition>=111?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -863,10 +864,10 @@
       return {song,id:(classic?'classic6:':'short6:')+song.id,label:song.title+(classic?' · 经典':'')}
     })
   })
-  if(save.festival!==false && save.lastPremiere!==111){
+  if(save.festival!==false && save.lastPremiere!==112){
     save.selectedSong=festival[0].id
     save.festivalSelection=festival[0].id
-    save.lastPremiere=111
+    save.lastPremiere=112
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)

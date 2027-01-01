@@ -33,7 +33,7 @@ const html=original
         </ol>
         <div class="offline-box">
           <strong id="offline-title" role="status">正在检查离线曲库</strong>
-          <progress id="offline-meter" max="22" value="0" aria-label="离线曲库进度"></progress>
+          <progress id="offline-meter" max="23" value="0" aria-label="离线曲库进度"></progress>
           <span id="offline-detail">可边下载边玩</span>
         </div>
         <button type="button" class="btn-secondary" id="retry-offline" hidden>重试下载</button>

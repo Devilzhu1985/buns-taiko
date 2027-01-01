@@ -36,7 +36,8 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .artwork.rooftop{background-image:url('./assets/rooftop.svg');background-size:cover}
 .artwork.popbox{background-image:url('./assets/popbox.svg');background-size:cover}
 .artwork.ticket{background-image:url('./assets/ticket.svg');background-size:cover}
-.artwork.ticket b,.artwork.popbox b{background:#ec3b32;color:white}
+.artwork.relay{background-image:url('./assets/relay.svg');background-size:cover}
+.artwork.relay b,.artwork.ticket b,.artwork.popbox b{background:#ec3b32;color:white}
 .song-grid.expanded{grid-template-rows:none;grid-auto-rows:max(47px,calc(22.8% - var(--gap)));overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5562d #ebd6af;padding:6px 7px;overflow-anchor:none}
 .song-grid.expanded .song-card{transform:none}
 .song-grid.expanded .song-main:focus-visible{outline-offset:-3px}

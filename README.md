@@ -2,9 +2,9 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
-## 手机版 1.11.0
+## 手机版 1.11.1
 
-iPhone、iPad 与 Android 共用 11 首新曲、5 首经典曲和 64 张谱面。新曲特辑新增纯口技《气泡快递》和日系城市流行《蓝色车票》。
+iPhone、iPad 与 Android 共用 12 首新曲、5 首经典曲和 68 张谱面。新曲特辑新增日系摇滚《黎明接力》、纯口技《气泡快递》和日系城市流行《蓝色车票》。
 
 点击封面上的软糖头像创建或切换本机玩家。旧版个人纪录归入首个档案。好友榜按曲目、难度与判定分组，仅记录新版常速手打的最佳成绩。点「分享我的成绩」发送链接。好友打开链接或在「收成绩」粘贴链接，预览后点「加入好友榜」，再点「挑战这首」沿用同样的规则开打。
 
