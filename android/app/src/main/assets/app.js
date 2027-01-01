@@ -1,8 +1,7 @@
 'use strict'
 ;(() => {
   const SAVE_KEY = 'bunstaiko-save-1'
-  const { DIFFS } = window.BunsSongs
-  const originals = window.BunsSongs.SONGS.map(window.BunsEngine.arrangeClassic)
+  const { DIFFS, SONGS:originals } = window.BunsSongs
   const festival=window.BunsFestival
   let SONGS=originals
   const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
@@ -124,7 +123,18 @@
   }
 
   function recKey(songId, diffId) {
-    return (SONGS===originals?'classic3:':'short3:')+`${songId}:${diffId}`
+    const changed=diffId==='hard'||(diffId==='normal'&&SONGS===festival)
+    const collection=SONGS===originals?'classic':'short'
+    return collection+(changed?'4:':'3:')+songId+':'+diffId
+  }
+
+  function rating(stars){
+    const points='10 0 13 6.4 20 7.4 15 12.5 16.4 20 10 16.4 3.6 20 5 12.5 0 7.4 7 6.4'
+    const icons=Array.from({length:5},(_,i)=>'<polygon transform="translate('+(i*23)+' 0)" points="'+points+'"/>').join('')
+    return `<span class="rating" role="img" aria-label="难度 ${stars} 星，满分 5 星">
+      <svg viewBox="0 0 112 20" aria-hidden="true">${icons}</svg>
+      <span style="clip-path:inset(0 ${100-stars*20}% 0 0)"><svg viewBox="0 0 112 20" aria-hidden="true">${icons}</svg></span>
+    </span>`
   }
 
   function renderMenu() {
@@ -136,14 +146,15 @@
     for (const s of SONGS) {
       const current=save.records[recKey(s.id,save.selectedDiff)]
       const legacyKey=(SONGS===originals?'':'suno01:')+s.id+':'+save.selectedDiff
-      const rec=current||save.records[legacyKey]
+      const prior=(SONGS===originals?'classic3:':'short3:')+s.id+':'+save.selectedDiff
+      const rec=current||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
       const pos=s.id==='odaiko'?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>0${s.index+1}</b></span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>0${s.index+1}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -159,7 +170,7 @@
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
       btn.setAttribute('aria-pressed',String(save.selectedDiff===d.id))
-      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 拍 · ${d.id==='hard'?'三鼓':'双鼓'}</small>`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 拍</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
 
@@ -313,7 +324,7 @@
     for (const ev of events) {
       if(save.autoPlay){
         const col=ev.color||window.BunsEngine.noteColor(ev.note.type)
-        const side=(session.state.combo+session.state.rollHits)%2?'L':'R'
+        const side=col==='don'?'L':'R'
         for(const pad of ev.note.pads||[col])tapPad(pad,side)
         stage.strike(side,isBig(ev.note.type)||Boolean(ev.note.pads))
       }
@@ -407,7 +418,7 @@
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
-      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 拍 · ${d.id==='hard'?'三鼓':'双鼓'}</small>`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 拍</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
 
@@ -700,12 +711,12 @@
       return
     }
     if (phase !== 'playing') return
-    if (k === ' ' || k === 'g' || k === 'h') { e.preventDefault(); performStrike('ding','C',e.timeStamp) }
+    if (k === ' ' || k === 'g' || k === 'h') { e.preventDefault(); performStrike('ding','R',e.timeStamp) }
     else if (k === 'd' || k === 'arrowup') { e.preventDefault(); performStrike('ka', 'L',e.timeStamp) }
     else if (k === 'f' || k === 'arrowleft') { e.preventDefault(); performStrike('don', 'L',e.timeStamp) }
     else if (k === 'j') { e.preventDefault(); performStrike('don', 'R',e.timeStamp) }
     else if (k === 'k' || k === 'arrowright') { e.preventDefault(); performStrike('ka', 'R',e.timeStamp) }
-    else if (k === 'arrowdown') { e.preventDefault(); performStrike('ding','C',e.timeStamp) }
+    else if (k === 'arrowdown') { e.preventDefault(); performStrike('ding','R',e.timeStamp) }
   })
 
   window.addEventListener('resize', () => {

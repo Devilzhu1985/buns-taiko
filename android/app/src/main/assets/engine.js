@@ -38,27 +38,6 @@
     return type === 'don' || type === 'bigDon' ? 'don' : type === 'ka' || type === 'bigKa' ? 'ka' : 'roll'
   }
 
-  // Keep the classic timing and roll lengths. Voice each repeated two-bar phrase the same way.
-  function arrangeClassic(song) {
-    const charts = {}
-    for (const [diff, notes] of Object.entries(song.charts)) {
-      charts[diff] = notes.map((note,i) => {
-        if (note.type === 'roll') return note
-        const slot = (note.beat-8)%16
-        const space = note.time-(notes[i-1]?.endTime ?? notes[i-1]?.time ?? -1000)
-        const hook=song.reprises.some(bar=>note.beat>=bar*8 && note.beat<bar*8+16)
-        const downbeat=slot===0 && space>=245 && !hook
-        if (downbeat && (isGogo(song,note.time) || (note.beat%64===40 && note.beat>72))) {
-          const pads=diff==='hard' && isGogo(song,note.time)?['don','ding','ka']:['don','ka']
-          return {...note,type:pads[0],pads}
-        }
-        if (slot===12 || (slot===6 && diff!=='easy')) return {...note,type:'ding'}
-        return note
-      })
-    }
-    return {...song,charts}
-  }
-
   function isGogo(song, songMs) {
     if (!song || !song.gogoRanges) return false
     for (const [a, b] of song.gogoRanges) {
@@ -87,13 +66,13 @@
   function createSession(song, diffId = 'easy', options = {}) {
     const judgeMode = options.judgeMode === 'arcade' ? 'arcade' : 'relaxed'
     const preset = JUDGMENTS[judgeMode]
-    const easyBoost = judgeMode === 'relaxed' && diffId === 'easy' ? 15 : 0
+    const easyBoost = judgeMode==='arcade'?0:diffId==='easy'?15:diffId==='light'?8:0
     const greatMs = preset.great + easyBoost
     const goodMs = preset.good + easyBoost
     const missMs = preset.miss + easyBoost
     const soulPass = preset.soulPass
     const anyColorEasy = judgeMode === 'relaxed' && diffId === 'easy'
-    const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:105
+    const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:diffId==='light'?118:105
 
     const rawChart = (song.charts && song.charts[diffId]) || []
     const notes = rawChart.map(n => ({
@@ -168,7 +147,7 @@
         state.slips=0
         if(great)state.cautionUntil=-1
         // Compensate for the number of taps per phrase on each difficulty.
-        const step=diffId==='easy'?.051:diffId==='normal'?.037:.027
+        const step={easy:.051,light:.044,normal:.037,hard:.027}[diffId]
         const change=great ? 1+Math.min(6,state.cleanRun)*.045 : wrong?-.14:.32
         state.energy=Math.max(0,Math.min(1,state.energy+step*change))
         state.peakEnergy=Math.max(state.energy,state.peakEnergy)
@@ -203,7 +182,7 @@
       }
 
       const base = kind === 'great' ? 1000 : 500
-      const mult = comboMultiplier(state.combo) * (gogo ? 1.2 : 1) * (note.pads ? (note.pads.length===3 ? 2.5 : 1.75) : isBig(note.type) ? (bigBonus ? 2 : 1.35) : 1)
+      const mult = comboMultiplier(state.combo) * (gogo ? 1.2 : 1) * (note.pads ? 1.75 : isBig(note.type) ? (bigBonus ? 2 : 1.35) : 1)
       const points = Math.round(base * mult)
       state.score += points
       state.lastHitMs = songMs
@@ -285,7 +264,7 @@
       }
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
-        if (anyColorEasy) {
+        if (anyColorEasy || (diffId==='light' && judgeMode==='relaxed' && absD<=greatMs)) {
           // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
           return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
         }
@@ -386,7 +365,6 @@
     SOUL_PASS,
     isBig,
     noteColor,
-    arrangeClassic,
     isGogo,
     calcGrade,
     createSession

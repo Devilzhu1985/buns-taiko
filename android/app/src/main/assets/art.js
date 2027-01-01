@@ -363,7 +363,7 @@
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
-        label('叠在一起就齐敲',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.033),cream)
+        label('左咚 · 右叮咔',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.033),cream)
       }else if(s.combo>0 || s.autoPlay){
         const scale=reduced?1:1+.19*Math.pow(hit,3)
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
@@ -424,7 +424,7 @@
         if(n.pads){
           // The whole stack has one time coordinate. Pressed voices light up immediately.
           const count=n.pads.length
-          const gap=Math.min(L*.185,R*(count===2?1.45:1.28))
+          const gap=Math.min(L*.185,R*1.45)
           const h=gap*(count-1)+gap*1.3, w=gap*1.58
           const y=Y-L*.032
           roundRectPath(c,x-w/2,y-h/2,w,h,w/2)
@@ -467,7 +467,7 @@
         const large=j==='great'||j==='bigBonus'
         const size=Math.min(L*.29,W*.077)*(1+Math.exp(-k*7)*.36)
         const stack=last.count>1
-        const verdict=stack?(last.count===3?'三鼓':'双鼓')+' · '+words[j]:words[j]
+        const verdict=stack?'双鼓 · '+words[j]:words[j]
         label(verdict,X,top-size*(.55+k*.5),stack?Math.min(size*.72,X*.42):size,large?gold:j==='miss'?'#ffa296':cream)
         const d=s.lastJudge?.deltaMs||0
         if(!stack && !s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
@@ -480,9 +480,9 @@
       if(!W||!H)return
       const fraction=(beatAt(song,t)%1+1)%1
       const pulse=reduced?0:(1-fraction)**4
-      const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:2010)
+      const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:s.diffId==='light'?2180:2010)
       track=(W-X)/travel
-      R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:.215))
+      R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:s.diffId==='light'?.235:.215))
       gogo=s.gogo
       const target=s.arrangement??s.energy
       showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))

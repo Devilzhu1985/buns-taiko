@@ -15,7 +15,12 @@ const festival=window.BunsFestival
 assert.equal(festival.length,5)
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
-for(const s of Songs.SONGS.map(Engine.arrangeClassic).concat(festival)){
+assert.deepEqual(Songs.DIFFS.map(d=>d.id),['easy','light','normal','hard'])
+for(const s of Songs.SONGS.concat(festival)){
+ const {easy,light,normal,hard}=s.charts
+ assert.ok(easy.length<light.length && light.length<normal.length && normal.length<hard.length)
+ assert.ok(easy.every(n=>light.some(m=>m.time===n.time)))
+ let lastStars=0
  assert.equal(s.id,Songs.SONGS[s.index].id)
  assert.ok(s.grid.every((t,i)=>!i||t>s.grid[i-1]))
  assert.ok(s.gogoRanges.every(([start,end])=>start<end && end<=s.durationMs))
@@ -24,13 +29,20 @@ for(const s of Songs.SONGS.map(Engine.arrangeClassic).concat(festival)){
  for(const d of Songs.DIFFS){
   let a=s.charts[d.id],prev=-999
   assert.ok(a.some(n=>n.type==='ding'))
-  assert.ok(a.some(n=>n.pads?.length===(d.id==='hard'?3:2)))
+  assert.ok(a.some(n=>n.pads))
+  const stars=s.stars[d.id]
+  assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
+  lastStars=stars
   if(festival.includes(s)){
     assert.ok(s.durationMs>=75000 && s.durationMs<=95000)
     assert.ok(a.some(n=>n.pads?.length===2))
-    assert.equal(a.some(n=>n.pads?.length===3),d.id==='hard')
   }
   for(const n of a){
+    if(n.pads){
+      assert.equal(n.pads.length,2)
+      assert.equal(n.pads[0],'don')
+      assert.ok(['ka','ding'].includes(n.pads[1]))
+    }
     assert.ok(n.time-prev>=160,s.id+' '+d.id+' '+n.beat)
     assert.equal(n.time,s.grid[n.beat]);prev=n.endTime||n.time
   }
@@ -45,23 +57,24 @@ for(const s of Songs.SONGS.map(Engine.arrangeClassic).concat(festival)){
  }
 }
 
-function chord(pads=['don','ding','ka']){
+function chord(pads=['don','ka']){
  const note={time:500,type:'don',pads,id:1}
  return Engine.createSession({charts:{hard:[note]},durationMs:1500},'hard')
 }
-for(const input of [['ding','ka','don'],['don','ding','ka'],['ka','don','ding']]){
- const play=chord()
- assert.equal(play.hit(input[0],470).kind,'partial')
- assert.equal(play.hit(input[0],480).kind,'partial')
- assert.equal(play.hit(input[1],500).kind,'partial')
- assert.equal(play.state.combo,0)
- assert.equal(play.hit(input[2],523).kind,'great')
- assert.equal(play.state.score,2500)
- assert.equal(play.getSummary().great,1)
- assert.equal(play.state.combo,1)
+for(const color of ['ding','ka']){
+ for(const input of [['don',color],[color,'don']]){
+  const play=chord(['don',color])
+  assert.equal(play.hit(input[0],470).kind,'partial')
+  assert.equal(play.hit(input[0],480).kind,'partial')
+  assert.equal(play.state.combo,0)
+  assert.equal(play.hit(input[1],523).kind,'great')
+  assert.equal(play.state.score,1750)
+  assert.equal(play.getSummary().great,1)
+  assert.equal(play.state.combo,1)
+ }
 }
 const partial=chord()
-partial.hit('ka',500);partial.hit('don',501)
+partial.hit('ka',500)
 partial.update(609);partial.update(800)
 assert.equal(partial.getSummary().miss,1)
 assert.equal(partial.state.score,0)
