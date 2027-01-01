@@ -131,6 +131,12 @@
       else node.gain.setTargetAtTime(level,t,(rising?.33:.55)/s.speed)
     }
     const mix=value*value*(3-2*value)
+    if(!s.rhythm){
+      // A single recording stays intact. Give good streaks a little more air.
+      move(s.band,.88+.12*mix)
+      move(s.tone,-2.4+3.6*mix)
+      return
+    }
     move(s.core,1-mix)
     move(s.band,mix)
   }
@@ -161,10 +167,18 @@
       layer(s.buffer,s.group).stop(now+11.04)
       return
     }
-    s.band=bus(s.group);s.core=bus(s.group)
+    s.band=bus(s.group)
+    if(s.rhythm){
+      s.core=bus(s.group)
+      layer(s.rhythm,s.core)
+    }else{
+      s.tone=ctx.createBiquadFilter()
+      s.tone.type='highshelf'
+      s.tone.frequency.value=3400
+      s.tone.connect(s.band)
+    }
     setEnergy(s.energy,true)
-    layer(s.rhythm,s.core)
-    layer(s.buffer,s.band)
+    layer(s.buffer,s.rhythm?s.band:s.tone)
     // Only explicit demonstration mode owns a scheduled drum track.
     if(s.chart)for(const n of s.chart){
       if(n.type==='roll'){
@@ -183,7 +197,7 @@
     for(const path of buffers.keys()){
       if(path.endsWith('.mp3') && path!==song.audioUrl && path!==song.coreUrl)buffers.delete(path)
     }
-    const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview?null:decode(song.coreUrl),prepare()])
+    const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),prepare()])
     if(serial!==take)return false
     if(Math.abs(buffer.duration-song.durationMs/1000)>.065 ||
        (rhythm&&Math.abs(rhythm.duration-buffer.duration)>.012))throw new Error('mismatched stems')

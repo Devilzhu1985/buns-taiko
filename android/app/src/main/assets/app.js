@@ -1,7 +1,9 @@
 'use strict'
 ;(() => {
   const SAVE_KEY = 'bunstaiko-save-1'
-  const { SONGS, DIFFS, getSong } = window.BunsSongs
+  const { SONGS: originals, DIFFS } = window.BunsSongs
+  let SONGS=originals, localSongs=null
+  const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
   const Audio = window.BunsAudio
 
@@ -120,7 +122,7 @@
   }
 
   function recKey(songId, diffId) {
-    return `${songId}:${diffId}`
+    return (SONGS===originals?'':'local01:')+`${songId}:${diffId}`
   }
 
   function renderMenu() {
@@ -449,6 +451,73 @@
   $('btn-share').onclick = () => nativeAction('share-qr')
   $('btn-android').onclick = () => nativeAction('check')
 
+  const library=$('library-modal'), importBtn=$('import-pack')
+  function selectLibrary(local){
+    const wasLocal=SONGS!==originals
+    if(wasLocal!==local){
+      save[wasLocal?'localSelection':'originalSelection']=save.selectedSong
+      SONGS=local?localSongs:originals
+      save.selectedSong=getSong(save[local?'localSelection':'originalSelection']||(local?'matsuri':'odaiko')).id
+    }
+    save.localLibrary=local
+    $('btn-library').classList.toggle('local',local)
+    $('btn-library').querySelector('b').textContent=local?'本地':'曲库'
+    $('use-original').setAttribute('aria-pressed',String(!local))
+    $('use-private').setAttribute('aria-pressed',String(local))
+    $('use-private').disabled=!localSongs
+    $('use-private').querySelector('small').textContent=localSongs?'已导入 5 首 · 15 张谱面':'待导入 · 5 首完整录音'
+    importBtn.textContent=localSongs?'重新导入':'导入曲包'
+    persist()
+    renderMenu()
+  }
+  async function readPack(){
+    const res=await fetch('./private/songs.json',{cache:'no-store'})
+    if(!res.ok)throw new Error('pack')
+    const songs=await res.json()
+    if(songs!==null && (!Array.isArray(songs) || songs.length!==5 ||
+      !songs.every((s,i)=>s.id===originals[i].id && s.audioUrl==='./private/0'+(i+1)+'.mp3' &&
+        DIFFS.every(d=>s.charts[d.id].length))))throw new Error('index')
+    return songs
+  }
+  function closeLibrary(){
+    if(importBtn.disabled)return
+    library.classList.add('hidden')
+    menuScreen.inert=false
+    $('btn-library').focus()
+  }
+  $('btn-library').onclick=()=>{
+    stopPreview()
+    menuScreen.inert=true
+    library.classList.remove('hidden')
+    $('pack-status').textContent=localSongs?'两套曲库的成绩分开保存。换曲库无需重新导入。':'请选择原始的 Buns-Taiko-Private-01.zip，保留压缩包，无需解压。'
+    $('close-library').focus()
+  }
+  $('close-library').onclick=closeLibrary
+  $('use-original').onclick=()=>{if(!importBtn.disabled){selectLibrary(false);closeLibrary()}}
+  $('use-private').onclick=()=>{if(!importBtn.disabled&&localSongs){selectLibrary(true);closeLibrary()}}
+  importBtn.onclick=()=>{
+    importBtn.disabled=true
+    $('pack-status').textContent='请选择 ZIP 文件，游戏会校验并保存到本机。'
+    nativeAction('import-pack')
+  }
+  window.onPackResult=async status=>{
+    try{
+      if(status==='ok'){
+        const songs=await readPack()
+        if(!songs)throw new Error('missing file')
+        localSongs=songs
+        if(SONGS!==originals)SONGS=localSongs
+        selectLibrary(true)
+        importBtn.disabled=false
+        closeLibrary()
+        message('本地曲包已启用 · 5 首新歌，15 张谱面')
+      }else{
+        $('pack-status').textContent=status==='cancel'?'已取消，原有曲库保持不变。':status==='picker'?'无法打开文件选择器。':'导入失败。请检查曲包是否完整、可读取，手机空间是否充足。'
+      }
+    }catch{$('pack-status').textContent='读取失败，请重新导入曲包。'}
+    finally{importBtn.disabled=false}
+  }
+
   // Controls binding
   const scrub=$('scrub'), toggle=$('toggle-listen')
   let listener=null, playing=false, seeking=false, position=0, watch=0, serial=0
@@ -459,7 +528,7 @@
     $('elapsed').textContent=clockText(position)
     let part=listener.sections[0]
     for(const p of listener.sections)if(p.time<=position)part=p
-    $('listen-section').textContent=(listener.id==='matsuri'?'祭典原曲':'完整录音')+'  ·  '+listener.bpm+' BPM  ·  '+part.label
+    $('listen-section').textContent=(!save.localLibrary&&listener.id==='matsuri'?'祭典原曲':'完整录音')+'  ·  '+listener.bpm+' BPM  ·  '+part.label
     for(const b of $('chapters').children)b.classList.toggle('now',b.dataset.name===part.name)
   }
   function halt(){
@@ -493,9 +562,10 @@
     $('chapters').replaceChildren()
     for(const part of song.sections){
       const label={peak:'首段齐奏',peak2:'再燃',break:'独奏',final:'终章'}[part.name]
+      if(save.localLibrary && part.name==='break' && $('chapters').querySelector('[data-name="break"]'))continue
       if(!label)continue
       const b=document.createElement('button')
-      b.dataset.name=part.name;b.textContent=label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
+      b.dataset.name=part.name;b.textContent=save.localLibrary&&part.name==='break'?'间奏':label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
       $('chapters').appendChild(b)
     }
     seeking=false
@@ -513,6 +583,7 @@
   scrub.onchange=()=>{seeking=false;if(playing)playFrom(position)}
   scrub.onpointercancel=()=>{seeking=false}
   window.onBack=()=>{
+    if(!library.classList.contains('hidden')){closeLibrary();return true}
     if(listener)closeListen()
     else if(!settingsModal.classList.contains('hidden'))$('btn-close-settings').click()
     else if(phase==='playing')pauseGame()
@@ -655,6 +726,7 @@
       else if (phase === 'paused') resumeGame()
       else if (!settingsModal.classList.contains('hidden')) $('btn-close-settings').click()
       else if (!listenModal.classList.contains('hidden')) closeListen()
+      else if (!library.classList.contains('hidden')) closeLibrary()
       return
     }
     if (phase !== 'playing') return
@@ -679,5 +751,14 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.handleBackground()})
 
   syncSettingsUI()
-  renderMenu()
+  menuScreen.inert=true
+  readPack().then(songs=>{localSongs=songs}).catch(()=>message('本地曲包读取失败，可在曲库重新导入。'))
+    .finally(()=>{
+      if(save.localLibrary){
+        if(localSongs)SONGS=localSongs
+        else save.selectedSong=save.originalSelection||'odaiko'
+      }
+      selectLibrary(Boolean(localSongs&&save.localLibrary))
+      menuScreen.inert=false
+    })
 })()

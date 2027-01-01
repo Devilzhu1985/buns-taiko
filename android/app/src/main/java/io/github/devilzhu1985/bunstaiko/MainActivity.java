@@ -45,6 +45,56 @@ public class MainActivity extends Activity {
     private WebView game;
     private AppUpdater updater;
     private long lastPulse;
+    private static final int PICK_PACK = 150;
+    private PrivatePack pack;
+    private boolean importing;
+
+    private void reportImport(String status) {
+        importing = false;
+        if (!isDestroyed() && HOME.equals(game.getUrl())) {
+            game.evaluateJavascript("window.onPackResult && window.onPackResult("
+                + JSONObject.quote(status) + ")", null);
+        }
+    }
+
+    private void choosePack() {
+        if (importing) return;
+        importing = true;
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            startActivityForResult(intent, PICK_PACK);
+        } catch (RuntimeException e) { reportImport("picker"); }
+    }
+
+    @Override protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != PICK_PACK) return;
+        Uri uri = data == null ? null : data.getData();
+        if (result != RESULT_OK || uri == null) { reportImport("cancel"); return; }
+        if (!"content".equals(uri.getScheme())) { reportImport("error"); return; }
+        new Thread(() -> {
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new FileNotFoundException();
+                pack.install(input);
+            } catch (Exception e) {
+                runOnUiThread(() -> reportImport("error"));
+                return;
+            }
+            runOnUiThread(() -> reportImport("ok"));
+        }, "PackImport").start();
+    }
+
+    private WebResourceResponse localSong(String key) {
+        boolean index = key.equals("songs.json");
+        try {
+            return new WebResourceResponse(index ? "application/json" : "audio/mpeg",
+                index ? "UTF-8" : null, 200, "OK",
+                Collections.singletonMap("Cache-Control", "no-store"), pack.open(key));
+        } catch (java.io.IOException e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+        }
+    }
 
     private void drumPulse(String key) {
         if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key))) return;
@@ -68,6 +118,7 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         updater = new AppUpdater(this);
+        pack = new PrivatePack(getNoBackupFilesDir());
         game = new WebView(this);
         game.setBackgroundColor(Color.rgb(20, 23, 43));
         WebSettings prefs = game.getSettings();
@@ -92,6 +143,11 @@ public class MainActivity extends Activity {
 
         game.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest r) {
+                String prefix = "https://appassets.androidplatform.net" + MOUNT + "private/";
+                String url = r.getUrl().toString();
+                if (url.startsWith(prefix) && "GET".equals(r.getMethod())) {
+                    return localSong(url.substring(prefix.length()));
+                }
                 WebResourceResponse res = assets.shouldInterceptRequest(r.getUrl());
                 if (res == null) return new WebResourceResponse("text/plain", "UTF-8", null);
                 res.setResponseHeaders(Collections.singletonMap("Cache-Control", "no-store"));
@@ -101,6 +157,7 @@ public class MainActivity extends Activity {
                 String address = r.getUrl().toString();
                 if (r.isForMainFrame() && HOME.equals(view.getUrl())) {
                     if (address.equals("bunstaiko://check")) updater.check();
+                    if (address.equals("bunstaiko://import-pack")) choosePack();
                     if (address.equals("bunstaiko://share-qr")) shareGame(true);
                     if (address.equals("bunstaiko://share-link")) shareGame(false);
                 }

@@ -253,11 +253,22 @@
       c.restore()
     }
     // A low-cost stage-light rig. Only the dancers' area changes, never the notes.
+    // Interpolate the recorded beat grid, including live tempo changes.
+    function beatAt(song,t){
+      const g=song.grid
+      let lo=0,hi=Math.floor((g.length-1)/2)
+      while(hi-lo>1){
+        const mid=(lo+hi)>>>1
+        if(g[mid*2]<=t)lo=mid
+        else hi=mid
+      }
+      return lo+(t-g[lo*2])/(g[hi*2]-g[lo*2])
+    }
     function lights(song,s,t,pulse){
       const rise=s.part==='rise'?clamp((t-s.partStart)/(s.partEnd-s.partStart),0,1):0
       const light=s.part==='break'?.13:s.part==='rise'?.34+rise*.65:gogo?1:.56
       const power=clamp(showLevel*light+(gogo?.22:0),0,1)
-      const bar=Math.floor((t-song.origin)/(4*song.beatMs))
+      const bar=Math.floor(beatAt(song,t)/4)
       const glow=clamp((power-.09)*1.14,0,1)
       if(!reduced && power>.62 && bar>0 && bar!==previousBar && (power>.86||bar%2===0)){
         const x=bar%2?W*.82:W*.18
@@ -439,7 +450,7 @@
     function draw(song,s,t,dt){
       if(!W||!H)resize()
       if(!W||!H)return
-      const fraction=((t-song.origin)/song.beatMs%1+1)%1
+      const fraction=(beatAt(song,t)%1+1)%1
       const pulse=reduced?0:(1-fraction)**4
       const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:2010)
       track=(W-X)/travel
