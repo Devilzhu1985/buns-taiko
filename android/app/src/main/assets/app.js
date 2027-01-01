@@ -137,8 +137,7 @@
   }
 
   function recKey(songId,diffId){
-    if(useDance(songId))return 'dance1:'+songId+':'+diffId
-    if(useGroove(songId))return 'groove1:'+songId+':'+diffId
+    if(useGroove(songId))return getSong(songId).board+':'+diffId
     return (SONGS===originals?'classic8:':songId==='sidestep'?'short11:':'short8:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
@@ -195,7 +194,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(getSong(s.id).stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -980,8 +979,7 @@
     },
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
     tracks:[window.BunsDance,...grooves.values(),...festival,...originals].map(song=>{
-      if(song.dance)return {song,id:'dance1:'+song.id,label:song.title+' · 齐舞'}
-      if(song.groove)return {song,id:'groove1:'+song.id,label:song.title+' · 律动'}
+      if(song.groove)return {song,id:song.board,label:song.title+(song.dance?' · 齐舞':' · 律动')}
       const classic=originals.includes(song)
       return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':grooves.has(song.id)?' · 原谱':'')}
     })

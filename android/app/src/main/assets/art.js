@@ -351,10 +351,7 @@
       const heroSize=Math.min(top*heroHeight,W*.49,435)
       const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
       const cue=s.danceCue
-      const sway=cue&&!cue.remain&&!reduced?Math.sin(beatAt(song,t)*Math.PI):0
-      const step=sway*heroSize*.065
-      const lean=sway*(cue?.live ? .15 : .075)
-      const left=W*.5-dx+step,right=W*.5+dx+step
+      const left=W*.5-dx,right=W*.5+dx
       if(!reduced && (gogo||party>.2)){
         c.save();c.globalAlpha=(.065+.06*pulse)*(party>0?1.55:1)
         c.translate(W*.5,top*.51);c.rotate(t*.00012)
@@ -363,12 +360,13 @@
           c.rotate(Math.PI/10);c.beginPath();c.moveTo(0,0);c.lineTo(W*1.5,0);c.lineTo(W*1.5,W*.17);c.fill()
         }c.restore()
       }
-      const h=hit>.28||cue?.flash
+      if(cue?.live)return // Swap the cast for one oversized motion cue.
+      const h=hit>.28
       const floor=s.dancing?top-Math.min(top*.245,W*.195,110):top
-      const base=floor+heroSize*.035-Math.abs(sway)*heroSize*.085
-      sprite(h?(both?2:1):0,0,left,base,heroSize,h&&side==='L',lean)
+      const base=floor+heroSize*.035
+      sprite(h?(both?2:1):0,0,left,base,heroSize,h&&side==='L')
       const bounce=reduced?0:(pulse*.06+hit*.04)*heroSize
-      sprite(bad?2:(gogo||party>0||hit>.35||cue?.flash?1:0),1,right,floor-bounce-Math.abs(sway)*heroSize*.085,heroSize*.93,false,lean)
+      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,floor-bounce,heroSize*.93)
       const comboSize=Math.min(top*.27,W*(s.combo>=100?.096:.132),116)
       const cy=top*(s.dancing?.481:.51), mid=W/2
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
@@ -546,71 +544,93 @@
       }
     }
     // Draw last, clipped to the live stage. Never overlap the judging lane.
-    function danceMarquee(s,t,pulse){
+    // Local +x always points toward the requested side. Reflect the whole
+    // silhouette, including its speed lines, so there is never a counter-arrow.
+    function swayArrow(dir,x,y,w,h){
+      c.save()
+      c.translate(x,y);c.scale(dir,1)
+      c.lineJoin='round';c.lineCap='round'
+      const stroke=Math.min(w*.05,h*.105)
+      for(let i=-1;i<=1;i++){
+        const v=i*h*.16
+        c.beginPath();c.moveTo(w*(-.59+.085*Math.abs(i)),v);c.lineTo(-w*.26,v)
+        c.lineWidth=stroke*.55;c.strokeStyle=i?'#ffe478':'#fffef6';c.stroke()
+      }
+      c.beginPath()
+      c.moveTo(-w*.365,-h*.21);c.lineTo(w*.115,-h*.21);c.lineTo(w*.115,-h*.47)
+      c.lineTo(w*.48,0);c.lineTo(w*.115,h*.47);c.lineTo(w*.115,h*.21)
+      c.lineTo(-w*.365,h*.21);c.lineTo(-w*.285,0);c.closePath()
+      c.lineWidth=stroke*1.6;c.strokeStyle='#160b32';c.stroke()
+      c.lineWidth=stroke*.78;c.strokeStyle='#fffde5';c.stroke()
+      const g=c.createLinearGradient(0,-h*.29,0,h*.33)
+      g.addColorStop(0,'#fff8a2');g.addColorStop(.55,'#ffda18');g.addColorStop(1,'#ff8a0e')
+      c.fillStyle=g;c.fill()
+      c.restore()
+    }
+    function danceMarquee(s){
       const cue=s.danceCue
       if(!cue||!s.dancing||top<50)return
-      const {pre,live,remain,early,heading,dir:direction,count,flash,steps,total}=cue
-      const swing=reduced||remain?0:flash?direction:Math.sin(beatAt(s.song,t)*Math.PI)
-      const won=live&&count>=6&&!early
-      const band=Math.min(top*.245,W*.195,110),base=top-band
-      const dark='#170e38',accent=won?'#64ffdf':'#ffdc26'
-      const mid=W*.5
+      const {pre,live,remain,early,heading,dir,phase,count,flash,steps,total}=cue
+      const band=Math.min(top*.245,W*.195,110),base=top-band,mid=W*.5
+      const dark='#170e38',left=dir<0,tint=left?'#fb275d':'#00e3fe'
       c.save()
       c.beginPath();c.rect(0,0,W,top);c.clip()
-      for(const dir of [-1,1]){
-        const strength=remain ? .3+.65*pulse : .5+.5*swing*dir
-        c.save();c.translate(dir<0?0:W,0);c.scale(-dir,1)
-        const width=Math.min(W*.26,top*.54)
-        const wash=c.createLinearGradient(0,0,width,0)
-        wash.addColorStop(0,dir<0?'#ff2862':'#12fff1')
-        wash.addColorStop(1,dir<0?'#ff496200':'#50f6ff00')
-        c.globalAlpha=.38+.62*strength
-        c.fillStyle=wash;c.fillRect(0,0,width,top)
-        c.fillStyle=accent;c.fillRect(0,0,band*.125,top)
+      if(live){
+        const push=reduced?1:1-(1-Math.min(1,phase*1.8))**3
+        c.fillStyle='#13093270';c.fillRect(0,0,W,base)
+        const edge=left?0:W
+        const wash=c.createLinearGradient(edge,0,edge-dir*W*.54,0)
+        wash.addColorStop(0,tint);wash.addColorStop(1,tint+'00')
+        c.fillStyle=wash;c.fillRect(0,0,W,base)
+        c.fillStyle=cream;c.fillRect(edge-dir*W*.018,0,dir*W*.018,base)
+        const w=Math.min(W*.62,base*1.42)
+        const x=mid+dir*W*(.088+.072*push),y=base*.56
+        swayArrow(dir,x,y,w,Math.min(w*.64,base*.59))
+        // Show how to tilt the handset. On touch-only devices the same
+        // icon becomes a sliding bun, with no tilt cue.
+        const size=Math.min(W*.165,base*.29)
+        c.save()
+        c.translate(x-dir*w*.686,y)
+        if(!cue.fallback){
+          c.rotate(dir*(.13+.26*push))
+          roundRectPath(c,-size*.58,-size,size*1.16,size*2,size*.18)
+          c.fillStyle=dark;c.fill()
+          c.lineWidth=size*.069;c.strokeStyle=flash?'#62ffcf':cream;c.stroke()
+          c.fillStyle=cream;c.fillRect(-size*.19,-size*.84,size*.38,size*.052)
+          circle(c,0,size*.78,size*.07,cream)
+        }
+        const icon=size*(cue.fallback?1.34:.96)
+        c.drawImage(bunSprites[left?'don':'ka'].happy,-icon*.5,-icon*.5,icon,icon)
         c.restore()
       }
-      // Put the active call at the same eye level as the approach to the target.
       const bar=Math.min(10,Math.max(4,top*.025))
-      c.fillStyle=dark;c.fillRect(0,base-5,W,band+5)
-      const fill=c.createLinearGradient(0,base,0,top)
-      fill.addColorStop(0,won?'#dbfffc':'#fffaba')
-      fill.addColorStop(.45,accent)
-      fill.addColorStop(1,won?'#20dfc9':'#ff9312')
-      c.fillStyle=fill;c.fillRect(0,base,W,band-bar-2)
       const cy=base+(band-bar)*.49
-      const r=Math.min((band-bar)*.56,W*.101)
       const f=Math.min((band-bar)*.62,W*.107)
-      label(heading,mid,cy+f*.035,f*(1+.04*pulse),dark,'#ffffe2',950)
-      for(const dir of [-1,1]){
-        const lit=.5+.5*swing*dir
-        const x=mid+dir*Math.min(W*.36,f*2.45+r)+swing*r*.11
-        const z=r*(.89+.13*lit)
-        if(remain){
-          const size=z*1.95
-          c.drawImage(bunSprites[dir<0?'don':'ka'].happy,x-size/2,cy-size/2,size,size)
-          continue
+      c.fillStyle=dark;c.fillRect(0,base-5,W,band+5)
+      if(remain){
+        c.fillStyle=gold;c.fillRect(0,base,W,band-bar-2)
+        label(heading,mid,cy+f*.035,f,dark,'#fffde2',950)
+        const size=Math.min((band-bar)*.94,W*.165)
+        for(const side of [-1,1]){
+          const x=mid+side*Math.min(W*.36,f*2.45+size*.5)
+          c.drawImage(bunSprites[side<0?'don':'ka'].happy,x-size/2,cy-size/2,size,size)
         }
-        c.save();c.translate(x,cy);c.scale(dir*z,z)
-        c.beginPath()
-        c.moveTo(-1,-.28);c.lineTo(-.04,-.28);c.lineTo(-.04,-.68);c.lineTo(.93,0)
-        c.lineTo(-.04,.68);c.lineTo(-.04,.28);c.lineTo(-1,.28);c.closePath()
-        c.lineWidth=.21;c.strokeStyle=dark;c.stroke()
-        c.lineWidth=.08;c.strokeStyle='#fffce7';c.stroke()
-        c.fillStyle=dir<0?'#ef2153':'#0068eb';c.fill()
-        if(lit>.52||won){
-          c.fillStyle='#fff9cf'
-          star(c,-.48,0,.24,4,.36);c.fill()
-        }
-        c.restore()
+      }else{
+        const pos=Math.min(W*.32,f*2.36)
+        c.fillStyle=left?'#a11849':'#0845a6'
+        c.fillRect(0,base,W,band-bar-2)
+        c.fillStyle=tint;c.fillRect(0,base,W,3)
+        label(heading,mid-dir*pos*.25,cy+f*.05,f*1.13,'#fffdf6',dark,950)
+        swayArrow(dir,mid+dir*pos,cy,f*1.45,f*.79)
       }
       const segments=remain?4:8,piece=W/segments
       for(let i=0;i<segments;i++){
         c.fillStyle=remain?(i<remain?'#fff4b3':'#413752'):i<count?'#62ffcf':i<steps?'#ffe47e':'#4d3e63'
         c.fillRect(i*piece+1,top-bar,piece-2,bar)
       }
-      const text=pre?'下一段停鼓':remain?'倒数后一起敲':early?'最后两摆':
-        total?'齐舞  +'+total:s.autoPlay?'间奏 · 自由摇摆':'跟着摆就加分'
-      const big=Math.min(top*.125,W*.082,55)
+      const text=pre?'下一段停鼓':remain?'倒数后一起敲':early?'最后两摆 · 准备回鼓':
+        total?'齐舞  +'+total:cue.fallback?'在舞台上滑动':'跟着箭头摆'
+      const big=Math.min(top*.124,W*(early?.075:.082),55)
       label(text,mid,big*.72+4,big,flash?'#69ffda':cream,dark,950)
       if(remain&&total&&top>235)label('齐舞 +'+total,mid,top*.228,big*.63,'#73ffda',dark)
       c.restore()
@@ -653,7 +673,7 @@
       dust=dust.filter(p=>p.age<p.life)
       party=Math.max(0,party-dt*1.08)
       hit=Math.max(0,hit-dt*5.6)
-      if(s.dancing)danceMarquee(s,t,pulse)
+      if(s.dancing)danceMarquee(s)
       if(last)last.age+=dt
     }
     return {startFilm:river.start,stopFilm:river.stop,pauseFilm:river.pause,resumeFilm:river.resume,

@@ -2,6 +2,12 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.18.0 · Side Step 加强谱
+
+《Side Step》的律动谱和齐舞谱保留上一版的拍点与「咔咔」收尾。简单档多了几个正拍和红黄双鼓。往上逐档加入短划、红蓝合击和重复出现的半拍接句。两种新谱各自记分，旧成绩保留在本机。其他歌曲和原谱不变。
+
+间奏前先提示向左。八拍里，金色箭头、手机倾斜和舞台边光同时指向一侧，每拍换边。看不到体感信号时，照着箭头在舞台上左右滑动也能加分。最后两摆预告回鼓，再倒数四拍，红蓝一起敲。
+
 ## 手机版 1.17.0 · Side Step 间奏齐舞
 
 在律动谱选中《Side Step》，开启「齐舞」。四档难度都保留副歌末尾的「咔咔」。约 0:52 起停鼓八拍，可以跟着角色左右轻摆，也可以在舞台上用一根手指左右滑。连续交替三次开始加分，每段最多 1,800 分。跳过动作也能全连。关闭齐舞即可连续打鼓，两套成绩分开。

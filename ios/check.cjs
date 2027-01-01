@@ -78,8 +78,9 @@ const family=process.argv[2]||'webkit'
  await tap('btn-ranking')
  // Eighteen songs plus four independent alternate-chart rankings.
  assert.equal(await p.locator('#rank-song option').count(),22)
- assert.equal(await p.locator('#rank-song option[value^="groove1:"]').count(),3)
- assert.equal(await p.locator('#rank-song option[value="dance1:sidestep"]').count(),1)
+ assert.equal(await p.locator('#rank-song option[value^="groove1:"]').count(),2)
+ assert.equal(await p.locator('#rank-song option[value="groove2:sidestep"]').count(),1)
+ assert.equal(await p.locator('#rank-song option[value="dance2:sidestep"]').count(),1)
  await tap('club-close')
  await tap('btn-share')
  assert(await p.locator('#apple-qr').evaluate(el=>el.naturalWidth>0))

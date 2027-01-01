@@ -7,15 +7,19 @@
   const turn=['d.w.d.ww','d.w.d.ww','d.w.X.ww','X.w.d.ww']
   const lift=['d...d.w.','d.w.d.w.','D.w.d.w.','D.wdd.w.']
   function side(put){
-    // Show the cadence twice before asking the player to move. Leave the
-    // opening of each dance and the direction prompts free of extra hits.
-    put([7,15],lift)
-    put([8,16,20,24,31],turn)
-    put([17,21,28],walk)
-    put([4,12],['d...w...','d.w.d.ww','d.w.d.ww','d.w.X.ww'])
-    put([6,10,14],['d...d...','d.w.d...','d.w.d.dw','D.w.d.dw'])
-    put([18,22,29],['d.w.d.q.','d.w.d.q.','d.w.Y.q.','D.w.Y.q.'])
-    put([19,23,30],['d.w.d.w.','d.w.d.w.','D.w.d.w.','X.w.d.w.'])
+    // Keep the old attacks and the two rims at every turnaround. Teach
+    // the second-beat answer in pairs, then layer it under the chorus.
+    put([4,12],['d...w.d.','d.w.X.ww','d.w.X.ww','d.wdX.ww'])
+    put([5,9],['d...w...','d.w.w.d.','d.w.w.d.','d.w.X.dq'])
+    put([6,10,14],['d.w.d...','d.w.d.w.','d.w.d.dw','D.w.X.dw'])
+    put([7,15],['d.w.d.w.','D.w.d.w.','D.wdX.w.','D.wdX.dw'])
+    put([8,16,20,24,31],['d.w.d.ww','d.w.X.ww','d.w.X.ww','X.wdX.ww'])
+
+    // The first beat of 28 is upgraded to red + blue by the dance chart.
+    // Keep the next beat clear of pickups so both hands can recover.
+    put([17,21,28],['d.w.d.w.','d.w.d.w.','d.wdX.w.','d.wdX.w.'])
+    put([18,22,29],['d.w.Y.q.','d.w.Y.q.','D.w.Y.q.','D.w.Y.dq'])
+    put([19,23,30],['d.w.d.w.','d.w.d.dw','D.w.X.dw','X.wdX.dw'])
   }
   function ticket(put){
     // Leave the two repeated sung lines space, then answer the sax with
@@ -69,7 +73,9 @@
       }
       charts[id]=result.sort((a,b)=>a.time-b.time).map((n,i)=>({...n,id:i+1}))
     }
-    return {...song,charts,groove:true}
+    const sideStep=song.id==='sidestep'
+    const stars=sideStep?{easy:1.5,light:2.5,normal:3.5,hard:4.5}:song.stars
+    return {...song,charts,stars,groove:true,board:(sideStep?'groove2:':'groove1:')+song.id}
   }
   window.BunsGrooves=new Map(window.BunsFestival.filter(s=>arrange[s.id]).map(s=>[s.id,score(s)]))
 
@@ -88,5 +94,5 @@
         ? {...n,id:i+1,type:'don',pads:['don','ka'],velocity:101}
         : {...n,id:i+1})
   }
-  window.BunsDance={...song,charts,dance}
+  window.BunsDance={...song,charts,dance,board:'dance2:'+song.id}
 })()

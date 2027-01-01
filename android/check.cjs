@@ -281,11 +281,25 @@ console.log('Touch timing, overlaps, contact ownership, timeout and',count,'swip
 // The break is its own chart even if motion permission is missing.
 const dance=window.BunsDance
 const {ready,moves,countIn,returnAt}=dance.dance
+assert.equal(dance.board,'dance2:sidestep')
+assert.equal(window.BunsGrooves.get('sidestep').board,'groove2:sidestep')
+const oldHits={easy:103,light:122,normal:142,hard:162}
+let previousHits=0
 assert.equal(moves.length,8)
 assert.equal(countIn.length,4)
 assert.ok(returnAt-countIn[0]>=2000)
 for(const diff of Object.keys(dance.charts)){
  const list=dance.charts[diff],old=window.BunsGrooves.get('sidestep').charts[diff]
+ const hits=list.reduce((sum,n)=>sum+(n.pads?.length||1),0)
+ assert.ok(hits>oldHits[diff]&&hits>previousHits)
+ previousHits=hits
+ // The answer is identical every time, even immediately after the break.
+ const answer=bar=>list.filter(n=>n.beat>=bar*8&&n.beat<(bar+1)*8)
+   .map(n=>[n.beat%8,n.type,n.pads?.join('+')])
+ for(const bar of [18,19,20]){
+   assert.deepEqual(answer(bar),answer(bar+4))
+   assert.deepEqual(answer(bar),answer(bar+11))
+ }
  const i=list.findIndex(n=>n.time>=moves[0])
  assert.equal(list[i].time,returnAt)
  assert.deepEqual(Array.from(list[i].pads),['don','ka'])
@@ -325,11 +339,17 @@ async function danceCheck(){
    assert.equal(el.hidden,true)
    pose.tick(s,ready)
    assert.ok(s.danceCue.pre)
+   assert.equal(s.danceCue.dir,-1)
    let t=moves[0]
    function swing(value,steps=12){
      for(let i=0;i<steps;i++){
        win.sidePose(value,0,null)
        pose.tick(s,t)
+       const left=moves.filter(ms=>t>=ms).length%2===1
+       assert.equal(s.danceCue.dir,left?-1:1)
+       assert.equal(s.danceCue.heading,left?'向左摇':'向右摇')
+       assert.equal(el.dataset.sway,left?'left':'right')
+       assert.ok(s.danceCue.phase>=0&&s.danceCue.phase<1)
        time+=30;t+=30
      }
    }
@@ -347,6 +367,7 @@ async function danceCheck(){
      pose.tick(s,mark)
      pose.tick(s,mark+22)
      assert.equal(s.danceCue.remain,4-i)
+     assert.equal(s.danceCue.dir,0)
      if(i===1){pose.stop();await pose.start(s,true);pose.tick(s,mark+40)}
    }
    assert.deepEqual(ticks.splice(0),[4,3,2,1])
@@ -361,6 +382,13 @@ async function danceCheck(){
  await pose.start(s,false)
  pose.tick(s,moves[0])
  assert.ok(s.danceCue.fallback)
+ for(const [i,t] of moves.entries()){
+   pose.tick(s,t)
+   assert.equal(s.danceCue.phase,0)
+   assert.equal(s.danceCue.heading,i%2?'向右滑':'向左滑')
+   pose.tick(s,(moves[i+1]??countIn[0])-1)
+   assert.ok(s.danceCue.phase>.99)
+ }
  listeners.pointerdown({isPrimary:true,pointerId:3,clientX:70})
  for(const x of [140,65,145]){
    time+=460

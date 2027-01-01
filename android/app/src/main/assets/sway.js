@@ -134,13 +134,17 @@ window.createSideStep=function({countIn,echo}={}){
     }
     const beat=live?moves.filter(b=>t>=b).length:0
     const early=live&&beat>=7
-    const fallback=!s.autoPlay&&!(lastSample||lastAcc)
-    const heading=pre?'准备齐舞':remain?'红蓝齐敲':early?'准备回鼓':fallback?'左右滑动':'左右摇摆'
-    const dir=remain?0:live&&now-previous<630&&side?side:(beat%2?-1:1)
+    // The song leads. A late swing earns feedback but never reverses the
+    // next instruction. Interpolate within the actual (uneven) beat grid.
+    const dir=remain?0:pre||beat%2?-1:1
+    const start=moves[beat-1],end=moves[beat]??beats[0]
+    const phase=live?(t-start)/(end-start):0
+    const fallback=!s.autoPlay&&(axis==='drag'||!(lastSample||lastAcc))
+    const heading=pre?'先向左':remain?'红蓝齐敲':(dir<0?'向左':'向右')+(fallback?'滑':'摇')
     glow(remain?'return'+remain:pre?'ready':dir<0?'left':'right')
     s.dancing=true
     el.hidden=false
-    s.danceCue={pre,live,remain,early,beat,heading,dir,fallback,
+    s.danceCue={pre,live,remain,early,beat,phase,heading,dir,fallback,
       count:d.count,steps:Math.min(streak,2),flash:now<flash,total}
     if(caption.textContent!==heading)caption.textContent=heading
     const value=remain?String(remain):pre?'间奏停鼓，摇摆加分':'+'+total
