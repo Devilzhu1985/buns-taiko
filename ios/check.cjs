@@ -30,33 +30,8 @@ const family=process.argv[2]||'webkit'
   await p.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/ios/sw.js'))
  }
  async function play(){
-  await p.evaluate(()=>{
-   const start=BunsAudio.startSong
-   BunsAudio.startSong=async function(song,options){
-    try{return await start(song,options)}
-    catch(e){
-     console.error(song.id, e.name, e.message, BunsAudio.unlock().state)
-     throw e
-    }
-   }
-  })
   await tap('btn-play')
   await p.waitForSelector('#btn-pause:visible',{timeout:10000}).catch(async e=>{
-   await p.evaluate(async()=>{
-    const ctx=BunsAudio.unlock()
-    console.error('audio clock',ctx.currentTime,ctx.state)
-    for(const s of BunsSongs.SONGS){
-     const lengths=[]
-     for(const url of [s.audioUrl,s.coreUrl].filter(Boolean)){
-      try{
-       const res=await fetch(url)
-       const data=await res.arrayBuffer()
-       lengths.push([res.status,data.byteLength,Math.round((await ctx.decodeAudioData(data)).duration*1000)])
-      }catch(e){lengths.push(e.name+e.message)}
-     }
-     console.error(s.id,s.durationMs,JSON.stringify(lengths))
-    }
-   })
    throw Error((await p.innerText('#notice'))+' '+e.message)
   })
   await p.waitForFunction(()=>parseFloat(document.getElementById('progress').style.transform.split('(')[1])>0)
@@ -95,6 +70,16 @@ const family=process.argv[2]||'webkit'
  await tap('use-original')
  assert.equal(await p.locator('.song-card').count(),5)
  await play()
- console.log('Cold reload without server, offline QR and classic audio passed.')
+ const loaded=await p.evaluate(async()=>{
+  const songs=[...BunsSongs.SONGS,...BunsFestival],list=[]
+  for(const song of songs){
+   if(!await BunsAudio.startSong(song))throw Error('Audio failed: '+song.id)
+   list.push(song.id)
+   BunsAudio.stopSong()
+  }
+  return list
+ })
+ assert.equal(loaded.length,12)
+ console.log('Cold reload, offline QR, classic audio and all 12 offline decodes passed.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

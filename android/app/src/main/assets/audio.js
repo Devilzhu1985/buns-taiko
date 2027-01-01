@@ -186,7 +186,8 @@
       node.buffer=buffer
       node.playbackRate.value=s.speed
       node.connect(out)
-      node.start(Math.max(now,s.zero),Math.max(0,s.at/1000))
+      const offset=buffer===s.rhythm?s.coreDelay:0
+      node.start(Math.max(now,s.zero),Math.max(0,s.at/1000)+offset)
       s.sources.push(node)
       return node
     }
@@ -234,14 +235,24 @@
     }
     const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),prepare()])
     if(serial!==take)return false
+    // WebKit can decode mono MP3s with their priming and end padding intact.
+    // The four 44.1 kHz mono core tracks carry 1105 skip samples. Correct only
+    // a complete MP3 frame length match, leaving gapless decoders untouched.
+    let coreDelay=0
+    if(rhythm?.numberOfChannels===1 && rhythm.duration-buffer.duration>.012 &&
+       ['candy','neon','forest','odaiko'].includes(song.id)){
+      const sourceRate=44100,delay=1105
+      const framed=Math.ceil((Math.round(song.durationMs*sourceRate/1000)+delay)/1152)*1152/sourceRate
+      if(Math.abs(rhythm.duration-framed)<.001)coreDelay=delay/sourceRate
+    }
     if(Math.abs(buffer.duration-song.durationMs/1000)>.065 ||
-       (rhythm&&Math.abs(rhythm.duration-buffer.duration)>.012))throw new Error('mismatched stems')
+       (rhythm&&!coreDelay&&Math.abs(rhythm.duration-buffer.duration)>.012))throw new Error('mismatched stems')
     if(ctx.state!=='running'){
       await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,850))])
       if(serial!==take)return false
       if(ctx.state!=='running')throw new Error('suspended')
     }
-    current={song,buffer,rhythm,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
+    current={song,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
     run(current)
     return true
   }
