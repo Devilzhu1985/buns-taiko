@@ -6,8 +6,8 @@ android {
         applicationId 'io.github.devilzhu1985.bunstaiko'
         minSdk 26
         targetSdk 35
-        versionCode 10300
-        versionName '1.3.0'
+        versionCode 10400
+        versionName '1.4.0'
     }
     buildFeatures { buildConfig true }
     signingConfigs {
@@ -32,13 +32,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/gameAssets')
+    // The Android edition is self-contained under src/main/assets.
 }
 dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
-def copyGame = tasks.register('copyGame', Sync) {
-    from(rootProject.projectDir.parentFile) {
-        include 'index.html', 'style.css', 'songs.js', 'engine.js', 'audio.js', 'art.js', 'app.js', 'assets/**', 'docs/play.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'
-    }
-    into layout.buildDirectory.dir('generated/gameAssets')
-}
-tasks.named('preBuild').configure { dependsOn copyGame }

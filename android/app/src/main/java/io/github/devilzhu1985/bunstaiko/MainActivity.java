@@ -128,7 +128,29 @@ public class MainActivity extends Activity {
         });
         setContentView(game);
         hideSystemBars();
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleGameBack);
+        }
         game.loadUrl(HOME);
+    }
+
+    @Override public void onBackPressed() {
+        handleGameBack();
+    }
+
+    private void handleGameBack() {
+        if (game == null || !HOME.equals(game.getUrl())) { finish(); return; }
+        game.evaluateJavascript("Boolean(window.onBack && window.onBack())", handled -> {
+            if (!"true".equals(handled)) finish();
+        });
+    }
+
+    @Override protected void onPause() {
+        if (game != null && HOME.equals(game.getUrl())) {
+            game.evaluateJavascript("window.handleBackground && window.handleBackground()", null);
+        }
+        super.onPause();
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
