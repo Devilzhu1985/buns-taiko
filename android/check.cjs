@@ -9,8 +9,17 @@ assert.equal(Number(gradle.match(/versionCode (\d+)/)[1]),version.split('.').red
 for(const id of ['btn-listen','btn-share','btn-android','btn-settings'])assert.ok(page.includes('id="'+id+'"'))
 assert.ok(fs.existsSync(path.join(assets,'docs/play.png')))
 assert.equal(Songs.SONGS.length,5)
-for(const s of Songs.SONGS){
- for(const url of [s.audioUrl,s.coreUrl])assert.ok(fs.statSync(path.join(assets,url)).size>100000)
+const window={}
+require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/charts.js'),'utf8'),{window})
+const festival=window.BunsFestival
+assert.equal(festival.length,5)
+assert.ok(page.includes('./suno/charts.js'))
+for(const s of Songs.SONGS.concat(festival)){
+ assert.equal(s.id,Songs.SONGS[s.index].id)
+ assert.ok(s.grid.every((t,i)=>!i||t>s.grid[i-1]))
+ assert.ok(s.gogoRanges.every(([start,end])=>start<end && end<=s.durationMs))
+ const layers=festival.includes(s)?[s.audioUrl]:[s.audioUrl,s.coreUrl]
+ for(const url of layers)assert.ok(fs.statSync(path.join(assets,url)).size>100000)
  for(const d of Songs.DIFFS){
   let a=s.charts[d.id],prev=-999
   for(const n of a){

@@ -85,12 +85,11 @@
   <div id="library-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="切换曲库">
     <div class="modal-card library">
       <h2>我的曲库</h2>
-      <button id="use-original" class="collection"><b>经典曲库</b><small>内置 5 首 · 15 张谱面</small></button>
-      <button id="use-private" class="collection" disabled><b>本地曲包 01</b><small>待导入 · 5 首完整录音</small></button>
-      <p id="pack-status" role="status"></p>
-      <div class="audition-end">
-        <button class="btn-secondary" id="close-library">返回</button>
-        <button class="play-btn" id="import-pack">导入曲包</button>
+      <button id="use-festival" class="collection"><b>新曲特辑</b><small>5 首完整录音 · 15 张谱面</small></button>
+      <button id="use-original" class="collection"><b>经典曲库</b><small>5 首分层配乐 · 15 张谱面</small></button>
+      <p>两套曲库独立保存成绩和选曲进度。<br>新曲由 Suno 生成，仅供个人非商业使用。</p>
+      <div class="modal-actions">
+        <button class="play-btn" id="close-library">返回选曲</button>
       </div>
     </div>
   </div>
@@ -208,6 +207,7 @@
   </div>
 
   <script src="./songs.js"></script>
+  <script src="./suno/charts.js"></script>
   <script src="./engine.js"></script>
   <script src="./audio.js"></script>
   <script src="./art.js"></script>

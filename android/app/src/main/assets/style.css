@@ -242,12 +242,11 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .audition-end button{flex:1;font-size:17px;min-height:46px;height:auto;margin:0;padding:7px}
 @media (max-height:520px){.audition .album{display:none}#chapters,.listening{margin:5px auto 11px}.audition p{margin:5px}.audition{padding:10px 17px}}
 .menu-header #btn-library{margin-right:auto;background:var(--gold);font-weight:1000}
-#btn-library.local{background:#8ef2d8}
+#btn-library.festival{background:#8ef2d8}
 .library .collection{display:flex;width:100%;align-items:center;gap:8px;text-align:left;margin-bottom:10px;padding:13px;border:2px solid var(--ink);border-radius:14px;background:#fffbeb;box-shadow:0 3px var(--ink)}
 .collection b{font-size:16px;white-space:nowrap}
 .collection small{font-size:12px;line-height:1.5}
 .collection[aria-pressed=true]{background:var(--gold)}
 .collection[aria-pressed=true]::after{content:"✓";font-size:20px;margin-left:auto}
-.library button:disabled{opacity:.6}
-.library p{overflow-wrap:anywhere}
+.library .collection[aria-pressed=true]{background:var(--gold)}
 @media(max-width:390px),(max-height:400px){#btn-library svg{display:none}.library .collection{padding:9px}.library .audition-end{margin-top:8px}.library h2{margin-bottom:8px;font-size:20px}}
