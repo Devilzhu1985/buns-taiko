@@ -30,8 +30,33 @@ const family=process.argv[2]||'webkit'
   await p.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/ios/sw.js'))
  }
  async function play(){
+  await p.evaluate(()=>{
+   const start=BunsAudio.startSong
+   BunsAudio.startSong=async function(song,options){
+    try{return await start(song,options)}
+    catch(e){
+     console.error(song.id, e.name, e.message, BunsAudio.unlock().state)
+     throw e
+    }
+   }
+  })
   await tap('btn-play')
   await p.waitForSelector('#btn-pause:visible',{timeout:10000}).catch(async e=>{
+   await p.evaluate(async()=>{
+    const ctx=BunsAudio.unlock()
+    console.error('audio clock',ctx.currentTime,ctx.state)
+    for(const s of BunsSongs.SONGS){
+     const lengths=[]
+     for(const url of [s.audioUrl,s.coreUrl].filter(Boolean)){
+      try{
+       const res=await fetch(url)
+       const data=await res.arrayBuffer()
+       lengths.push([res.status,data.byteLength,Math.round((await ctx.decodeAudioData(data)).duration*1000)])
+      }catch(e){lengths.push(e.name+e.message)}
+     }
+     console.error(s.id,s.durationMs,JSON.stringify(lengths))
+    }
+   })
    throw Error((await p.innerText('#notice'))+' '+e.message)
   })
   await p.waitForFunction(()=>parseFloat(document.getElementById('progress').style.transform.split('(')[1])>0)
