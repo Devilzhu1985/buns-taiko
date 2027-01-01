@@ -16,9 +16,9 @@ require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/encore
 assert.ok(page.includes('./suno/voices.js'))
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/voices.js'),'utf8'),{window})
 const festival=window.BunsFestival
-assert.equal(festival.length,12)
-assert.equal(new Set(festival.map(s=>s.id)).size,12)
-assert.ok(page.includes("12 首短曲 · 48 张谱面"))
+assert.equal(festival.length,13)
+assert.equal(new Set(festival.map(s=>s.id)).size,13)
+assert.ok(page.includes("13 首歌曲 · 52 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
 assert.deepEqual(Songs.DIFFS.map(d=>d.id),['easy','light','normal','hard'])
@@ -26,10 +26,34 @@ for(const s of Songs.SONGS.concat(festival)){
  const {easy,light,normal,hard}=s.charts
  assert.ok(easy.length<light.length && light.length<normal.length && normal.length<hard.length)
  assert.ok(easy.every(n=>light.some(m=>m.time===n.time)))
+ // Easy climaxes give beginners an uninterrupted, repeatable pulse.
+ const patterns=new Set()
+ let prevEnd=-1
+ for(const [a,b] of s.gogoRanges){
+   const start=s.grid.indexOf(a),end=s.grid.indexOf(b)
+   assert.ok(a>=prevEnd&&start>=0&&end>start&&start%8===0&&end%8===0,s.title+' peak boundaries')
+   prevEnd=b
+   const part=easy.filter(n=>n.time>=a&&n.time<b)
+   assert.equal(part.length,(end-start)/2,s.title+' peak density')
+   for(let j=0;j<part.length;j++){
+     const n=part[j]
+     assert.equal(n.time,s.grid[start+2*j],s.title+' easy pulse')
+     assert.ok(!n.pads&&['don','ka','ding'].includes(n.type))
+     if(j%4===0)patterns.add(part.slice(j,j+4).map(n=>n.type).join('/'))
+   }
+ }
+ assert.equal(patterns.size,s.id==='river'?2:1,s.title+' repeated hook')
+ if(s.id==='river'){
+   for(const notes of Object.values(s.charts)){
+     assert.equal(notes.at(-1).time,78284)
+     assert.equal(notes.at(-1).type,'bigDon')
+     assert.ok(notes.filter(n=>n.time>=68102&&n.time<75662).every(n=>n.type==='ding'))
+   }
+ }
  let lastStars=0
  if(s.index<5)assert.equal(s.id,Songs.SONGS[s.index].id)
  else{
-   assert.equal(s.id,['sidestep','bell','river','rooftop','popbox','ticket','relay'][s.index-5])
+   assert.equal(s.id,['sidestep','bell','river','rooftop','popbox','ticket','relay','sleeve'][s.index-5])
    assert.equal(s.audioUrl,'./suno/'+s.id+'.mp3')
    assert.ok(fs.statSync(path.join(assets,s.id==='river'?'suno/river.webp':'assets/'+s.id+'.svg')).size>1000)
  }
@@ -54,7 +78,11 @@ for(const s of Songs.SONGS.concat(festival)){
   assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
   lastStars=stars
   if(festival.includes(s)){
-    assert.ok(s.durationMs>=(['matsuri','rooftop','popbox'].includes(s.id)?60000:75000) && s.durationMs<=95000)
+    if(s.id==='sleeve'){
+      assert.equal(s.durationMs,192280)
+      assert.equal(a.at(-1).time,189517)
+      assert.ok(a.filter(n=>n.time>=155189&&n.time<158950).every(n=>n.velocity<=58))
+    }else assert.ok(s.durationMs>=(['matsuri','rooftop','popbox'].includes(s.id)?60000:75000) && s.durationMs<=95000)
     assert.equal(s.edition===18,['matsuri','odaiko','sidestep','bell'].includes(s.id))
     assert.ok(a.some(n=>n.pads?.length===2))
   }
@@ -71,7 +99,7 @@ for(const s of Songs.SONGS.concat(festival)){
       assert.ok(Math.abs((s.grid[i]+s.grid[i+1])/2-n.time)<=34)
       assert.equal(n.time,s.offbeats[n.beat])
     }else assert.equal(n.time,s.grid[i])
-    assert.ok(n.velocity>=40&&n.velocity<=110&&Math.abs(n.tune)<=4)
+    assert.ok(n.velocity>=40&&n.velocity<=110&&(Math.abs(n.tune)<=4||(s.id==='river'&&n.tune===-5)))
     prev=n.endTime||n.time
   }
   const signatures=s.reprises.map(b=>a.filter(n=>n.beat>=8*b&&n.beat<8*b+16).map(n=>[n.beat-8*b,n.type,n.pads]))

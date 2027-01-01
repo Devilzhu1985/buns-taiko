@@ -47,6 +47,15 @@ public class MainActivity extends Activity {
     private long lastPulse;
 
     private void drumPulse(String key) {
+        if (key == null || key.length() > 7) return;
+        int level = 0;
+        int split = key.indexOf(':');
+        if (split >= 0) {
+            if (key.length() != split + 2) return;
+            level = key.charAt(split + 1) - '0';
+            if (level < 1 || level > 3) return;
+            key = key.substring(0, split);
+        }
         if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key) || "ding".equals(key) || "burst".equals(key))) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastPulse < 35) return;
@@ -58,17 +67,23 @@ public class MainActivity extends Activity {
             if ("burst".equals(key)) {
                 if (motor.hasAmplitudeControl()) {
                     motor.vibrate(VibrationEffect.createWaveform(
-                        new long[]{12, 16, 16, 21}, new int[]{126, 0, 255, 96}, -1));
+                        new long[]{12, 16, 16 + level, 21}, new int[]{126 + 12 * level, 0, 255, 96 + 9 * level}, -1));
                 } else {
-                    motor.vibrate(VibrationEffect.createWaveform(new long[]{0, 12, 16, 21}, -1));
+                    motor.vibrate(VibrationEffect.createWaveform(new long[]{0, 12, 16, 21 + 2 * level}, -1));
                 }
             } else if ("don".equals(key) && motor.hasAmplitudeControl()) {
                 motor.vibrate(VibrationEffect.createWaveform(
-                    new long[]{8, 13, 18}, new int[]{229, 152, 63}, -1));
+                    new long[]{8, 13 + level, 18}, new int[]{229 + 8 * level, 152 + 12 * level, 63 + 8 * level}, -1));
             } else {
                 boolean bell = "ding".equals(key);
-                motor.vibrate(VibrationEffect.createOneShot("don".equals(key) ? 32 : bell ? 13 : 8,
-                    motor.hasAmplitudeControl() ? (bell ? 128 : 208) : VibrationEffect.DEFAULT_AMPLITUDE));
+                boolean skin = "don".equals(key);
+                int duration = skin ? 32 : bell ? 13 : 8;
+                int strength = bell ? 128 + 10 * level : 208 + 12 * level;
+                if (!motor.hasAmplitudeControl()) {
+                    duration += (skin ? 2 : 1) * level;
+                    strength = VibrationEffect.DEFAULT_AMPLITUDE;
+                }
+                motor.vibrate(VibrationEffect.createOneShot(duration, strength));
             }
         } catch (RuntimeException ignored) { /* Haptics may be disabled by the system. */ }
     }

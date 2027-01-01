@@ -52,10 +52,10 @@ const family=process.argv[2]||'webkit'
  await p.goto(start+'index.html')
  await p.waitForSelector('.song-card.selected')
  assert.equal(p.url(),start+'ios/')
- assert.equal(await p.locator('.song-card').count(),12)
+ assert.equal(await p.locator('.song-card').count(),13)
  await ready()
  await tap('btn-android')
- assert.match(await p.innerText('#offline-title'),/离线就绪.*17/)
+ assert.match(await p.innerText('#offline-title'),/离线就绪.*18/)
  await tap('close-apple')
  await play()
  await tap('btn-player')
@@ -76,15 +76,15 @@ const family=process.argv[2]||'webkit'
  assert.equal(await p.textContent('#player-label'),'小鼓手')
  assert.equal(await p.locator('body').getAttribute('data-layout'),'table')
  await tap('btn-ranking')
- assert.equal(await p.locator('#rank-song option').count(),17)
+ assert.equal(await p.locator('#rank-song option').count(),18)
  await tap('club-close')
  await tap('btn-share')
  assert(await p.locator('#apple-qr').evaluate(el=>el.naturalWidth>0))
  await tap('close-apple')
- assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'黎明接力')
+ assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'多留一寸')
  await p.locator('.artwork.river').tap()
  await play()
- assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','拍'])
+ assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','木'])
  assert.equal(await p.locator('.river-film').count(),0)
  await p.locator('.artwork.ticket').tap()
  await play()
@@ -113,7 +113,7 @@ const family=process.argv[2]||'webkit'
     const note=chart.find(n=>n.type==='ding')
     BunsAudio.strike('ding',{kind:'great',note})
     const bell=hits[0][0]
-    expect(hits.length===1&&hits[0][1]===1,'Yellow must play once at concert pitch')
+    expect(hits.length===1&&Math.abs(hits[0][1]-(song.id==='river'?2**(note.tune/12):1))<1e-5,'Yellow pitch or duplicate note')
     if(song.id!=='river'){
       originalBell??=bell
       expect(bell===originalBell&&Math.abs(bell.duration-.21)<.001,'Original bell changed')
@@ -143,7 +143,7 @@ const family=process.argv[2]||'webkit'
   }finally{AudioBufferSourceNode.prototype.start=original}
   return list
  })
- assert.equal(loaded.length,17)
- console.log('Cold reload, offline QR, classic audio and all 17 offline decodes passed.')
+ assert.equal(loaded.length,18)
+ console.log('Cold reload, offline QR, classic audio and all 18 offline decodes passed.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

@@ -81,10 +81,10 @@
 
   function render(count,total,done){
     const ok=done&&count===total
-    $('offline-title').textContent=ok?'离线就绪 · 17 首歌曲':done?'还有曲目未缓存':'正在保存离线曲库'
+    $('offline-title').textContent=ok?'离线就绪 · 18 首歌曲':done?'还有曲目未缓存':'正在保存离线曲库'
     $('offline-meter').max=total
     $('offline-meter').value=count
-    $('offline-detail').textContent=ok?'全部 68 张谱面可离线游玩':count+' / '+total+' 个影音文件 · '+(done?'请联网重试':'可以边下载边玩')
+    $('offline-detail').textContent=ok?'全部 72 张谱面可离线游玩':count+' / '+total+' 个影音文件 · '+(done?'请联网重试':'可以边下载边玩')
     retry.hidden=!done||ok
     install.dataset.cache=ok?'ready':done?'retry':'busy'
     label.textContent=available?'更新':installed?(ok?'已离线':'离线'):'安装'

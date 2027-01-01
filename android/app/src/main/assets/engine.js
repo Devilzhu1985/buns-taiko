@@ -160,7 +160,7 @@
         state.slips++
         state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
         const color=noteColor(note.type)
-        state.caution=note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色闷拍'})[color]:
+        state.caution=note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色敲木'})[color]:
           wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
           delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
         state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)

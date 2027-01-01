@@ -182,20 +182,35 @@
     const bank=s.bank, fx=s.fx, river=s.song.drumKit==='river'
     // Preserve the original yellow pad, even in a chord. Only the river uses guqin.
     if(symbol==='q'){
-      if(river)one(bank.ding,when,1,.88*volume,fx)
-      else one(samples.ding,when,1,.59*volume,fx)
+      if(river){
+        // Let the finger attack speak, then damp the previous string on the next pluck.
+        // A scheduled demonstration follows exactly the same release envelope.
+        if(s.string && when-s.string.when<1.8){
+          s.string.gain.gain.setTargetAtTime(0,when,.046)
+        }
+        const gain=ctx.createGain()
+        gain.connect(fx)
+        const level=.92*(n?.velocity??88)/100
+        one(bank.ding,when,2**((n?.tune||0)/12),level*volume,gain)
+        s.string={gain,when}
+      }
+      else {
+        // Keep the bell's original pitch. Follow the vocal dynamics on the ballad.
+        const touch=s.song.id==='sleeve'?(n?.velocity??100)/100:1
+        one(samples.ding,when,1,.59*volume*touch,fx)
+      }
       return
     }
     const velocity=(n?.velocity??91)/100
     const gain=velocity*volume*s.song.drumGain
     if(river){
-      // Native hide, muted hand and strings, without the festival rim or bell.
+      // The short hardwood click leaves room for ringing strings. Keep the downbeat on hide alone.
       const voices={
-        d:[['don',1,.97]],w:[['ka',1,.97]],
-        X:[['don',.94,.85],['ka',1.06,.88],['ka',.82,.42,.029]],
-        Y:[['don',.86,.83]],D:[['don',.81,1.02],['ka',.8,.29]],
-        Dt:[['don',.70,.38]],W:[['ka',.85,.95],['don',1.12,.36]],
-        Wt:[['ka',.96,.54],['ka',.71,.43,.064]]
+        d:[['don',1,.97]],w:[['ka',n?.id%2 ? .98 : 1.018,.86]],
+        X:[['don',.94,.88],['ka',1.018,.75]],
+        Y:[['don',.86,.83]],D:[['don',.81,1.02]],
+        Dt:[['don',.70,.38]],W:[['ka',.855,.92],['don',1.12,.36]],
+        Wt:[['ka',1.035,.57],['ka',.84,.38,.069]]
       }
       for(const [key,pitch,level,lag=0] of voices[symbol])one(bank[key],when+lag,pitch,level*gain,fx)
       return
@@ -329,6 +344,7 @@
     const bus=target=>{const node=ctx.createGain();node.connect(target);return node}
     s.group=bus(music)
     s.fx=bus(drums)
+    s.string=null
     s.sources=[]
     function layer(buffer,out){
       const node=ctx.createBufferSource()

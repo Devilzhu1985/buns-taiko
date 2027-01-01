@@ -7,19 +7,20 @@ const base=path.resolve(__dirname,'../app/src/main/assets')
 const {SONGS,DIFFS}=require(base+'/songs.js'),win={}
 for(const file of ['charts','encore','voices'])vm.runInNewContext(fs.readFileSync(base+'/suno/'+file+'.js','utf8'),{window:win})
 const types={d:'don',w:'ka',q:'ding',D:'bigDon',W:'bigKa',X:'don',Y:'don',r:'roll'}
-const lead={matsuri:8,river:16,rooftop:12,popbox:12,ticket:12,relay:12}
+const lead={matsuri:8,rooftop:12,popbox:12,ticket:12,relay:12}
 // Final contact, in eighths from the grid origin. End before the exposed vocal / reverb.
 const last={'classic-matsuri':648,'classic-candy':603,'classic-neon':628,'classic-forest':560,
  'classic-odaiko':632,matsuri:256,candy:288,neon:368,forest:304,odaiko:380,sidestep:286,
- bell:286,river:350,rooftop:348,popbox:288,ticket:316,relay:304}
-const endVoice={river:'q',forest:'q','classic-forest':'q',ticket:'Y',neon:'Y',candy:'Y',bell:'Y',popbox:'X',relay:'d'}
-const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
+ bell:286,rooftop:348,popbox:288,ticket:316,relay:304}
+const endVoice={forest:'q','classic-forest':'q',ticket:'Y',neon:'Y',candy:'Y',bell:'Y',popbox:'X',relay:'d'}
+const chorus=require('./chorus.cjs'),writeRiver=require('./river.cjs')
 const pulse={theme:.92,verse:.87,answer:.91,rise:.97,break:.75,peak:1,peak2:1,final:1.04,end:.91,return:.94}
 function handWrite(line){
  assert.match(line,/^[dwqXYDW.:]{8}$/)
  return Array.from(line).flatMap((v,i)=>types[v]?[{v,pos:i+(line[i+1]===':'?.5:0)}]:[])
 }
 function arrange(s,classic){
+ if(s.id==='river')return writeRiver(s,DIFFS)
  const slug=(classic?'classic-':'')+s.id
  const [kit,priority,gain,...lines]=pieces[slug]
  const [a,b,c,d,e,f,g,h,j,k,l]=lines.join(' ').split(' ').map(handWrite)
@@ -29,7 +30,12 @@ function arrange(s,classic){
  const close=endVoice[slug]||'D'
  const parts=s.sections.map(p=>({...p,bar:Math.round(s.grid.findIndex(t=>t>=p.time)/8)}))
  const split={},score=[]
- if(slug==='relay')s.reprises=[19,23]
+ if(slug==='relay'){
+  s.reprises=[19,23]
+  // The backing stops at bar 37. Keep the exposed vocal outside the bonus section.
+  s.gogoRanges.at(-1)[1]=s.grid[37*8]
+ }
+ s.reprises=s.reprises.filter(b=>s.gogoRanges.some(([a,z])=>s.grid[8*b]>=a&&s.grid[8*b]<z))
  const byTime=t=>s.sections.filter(p=>p.time<=t).at(-1)?.name||'theme'
  for(let bar=1;bar*8<=limit;bar++){
   const sec=parts.filter(p=>p.bar<=bar).at(-1)||parts[0]
@@ -43,11 +49,9 @@ function arrange(s,classic){
   }[phrase]||[c,d,g,h])[turn]
   if(!rep && next?.bar===bar+1 && ['rise','peak','peak2','final','end'].includes(next.name))row=l
   if(rep)row=bar===rep?a:b
-  let authored=false
   if(slug==='relay'){
    const origin=bar===19||bar===20?bar+4:bar
    if(relay[origin]){
-    authored=true
     row=relay[origin].map(([step,t,v,level])=>({v,pos:step/2,level,time:origin===bar?t:null}))
     if(bar===22)row=[{v:'d',pos:0,level:70},...row]
    }
@@ -84,14 +88,14 @@ function arrange(s,classic){
    let shift=(root-10+18)%12-6
    if(shift>3)shift-=5
    if(shift< -3)shift+=7
-   const tune=kit==='river'?0:shift
+   const tune=shift
    const rank=order.indexOf(it)
    let min=rank<2?0:rank===2?1:rank===3?2:3
    if(rank===2 && !rep && (phrase==='break'||(phrase==='verse'&&turn===0)))min=2
    if(rank===4 && !rep && ['final','peak2','rise'].includes(phrase)&&turn===3)min=2
    if(rank===2 && classic && turn===2 && !rep)min=0
    if(rank===3 && (turn===0||phrase==='verse'||phrase==='break')&&!rep)min=3
-   if(rank===3 && rep && ['river','bell','forest','classic-forest','candy','sidestep'].includes(slug))min=3
+   if(rank===3 && rep && ['bell','forest','classic-forest','candy','sidestep'].includes(slug))min=3
    score.push({beat,time,v,level,tune,min,rep,phrase:byTime(time)})
   }
  }
@@ -136,11 +140,14 @@ function arrange(s,classic){
    if(endTime)n.endTime=endTime
    return n
   })
+  s.charts[id]=chorus(s,slug,level,s.charts[id],timing[slug])
  }
  console.log(slug,DIFFS.map(({id})=>s.charts[id].length).join(' / '))
 }
 for(const s of SONGS)arrange(s,true)
+win.BunsFestival=win.BunsFestival.filter(s=>s.id!=='sleeve')
 for(const s of win.BunsFestival)arrange(s,false)
+win.BunsFestival.push(require('./sleeve.cjs')(DIFFS))
 const json=x=>JSON.stringify(x).replaceAll('},{"id":','},\n{"id":')
 const save=(file,src)=>{
  if(process.argv.includes('--check'))assert(fs.readFileSync(path.join(base,file),'utf8').replaceAll('\r','')===src,file+' needs rebuilding')

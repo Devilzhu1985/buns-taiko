@@ -180,7 +180,7 @@
 
   const thunder=loadImg('./assets/odaiko.webp'), scene=loadImg('./assets/stages.webp'), cast=loadImg('./assets/cast.webp')
   const stages={odaiko:thunder,rooftop:loadImg('./assets/rooftop.svg'),
-    popbox:loadImg('./assets/popbox.svg'),ticket:loadImg('./assets/ticket.svg'),relay:loadImg('./assets/relay.svg'),sidestep:loadImg('./assets/sidestep.svg'),bell:loadImg('./assets/bell.svg')}
+    popbox:loadImg('./assets/popbox.svg'),ticket:loadImg('./assets/ticket.svg'),relay:loadImg('./assets/relay.svg'),sleeve:loadImg('./assets/sleeve.svg'),sidestep:loadImg('./assets/sidestep.svg'),bell:loadImg('./assets/bell.svg')}
   const ink='#14152d', cream='#fff3cd', gold='#ffd047'
   function createStage(canvas){
     const c=canvas.getContext('2d',{alpha:false})

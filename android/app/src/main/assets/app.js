@@ -118,16 +118,20 @@
     session.state.adaptive=save.mix==='auto'
     Audio.setEnergy(value)
   }
-  function pulse(color){
+  function pulse(color,combo=0){
     if(!save.haptic)return
+    const tier=combo>=40?3:combo>=20?2:combo>=8?1:0
     try{
-      if(window.BunsHaptic?.postMessage)window.BunsHaptic.postMessage(color)
-      else if(navigator.vibrate)navigator.vibrate(color==='burst'?[15,18,23]:color==='don'?33:color==='ding'?13:8)
+      if(window.BunsHaptic?.postMessage)window.BunsHaptic.postMessage(tier?color+':'+tier:color)
+      else if(navigator.vibrate){
+        const ms={don:33+2*tier,ka:8+tier,ding:13+tier,burst:[15,18,23+2*tier]}
+        navigator.vibrate(ms[color])
+      }
     }catch{}
   }
 
   function recKey(songId,diffId){
-    return (SONGS===originals?'classic7:':'short7:')+songId+':'+diffId
+    return (SONGS===originals?'classic8:':'short8:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
@@ -167,15 +171,16 @@
       const legacyKey=(SONGS===originals?'':'suno01:')+s.id+':'+save.selectedDiff
       const prior=(SONGS===originals?'classic3:':'short3:')+s.id+':'+save.selectedDiff
       const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
+      const v7=save.records[(SONGS===originals?'classic7:':'short7:')+s.id+':'+save.selectedDiff]
       const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
-      const rec=current||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
+      const rec=current||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition>=111?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -236,7 +241,7 @@
     if(ev.note?.holdMs&&!session.state.hold)markHold(null)
     if(ev.bigBonus){
       if(!save.autoPlay)Audio.finishBig(ev.note)
-      if(!save.autoPlay)pulse('burst')
+      if(!save.autoPlay)pulse('burst',ev.combo)
       stage.strike(ev.color==='ka'?'R':'L',true)
     }
     updateMusic()
@@ -266,7 +271,7 @@
     tapPad(color,side)
     stage.strike(side,ev?.kind==='hold')
     if(!save.autoPlay)Audio.strike(color,ev)
-    pulse(color)
+    if(!save.autoPlay)pulse(color,ev?.kind==='empty'?0:session.state.combo)
     handleJudgmentEvent(ev,color)
     updateHUD()
   }
@@ -407,7 +412,7 @@
     const speed = Number(speedSelect.value) || 1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
-    const voices=river?{don:['鼓','大鼓'],ka:['拍','闷拍'],ding:['弦','泛音']}:
+    const voices=river?{don:['鼓','大鼓'],ka:['木','响木'],ding:['弦','泛音']}:
                        {don:['咚','鼓心'],ka:['咔','鼓边'],ding:['叮','金鼓']}
     for(const btn of gameScreen.querySelectorAll('.pad-btn')){
       const [name,detail]=voices[btn.dataset.color]
@@ -861,13 +866,13 @@
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
     tracks:[...festival,...originals].map(song=>{
       const classic=originals.includes(song)
-      return {song,id:(classic?'classic7:':'short7:')+song.id,label:song.title+(classic?' · 经典':'')}
+      return {song,id:(classic?'classic8:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
     })
   })
-  if(save.festival!==false && save.lastPremiere!==112){
+  if(save.festival!==false && save.lastPremiere!==113){
     save.selectedSong=festival[0].id
     save.festivalSelection=festival[0].id
-    save.lastPremiere=112
+    save.lastPremiere=113
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)

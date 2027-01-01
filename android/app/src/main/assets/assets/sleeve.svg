@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+<title>雪夜归家，门前的灯</title>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101e4b"/><stop offset=".53" stop-color="#628fb0"/><stop offset=".8" stop-color="#e0c6af"/><stop offset="1" stop-color="#5d6993"/></linearGradient>
+ <linearGradient id="snow" x2=".2" y2="1"><stop stop-color="#e2eef4"/><stop offset=".66" stop-color="#7896bd"/><stop offset="1" stop-color="#414479"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#ffffe9"/><stop offset=".37" stop-color="#ffedc0"/><stop offset=".38" stop-color="#f6e9c5" stop-opacity=".4"/><stop offset="1" stop-color="#f8fcf7" stop-opacity="0"/></radialGradient>
+ <radialGradient id="glow"><stop stop-color="#ffbf44"/><stop offset=".45" stop-color="#ff692f" stop-opacity=".47"/><stop offset="1" stop-color="#ff5950" stop-opacity="0"/></radialGradient>
+ <radialGradient id="silk"><stop stop-color="#fff6a0"/><stop offset=".45" stop-color="#ffac3f"/><stop offset=".85" stop-color="#f5402f"/><stop offset="1" stop-color="#b21c34"/></radialGradient>
+ <pattern id="flakes" width="261" height="202" patternUnits="userSpaceOnUse" fill="#fffcf4">
+ <circle cx="19" cy="102" r="3"/><circle cx="159" cy="76" r="5"/><circle cx="243" cy="175" r="2"/><circle cx="114" cy="146" r="3"/><circle cx="6" cy="26" r="1.7"/><circle cx="75" cy="5" r="4"/><circle cx="195" cy="33" r="2"/></pattern>
+ <g id="lantern">
+  <circle r="184" fill="url(#glow)"/>
+  <path d="M0-315V-90M0 111V174" stroke="#271930" stroke-width="6"/>
+  <path fill="#ff4930" d="M0 137Q-9 166-17 206L0 197 15 211Q3 143 0 137"/>
+  <rect x="-45" y="-113" width="90" height="229" rx="8" fill="#722134" stroke="#f1a74b" stroke-width="5"/>
+  <ellipse rx="96" ry="104" fill="url(#silk)" stroke="#e83d2a" stroke-width="6"/>
+  <g stroke="#ad182c" stroke-width="3" fill="none" opacity=".55">
+   <ellipse rx="66" ry="104"/><ellipse rx="24" ry="104"/>
+   <path d="M-84-47Q0-61 84-47M-95 0Q0-10 95 0M-84 47Q0 59 84 47"/></g>
+  <ellipse cy="126" rx="10" ry="12" fill="#fdc75a"/>
+ </g>
+ <g id="house">
+  <path d="M-180 0h360v181h-360z" fill="#342841"/>
+  <rect x="-116" y="36" width="232" height="131" fill="#ffac52"/>
+  <path d="M-110 130H110M-110 61H110M-92 40V169M-60 40V169M-26 40V169M0 37V169M26 40V169M60 40V169M92 40V169" stroke="#7e3a44" stroke-width="10"/>
+  <path d="M-266-34Q-90-30 0-151Q88-29 266-34L208 20H-208Z" fill="#182542"/>
+  <path d="M-272-44Q-106-43 0-163Q100-42 272-44Q160-3 0-18Q-160-3-272-44" fill="#e6edf4"/>
+  <path d="M-251-23Q0 2 251-23" fill="none" stroke="#496085" stroke-width="9"/>
+ </g>
+ <g id="bloom" fill="#ff5a72"><ellipse rx="11" ry="18" cy="-13"/><ellipse rx="11" ry="18" cy="-13" transform="rotate(72)"/><ellipse rx="11" ry="18" cy="-13" transform="rotate(144)"/><ellipse rx="11" ry="18" cy="-13" transform="rotate(216)"/><ellipse rx="11" ry="18" cy="-13" transform="rotate(288)"/><circle r="7" fill="#ffd880"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v900H0z"/>
+<circle cx="554" cy="302" r="364" fill="url(#moon)"/>
+<path d="M0 462L108 379 164 399 370 258 547 457 731 368 854 423 1154 216 1440 391V704H0" fill="#647e9d"/>
+<path d="M245 346L370 258 484 385 392 326 376 353 339 315ZM970 343L1154 216 1333 329 1170 275 1143 304 1111 284Z" fill="#c2d6e1"/>
+<path d="M0 398Q190 370 394 522L630 414Q818 505 999 421L1328 339 1440 470V733H0" fill="#38537a"/>
+<use href="#house" transform="translate(1240 492) scale(.62)"/>
+<use href="#house" transform="translate(575 595) scale(.66)"/>
+<use href="#house" transform="translate(237 538) scale(.92)"/>
+<use href="#house" transform="translate(1058 535)"/>
+<path d="M0 631Q261 678 481 670T961 704Q1131 694 1440 567V900H0Z" fill="url(#snow)"/>
+<path d="M1059 690Q765 737 668 824L643 900H202Q338 760 1059 690" fill="#eed2af" opacity=".65"/>
+<path d="M1440 0V212Q1199 178 791 104L705 25Q1010 77 1176 0Z" fill="#16182e"/>
+<path d="M732 50Q1148 121 1440 131" stroke="#586483" stroke-width="18" fill="none"/>
+<use href="#lantern" transform="translate(1208 299) scale(.59)"/>
+<use href="#lantern" transform="translate(854 351) scale(1.36)"/>
+<path d="M-33 44Q86 54 147 151L283 185 406 165 303 208 453 314 586 325 440 339 255 226 129 202-26 145Z" fill="#20203a"/>
+<path d="M0 41L142 133 268 166 377 162 287 185 135 160 0 80" fill="#d7e6ee"/>
+<path d="M192 201L298 327 414 384M400 287L501 275 579 230" stroke="#251d33" stroke-width="12" fill="none"/>
+<use href="#bloom" x="437" y="306"/><use href="#bloom" x="563" y="229"/>
+<use href="#bloom" x="294" y="332"/><use href="#bloom" x="371" y="164"/>
+<use href="#bloom" x="528" y="329"/><use href="#bloom" x="175" y="174"/>
+<path fill="url(#flakes)" opacity=".84" d="M0 0h1440v900H0z"/>
+</svg>

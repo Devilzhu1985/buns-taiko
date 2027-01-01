@@ -4,7 +4,7 @@
 window.createRiverStage=function(canvas,c,label){
   const screen=canvas.closest('.game-screen')
   const still=new Image()
-  const names={don:'鼓',ka:'拍',ding:'弦'}
+  const names={don:'鼓',ka:'木',ding:'弦'}
   const palette={don:['#f77a55','#a92820'],ka:['#54c6e5','#14668c'],ding:['#ffe37b','#cb811f']}
   let active=false,paused=false,reduced=false,speed=1,light=.48,film,url,request
   let ripples=[]
