@@ -1,6 +1,6 @@
 'use strict'
 // One cache per Apple release. A new worker must never evict the desktop web cache.
-const REV='1.15.0-apple1', PREFIX='buns-apple-', CACHE=PREFIX+REV
+const REV='1.15.1-apple1', PREFIX='buns-apple-', CACHE=PREFIX+REV
 const here=self.registration.scope
 const url=p=>new URL(p,here).href
 const base=url('../android/app/src/main/assets/')

@@ -20,6 +20,7 @@ function handWrite(line){
  return Array.from(line).flatMap((v,i)=>types[v]?[{v,pos:i+(line[i+1]===':'?.5:0)}]:[])
 }
 function arrange(s,classic){
+ if(s.id==='sidestep')return require('./sidestep.cjs')(s,DIFFS,timing.sidestep)
  if(s.id==='river')return writeRiver(s,DIFFS)
  const slug=(classic?'classic-':'')+s.id
  const [kit,priority,gain,...lines]=pieces[slug]

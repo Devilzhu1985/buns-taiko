@@ -134,7 +134,7 @@
   }
 
   function recKey(songId,diffId){
-    return (SONGS===originals?'classic8:':songId==='sidestep'?'short10:':'short8:')+songId+':'+diffId
+    return (SONGS===originals?'classic8:':songId==='sidestep'?'short11:':'short8:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
@@ -182,7 +182,7 @@
       const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
       const v7=save.records[(SONGS===originals?'classic7:':'short7:')+s.id+':'+save.selectedDiff]
       const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
-      const v8=s.id==='sidestep'&&(save.records['short9:sidestep:'+save.selectedDiff]||save.records['short8:sidestep:'+save.selectedDiff])
+      const v8=s.id==='sidestep'&&(save.records['short10:sidestep:'+save.selectedDiff]||save.records['short9:sidestep:'+save.selectedDiff]||save.records['short8:sidestep:'+save.selectedDiff])
       const rec=current||v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
@@ -968,7 +968,7 @@
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
     tracks:[...festival,...originals].map(song=>{
       const classic=originals.includes(song)
-      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short10:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
+      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
     })
   })
   if(save.festival!==false && save.lastPremiere!==113){

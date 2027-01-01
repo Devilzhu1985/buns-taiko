@@ -193,7 +193,7 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
     if(!Array.isArray(data)||data.length!==9)throw Error()
     const [id,name,face,track,d,m,score,accuracy,combo]=data
     if(typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||typeof name!=='string'||!name||name!==clean(name))throw Error()
-    if(typeof track==='string'&&/^(?:(classic|short)[67]:|short[89]:sidestep$)/.test(track))throw Error('old-score')
+    if(typeof track==='string'&&/^(?:(classic|short)[67]:|short(?:[89]|10):sidestep$)/.test(track))throw Error('old-score')
     if(!Number.isInteger(face)||!faces[face]||!chart.has(track)||!diffs.some(v=>v.id===d)||!['relaxed','arcade'].includes(m))throw Error()
     const count=chart.get(track).song.charts[d].length
     if(!Number.isInteger(score)||score<=0||score>count*12000+100000)throw Error()

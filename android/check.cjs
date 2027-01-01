@@ -19,8 +19,13 @@ const festival=window.BunsFestival
 assert.equal(festival.length,13)
 const side=festival.find(s=>s.id==='sidestep')
 assert.equal(side.drumKit,'club')
-assert.deepEqual(Object.values(side.charts).map(notes=>notes.length),[98,120,138,167])
-assert.ok(Object.values(side.charts).every(notes=>notes.every(n=>!n.sway)))
+assert.deepEqual(Object.values(side.charts).map(notes=>notes.length),[98,114,129,138])
+for(const notes of Object.values(side.charts)){
+ assert.ok(notes.every(n=>!n.sway&&n.beat%2===0&&n.time===side.grid[n.beat]))
+ assert.ok(notes.every((n,i)=>!i||n.time-notes[i-1].time>470))
+ assert.equal(notes[0].time,979)
+ assert.equal(notes.at(-1).time,74582)
+}
 for(const f of ['duel.js','duel.css','sway.js','qr.js']){
  assert.ok(page.includes('./'+f)&&fs.existsSync(path.join(assets,f)))
 }

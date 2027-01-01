@@ -2,6 +2,10 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.15.1
+
+《Side Step》四档只在正拍出鼓，不用抢半拍。主歌突出一、三拍，副歌维持每拍参与，间奏留出呼吸。高难度在正拍上换手、短划或双鼓齐敲。谱面位于 `android/score/sidestep.cjs`。新旧榜单隔离。单人与临时房间使用同一份新谱，客人重新扫码即可。
+
 ## 手机版 1.15.0
 
 ### 《Side Step》线下双人局
