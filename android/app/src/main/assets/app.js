@@ -71,6 +71,8 @@
   }
 
   const save = loadSave()
+  // A stale forced Bluetooth profile must not survive unplugging the headset.
+  if(save.output==='bt')save.output='auto'
   Audio.configureOutput(save.output,save.btMs,save.btHits)
   Audio.setVolumes(save.bgmVol / 100, save.sfxVol / 100)
   stage.setReducedMotion(save.reducedMotion)
@@ -132,7 +134,7 @@
   }
 
   function recKey(songId,diffId){
-    return (SONGS===originals?'classic8:':songId==='sidestep'?'short9:':'short8:')+songId+':'+diffId
+    return (SONGS===originals?'classic8:':songId==='sidestep'?'short10:':'short8:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
@@ -166,9 +168,10 @@
     const step=activeSong.id==='sidestep'&&!save.autoPlay
     $('difficulty-caption').hidden=step
     $('sway-switch').hidden=!step
+    $('btn-duel').hidden=!step
     $('sway-switch').textContent=save.sway?'体感开':'体感关'
     $('sway-switch').setAttribute('aria-pressed',String(save.sway))
-    btnPlay.textContent=save.autoPlay?'开始观摩':step&&save.sway?'开始敲鼓 · 副歌左右倾':'开始敲鼓'
+    btnPlay.textContent=save.autoPlay?'开始观摩':step&&save.sway?'开始敲鼓 · 摇摆加分':'开始敲鼓'
     const scroll=songGrid.scrollTop
     songGrid.classList.toggle('expanded',SONGS.length>5)
     songGrid.innerHTML=''
@@ -179,7 +182,7 @@
       const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
       const v7=save.records[(SONGS===originals?'classic7:':'short7:')+s.id+':'+save.selectedDiff]
       const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
-      const v8=s.id==='sidestep'&&save.records['short8:sidestep:'+save.selectedDiff]
+      const v8=s.id==='sidestep'&&(save.records['short9:sidestep:'+save.selectedDiff]||save.records['short8:sidestep:'+save.selectedDiff])
       const rec=current||v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
@@ -260,7 +263,7 @@
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
       stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads,ev.angle)
-      if(!save.autoPlay&&!ev.note.sway)timings.push(session.state.lastJudge.deltaMs)
+      if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       return
     }
@@ -288,46 +291,15 @@
     if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
   }
 
-  const pose=window.createSideStep((direction,stamp)=>{
-    if(phase!=='playing'||!session||save.autoPlay||!save.sway||session.state.song.id!=='sidestep')return
-    const now=Audio.getSongTimeMs(stamp),ev=session.lean(direction,now)
-    if(!ev)return
-    const side=direction<0?'L':'R'
-    tapPad(ev.color,side)
-    stage.strike(side,true)
-    Audio.strike(ev.color,ev)
-    pulse(ev.color,ev.combo)
-    handleJudgmentEvent(ev,ev.color)
-    session.state.leanFlash=now+295
-    updateHUD()
-  })
+  const pose=window.createSideStep()
   $('sway-switch').onclick=()=>{
     save.sway=!save.sway
     persist();renderMenu()
-    message(save.sway?'跟着箭头轻倾手机 · 左红右蓝':'用按键代替体感 · 左红右蓝')
+    message(save.sway?'副歌跟着肩膀左右摆 · 只加分':'摇摆已关闭 · 不影响全连')
   }
-  function beginPose(){
+  function beginPose(permission){
     pose.stop()
-    $('lean-prompt').hidden=true
-    $('lean-prompt').textContent=''
-    if(session?.state.song.id==='sidestep'&&save.sway&&!save.autoPlay)pose.start()
-  }
-  function cuePose(s,ms){
-    if(!s.moves.length||s.autoPlay)return
-    const cue=$('lean-prompt')
-    const n=s.moves.find(n=>!n.hit&&!n.missed&&n.time>=ms-210)
-    const sensor=pose.available()
-    let text='',side=''
-    if(ms<s.leanFlash){
-      text='侧步命中  × '+s.leanHits;side='hit'
-    }else if(n&&n.time-ms<1850){
-      side=String(n.sway)
-      text=n.sway<0?(sensor?'← 左倾 · 或敲红鼓':'← 敲左边红鼓'):(sensor?'右倾 · 或敲蓝鼓 →':'敲右边蓝鼓 →')
-    }else if(ms<4200||ms>30100&&ms<33800){
-      text=sensor?'跟箭头轻倾手机 · 左红右蓝':'箭头用鼓键敲 · 左红右蓝'
-    }
-    s.leanCue=!!text
-    if(cue.textContent!==text){cue.textContent=text;cue.hidden=!text;cue.dataset.side=side}
+    if(session?.state.song.id==='sidestep'&&save.sway&&!save.autoPlay)pose.start(session.state,permission)
   }
 
   function finishSong() {
@@ -340,7 +312,7 @@
 
     // Save record only when not in auto-play mode
     let isNew = false
-    if (!save.autoPlay) {
+    if (!save.autoPlay && !duel.playing()) {
       club.record(sum,session.state.speed)
       const key = recKey(sum.songId, sum.diffId)
       const prev = save.records[key]
@@ -358,7 +330,7 @@
       }
     }
 
-    $('res-title').textContent = save.autoPlay
+    $('res-title').textContent = duel.playing()?'双人演奏结束':save.autoPlay
       ? '观摩演奏结束'
       : sum.passed
       ? isNew ? '🎉 新纪录！演出成功' : '演出成功！'
@@ -391,7 +363,9 @@
     const stats=session.state
     $('performance-summary').textContent=stats.adaptive?'华丽演奏 '+stats.flourish+' 拍 · 最高状态 '+Math.round(stats.peakEnergy*100)+'%':'固定编曲 · '+$('opt-mix').selectedOptions[0].text.split(' · ').pop()
     $('timing-summary').textContent=timings.length?'命中平均偏差 · '+(mean===0?'正拍':(mean>0?'慢 ':'快 ')+Math.abs(mean)+' ms'):''
-    if(stats.leanHits>0&&!save.autoPlay)$('performance-summary').textContent+=' · 体感命中 '+stats.leanHits+'/'+stats.moves.length
+    if(stats.danceBonus)$('performance-summary').textContent+=' · 摇摆 +'+stats.danceBonus
+    if(duel.playing())$('btn-res-menu').textContent=duel.guest?'结束对战':'关闭房间'
+    else $('btn-res-menu').textContent='返回选歌'
     resultModal.classList.remove('hidden')
   }
 
@@ -402,7 +376,8 @@
 
     const songMs = Audio.getSongTimeMs()
     const events = session.update(songMs)
-    cuePose(session.state,songMs-session.state.offsetMs)
+    pose.tick(session.state,songMs)
+    duel.update(session.state)
     const sections=session.state.song.sections
     while(partIndex+1<sections.length&&songMs>=sections[partIndex+1].time){
       const part=sections[++partIndex]
@@ -446,8 +421,9 @@
     rafId = requestAnimationFrame(loop)
   }
 
-  async function startGame() {
+  async function startGame(match=null) {
     if(phase==='loading')return
+    if(!match?.duel)match=null
     stopPreview()
     const id=++request
     pose.stop()
@@ -462,11 +438,10 @@
     $('notice').hidden=true
     timings=[]
     const song = getSong(save.selectedSong)
-    const speed = Number(speedSelect.value) || 1.0
+    const speed = match?.duel?1:Number(speedSelect.value)||1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
-    const voices=song.id==='sidestep'?{don:['咚','低鼓'],ka:['咔','军鼓'],ding:['叮','金鼓']}:
-                 river?{don:['鼓','大鼓'],ka:['木','响木'],ding:['弦','泛音']}:
+    const voices=river?{don:['鼓','大鼓'],ka:['木','响木'],ding:['弦','泛音']}:
                        {don:['咚','鼓心'],ka:['咔','鼓边'],ding:['叮','金鼓']}
     for(const btn of gameScreen.querySelectorAll('.pad-btn')){
       const [name,detail]=voices[btn.dataset.color]
@@ -482,9 +457,10 @@
       judgeMode: save.judgeMode
     })
     try{
-      beginPose()
+      beginPose(match?.permission)
+      session.state.duel=!!match
       session.state.speed=speed
-      const started=await Audio.startSong(song,{speed,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      const started=await Audio.startSong(song,{speed,target:match?.target,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
       if(id===request){backToMenu();message('音乐未就绪，请再点一次开始。')}
@@ -510,6 +486,8 @@
     stage.resize()
     updateHUD()
 
+    btnPause.textContent=duel.playing()?'×':'Ⅱ'
+    btnPause.setAttribute('aria-label',duel.playing()?'退出对战':'暂停')
     phase = 'playing'
     lastFrameMs = performance.now()
     if (rafId) cancelAnimationFrame(rafId)
@@ -541,6 +519,12 @@
 
   function pauseGame() {
     if (phase !== 'playing') return
+    if(duel.playing()){
+      duel.background()
+      backToMenu()
+      if(!duel.guest)message('已退出对战，临时房间已关闭')
+      return
+    }
     phase = 'paused'
     pose.stop()
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
@@ -587,6 +571,7 @@
     resultModal.classList.add('hidden')
     gameScreen.classList.add('hidden')
     menuScreen.classList.remove('hidden')
+    if(duel.playing())duel.exit()
     renderMenu()
   }
 
@@ -694,6 +679,7 @@
   scrub.onchange=()=>{seeking=false;if(playing)playFrom(position)}
   scrub.onpointercancel=()=>{seeking=false}
   window.onBack=()=>{
+    if(duel.visible()){$('room-exit').click();return true}
     if(club.close())return true
     if(!library.classList.contains('hidden')){closeLibrary();return true}
     if(listener)closeListen()
@@ -730,7 +716,7 @@
     $('bt-delay').value=save.btMs
     $('bt-hits').value=save.btHits
     $('bt-val').textContent=save.btMs?save.btMs+' ms':'自动'
-    $('output-status').textContent=wireless?'耳机补偿约 '+Math.round(delay)+' ms · 若有回声，可关闭敲鼓声':'当前使用设备时钟。戴蓝牙耳机时可手动切换。'
+    $('output-status').textContent=wireless?(delay?'耳机补偿 '+delay+' ms':'耳机使用系统时钟，可跟拍校准')+' · 手选蓝牙仅本次有效':'当前使用外放计时。戴耳机可手选蓝牙，跟拍校准。'
   }
   window.onOutputRoute=()=>{if(!settingsModal.classList.contains('hidden'))syncRouteUI()}
   function setRoute(){
@@ -738,7 +724,10 @@
     Audio.configureOutput(save.output,save.btMs,save.btHits)
     syncRouteUI();persist()
   }
-  $('output-type').onchange=e=>{save.output=e.target.value;setRoute()}
+  $('reset-sync').onclick=()=>{
+    save.output='local';save.offsetMs=0;setRoute();syncSettingsUI()
+  }
+  $('output-type').onchange=e=>{save.output=e.target.value;setRoute();Audio.detectRoute()}
   $('bt-delay').oninput=e=>{save.btMs=Number(e.target.value);setRoute()}
   $('bt-hits').onchange=e=>{save.btHits=e.target.value;setRoute()}
   function syncSettingsUI() {
@@ -907,6 +896,7 @@
       if(e.key==='Escape')club.close()
       return
     }
+    if(duel.visible()){if(e.key==='Escape')$('room-exit').click();return}
     if (e.repeat) return
     const k = e.key.toLowerCase()
     if(ticking && k===' '){e.preventDefault();recordTap();return}
@@ -938,12 +928,31 @@
     }, 120)
   })
   window.handleBackground=()=>{
+    duel.background()
     releaseLostContact()
     if(phase==='playing')pauseGame()
     if(phase==='menu'){if(listener)halt();stopPreview();stopCalibration()}
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.handleBackground()})
 
+  const duel=window.createDuel({
+    config:()=>({
+      name:$('player-label').textContent.slice(0,10),diff:save.selectedDiff,judge:save.judgeMode,
+      label:DIFFS.find(d=>d.id===save.selectedDiff).name+' · '+(save.judgeMode==='arcade'?'街机':'休闲')
+    }),
+    warm:async()=>{
+      const allowed=save.sway&&!duel.guest?pose.permission():false
+      await Audio.warmDuel(getSong('sidestep'))
+      return await allowed
+    },
+    play:(options,target,permission)=>{
+      save.selectedDiff=options.diff;save.judgeMode=options.judge;save.autoPlay=false
+      startGame({duel:true,target,permission})
+    },
+    onExit:()=>{Audio.stopSong();renderMenu()}
+  })
+  $('btn-duel').onclick=()=>{stopPreview();duel.open()}
+  window.addEventListener('pagehide',()=>duel.background())
   syncSettingsUI()
   const club=createPlayers({
     save,persist,stopPreview,renderMenu,diffs:DIFFS,
@@ -959,7 +968,7 @@
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
     tracks:[...festival,...originals].map(song=>{
       const classic=originals.includes(song)
-      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short9:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
+      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short10:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
     })
   })
   if(save.festival!==false && save.lastPremiere!==113){
@@ -969,5 +978,9 @@
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)
-  club.checkLink()
+  if(duel.guest){
+    save.selectedSong='sidestep';save.autoPlay=false
+    selectLibrary(true)
+    duel.open()
+  }else club.checkLink()
 })()

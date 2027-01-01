@@ -108,7 +108,6 @@
       soulPass,
       notes,
       totalNotes,
-      moves:notes.filter(n=>n.sway),leanHits:0,
       offsetMs,
       autoPlay,
       touchMode: Boolean(options.touchMode),
@@ -161,7 +160,7 @@
         state.slips++
         state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
         const color=noteColor(note.type)
-        state.caution=note.sway?(note.sway<0?'左倾或敲红鼓':'右倾或敲蓝鼓'):note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色敲木'})[color]:
+        state.caution=note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色敲木'})[color]:
           wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
           delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
         state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)
@@ -301,7 +300,7 @@
       }
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
-        if (!candidate.sway && !candidate.holdMs && (anyColorEasy || (diffId==='light' && judgeMode==='relaxed' && absD<=greatMs))) {
+        if (!candidate.holdMs && (anyColorEasy || (diffId==='light' && judgeMode==='relaxed' && absD<=greatMs))) {
           // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
           return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
         }
@@ -322,19 +321,6 @@
         return {kind:'hold',note:candidate,color,points:0,combo:state.combo}
       }
       return applyJudge(candidate,grade,bestDelta,rawSongMs)
-    }
-
-    function lean(direction,rawSongMs){
-      if(state.finished||state.autoPlay||state.hold||!Number.isFinite(rawSongMs))return null
-      const adj=rawSongMs-state.offsetMs
-      const note=state.moves.find(n=>!n.hit&&!n.missed&&n.sway===direction&&Math.abs(adj-n.time)<=goodMs+40)
-      if(!note)return null
-      const delta=adj-note.time
-      state.leanHits++
-      const ev=applyJudge(note,Math.abs(delta)<=greatMs+25?'great':'good',delta,rawSongMs)
-      ev.color=noteColor(note.type)
-      ev.angle=direction<0?Math.PI:0
-      return ev
     }
 
     function update(rawSongMs) {
@@ -410,7 +396,7 @@
       }
     }
 
-    return { state, hit, lean, slide, release, pollHold:time=>resolveHold(time), update, getSummary }
+    return { state, hit, slide, release, pollHold:time=>resolveHold(time), update, getSummary }
   }
 
   return {

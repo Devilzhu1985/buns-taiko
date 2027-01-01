@@ -349,7 +349,9 @@
       const bad=last?.kind==='miss' && last.age<.52
       const heroSize=Math.min(top*.87,W*.49,435)
       const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
-      const left=W*.5-dx,right=W*.5+dx
+      const sway=s.dancing&&!reduced?Math.sin((t-s.danceStart)*Math.PI/song.beatMs):0
+      const step=sway*heroSize*.11
+      const left=W*.5-dx+step,right=W*.5+dx+step
       if(!reduced && (gogo||party>.2)){
         c.save();c.globalAlpha=(.065+.06*pulse)*(party>0?1.55:1)
         c.translate(W*.5,top*.51);c.rotate(t*.00012)
@@ -359,10 +361,10 @@
         }c.restore()
       }
       const h=hit>.28
-      const base=top+heroSize*.035
+      const base=top+heroSize*.035-Math.abs(sway)*heroSize*.085
       sprite(h?(both?2:1):0,0,left,base,heroSize,h&&side==='L')
       const bounce=reduced?0:(pulse*.06+hit*.04)*heroSize
-      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,top-bounce,heroSize*.93)
+      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,top-bounce-Math.abs(sway)*heroSize*.085,heroSize*.93)
       const comboSize=Math.min(top*.27,W*(s.combo>=100?.096:.132),116)
       const cy=top*.51, mid=W/2
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
@@ -374,7 +376,7 @@
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
         label(gogo?'热演 ×1.2':'连 击',mid,cy+comboSize*.77,Math.max(11,comboSize*.31),gold)
       }else if(bad)label('再来！',mid,cy,comboSize*.54,cream)
-      if(!s.leanCue && party>0 && t>=s.cautionUntil){
+      if(!s.dancing && party>0 && t>=s.cautionUntil){
         c.save();c.translate(mid,top*.165);c.rotate(-.06)
         const f=Math.min(top*.131,W*.065)*Math.min(1,party*5)
         if(f>1)label(banner,0,0,f,gold)
@@ -465,21 +467,6 @@
         if(x>W+R*2)break
         const roll=n.type==='roll',big=window.BunsEngine.isBig(n.type)
         const col=window.BunsEngine.noteColor(n.type)
-        if(n.sway){
-          const left=n.sway<0, fill=left?'#ee443b':'#1288db'
-          circle(c,x,Y,R*1.08,ink,gold,2)
-          circle(c,x,Y,R*.94,fill,cream,Math.max(1,R*.09))
-          c.save()
-          c.translate(x,Y)
-          c.scale(n.sway*R,R)
-          c.beginPath()
-          c.moveTo(-.64,-.17);c.lineTo(.02,-.17);c.lineTo(.02,-.52)
-          c.lineTo(.69,0);c.lineTo(.02,.52);c.lineTo(.02,.17);c.lineTo(-.64,.17)
-          c.closePath();c.fillStyle=cream;c.fill()
-          c.restore()
-          label(left?'左':'右',x,Y+L*.344,clamp(L*.126,9,21),left?'#ffae97':'#7cdfff',null)
-          continue
-        }
         if(n.pads){
           // The whole stack has one time coordinate. Pressed voices light up immediately.
           const count=n.pads.length
@@ -565,7 +552,7 @@
         scenery(song)
         lights(song,s,t,pulse)
         showStage(song,s,t,pulse)
-        if(!s.leanCue && (party<=0||t<s.cautionUntil))mood(s,t,pulse)
+        if(!s.dancing&&(party<=0||t<s.cautionUntil))mood(s,t,pulse)
       }
       trackView(song,s,t,pulse)
       for(const f of fly){

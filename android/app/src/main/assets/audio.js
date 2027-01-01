@@ -152,10 +152,9 @@
     const [don,ka,ding]=await Promise.all(['d','w','q'].map(k=>decode('./suno/river-'+k+'.wav')))
     riverBank={don,ka,ding}
   }
-  // Each lossless strip has one-shots separated by 10 ms of silence.
+  // Each lossless strip has ten one-shots separated by 10 ms of silence.
   // Slice once after decode (including iOS sample-rate conversion), never on a hit.
   const slots={d:560,d2:300,w:390,w2:235,X:560,Y:630,D:990,Dt:860,W:520,Wt:580}
-  const stepSlots={...slots,da:560,d2a:300,wa:390,w2a:235,L:460,R:460}
   async function prepareKit(song){
     if(song.drumKit==='river'){
       await prepareRiver()
@@ -164,7 +163,7 @@
     const strip=await decode(url('drums-'+song.drumKit))
     const bank={}
     let ms=0
-    for(const [key,duration] of Object.entries(song.drumKit==='step'?stepSlots:slots)){
+    for(const [key,duration] of Object.entries(slots)){
       const from=Math.round(ms*strip.sampleRate/1000)
       const to=Math.round((ms+duration)*strip.sampleRate/1000)
       if(to>strip.length)throw new Error('Incomplete drum kit')
@@ -217,23 +216,6 @@
       return
     }
     const single=symbol==='d'||symbol==='w'
-    if(s.song.drumKit==='step'){
-      // A quick swipe earns a separate second stick, one sixteenth after
-      // the attack. Keep the first strike immediate even on Bluetooth.
-      if(symbol==='D'||symbol==='W'){
-        s.doubleHit={note:n,when:when+s.song.beatMs/(4000*s.speed)}
-      }
-      let key=symbol
-      if(n?.sway)key=n.sway<0?'L':'R'
-      else if(single){
-        if(velocity<.79)key+='2'
-        const toggles=s.toggles||(s.toggles={})
-        toggles[key]=!toggles[key]
-        if(!toggles[key])key+='a'
-      }
-      one(bank[key],when,1,gain,fx)
-      return
-    }
     const key=single&&velocity<.79?symbol+'2':symbol
     const shift=(n?.tune||0)*(symbol==='w'?.5:1)
     const color=single?[1,.987,1.009,.995][(n?.id||0)%4]:1
@@ -247,12 +229,6 @@
     if(yellow&&first!=='ding')sound('q',n,at,scale)
   }
   function finishBig(n,at=ctx.currentTime){
-    if(current?.song.id==='sidestep'){
-      const pair=current.doubleHit
-      if(!pair||pair.note!==n)return
-      current.doubleHit=null
-      at=Math.max(at,pair.when)
-    }
     sound(voiceOf(n.type)+'t',n,at)
   }
   function strike(color,ev){
@@ -283,7 +259,7 @@
         if(n.pads)accent(n,at,null)
         else{
           sound(voiceOf(n.type),n,at)
-          if(n.type.startsWith('big'))finishBig(n,s.song.id==='sidestep'?at:at+.071)
+          if(n.type.startsWith('big'))finishBig(n,at+.071)
         }
       }
     }
@@ -309,8 +285,9 @@
       for(const [id,delay,p,v] of cues[type]||[])one(samples[id],ctx.currentTime+delay,p,v,drums)
     }).catch(()=>{})
   }
-  // Use one clock for animation, hit tests and gesture timestamps. A calibrated
-  // total replaces the route estimate, including any reported Bluetooth delay.
+
+  // Never infer a Bluetooth route from latency. Some built-in speakers
+  // report a long queue even when the presentation timestamp is accurate.
   let mode='auto', wirelessMs=0, wirelessHits='soft', nativeBT=false
   function configureOutput(profile,ms,hits){
     mode=profile
@@ -318,49 +295,55 @@
     wirelessHits=hits
   }
   function routeInfo(){
-    const now=ctx?.currentTime||0
-    let measured=0
-    try{
-      const p=ctx?.getOutputTimestamp?.()
-      if(p?.contextTime>0&&p.performanceTime>0){
-        const age=performance.now()-p.performanceTime
-        const diff=(now-p.contextTime)*1000-age
-        if(age>=-100&&age<650&&diff>=0&&diff<=600)measured=diff
-      }
-    }catch{}
-    const reported=Math.max(0,Math.min(600,1000*(ctx?.outputLatency||0)))
-    const guess=Math.max(measured,reported)||Math.min(70,(ctx?.baseLatency||0)*1000)
-    const wireless=mode==='bt'||(mode==='auto'&&(nativeBT||guess>=85))
-    const delay=wireless?(wirelessMs||(guess>=65?guess:165)):guess
-    return {delay,wireless}
+    const wireless=mode==='bt'||(mode==='auto'&&nativeBT)
+    return {wireless,delay:wireless?wirelessMs:0}
   }
+  let pendingRoute
   function detectRoute(){
-    if(!window.BunsRoute)return
-    window.BunsRoute.onmessage=e=>{nativeBT=e.data==='bt';window.onOutputRoute?.()}
-    try{window.BunsRoute.postMessage('check')}catch{}
-  }
-  function heardTime(s){
-    const route=routeInfo()
-    if(!s)return ctx.currentTime-route.delay/1000
-    if(s.delay==null||s.wireless!==route.wireless||Math.abs(s.delay-route.delay)>50)s.delay=route.delay
-    else s.delay+=.12*(route.delay-s.delay)
-    if(s.fx && !s.chart && !s.preview && s.wireless!==route.wireless){
-      s.fx.gain.value=route.wireless?(wirelessHits==='mute'?0:wirelessHits==='soft'?.31:1):1
-    }
-    s.wireless=route.wireless
-    return ctx.currentTime-s.delay/1000
+    if(!window.BunsRoute||mode!=='auto')return
+    if(pendingRoute)return pendingRoute
+    nativeBT=false
+    pendingRoute=new Promise(resolve=>{
+      let done=false
+      function finish(bt){
+        if(done)return
+        done=true;nativeBT=bt;resolve()
+        window.onOutputRoute?.()
+      }
+      window.BunsRoute.onmessage=e=>finish(e.data==='bt')
+      setTimeout(()=>finish(false),160)
+      try{window.BunsRoute.postMessage('check')}catch{finish(false)}
+    }).finally(()=>{pendingRoute=null})
+    return pendingRoute
   }
   function eventAge(stamp){
     if(!stamp)return 0
     const t=stamp>1e12?stamp-performance.timeOrigin:stamp
-    return Math.min(160,Math.max(0,performance.now()-t))
+    return Math.min(85,Math.max(0,performance.now()-t))
+  }
+  async function warmDuel(song){
+    activateOutput()
+    unlock()
+    await Promise.all([prepare(),decode(song.audioUrl),prepareKit(song),detectRoute()])
+    if(!await running())throw Error('audio')
+  }
+  // Estimate the sample actually leaving the device. Never advance through a suspended context.
+  function heardTime(){
+    const now=ctx.currentTime
+    let stamp
+    try{stamp=ctx.getOutputTimestamp?.()}catch{}
+    if(stamp && stamp.contextTime>0 && stamp.performanceTime>0){
+      const t=stamp.contextTime+(performance.now()-stamp.performanceTime)/1000
+      if(t>now-.5 && t<now+.04)return Math.min(now,t)
+    }
+    return now-Math.min(.35,ctx.outputLatency||ctx.baseLatency||0)
   }
   function getSongTimeMs(eventStamp){
     const s=current
     if(!s)return 0
     if(s.paused)return s.at
     const late=eventAge(eventStamp)
-    const t=(heardTime(s)-s.zero)*1000*s.speed
+    const t=((s.btDelay?ctx.currentTime-s.btDelay:heardTime())-s.zero)*1000*s.speed
     s.last=Math.max(s.last,t)
     return s.last-late*s.speed
   }
@@ -396,17 +379,19 @@
     move(s.core,1-mix)
     move(s.band,mix)
   }
-  function run(s){
-    const now=ctx.currentTime+.095
+  function run(s,target){
+    // Latch once per take. Never swap clocks during a song.
+    const route=routeInfo()
+    s.btDelay=route.delay/1000
+    const now=target==null?ctx.currentTime+.095:
+      (s.btDelay?ctx.currentTime-s.btDelay:heardTime())+(target-performance.now())/1000
     s.zero=now-s.at/1000/s.speed
-    s.delay=null
-    s.last=s.at-(95+routeInfo().delay)*s.speed
+    s.last=s.at-95*s.speed
     s.paused=false
     const bus=target=>{const node=ctx.createGain();node.connect(target);return node}
     s.group=bus(music)
     s.fx=bus(drums)
-    s.wireless=null
-    heardTime(s)
+    if(route.wireless&&!s.chart&&!s.preview)s.fx.gain.value=wirelessHits==='mute'?0:wirelessHits==='soft'?.31:1
     s.string=null
     s.sources=[]
     function layer(buffer,out){
@@ -443,9 +428,8 @@
     // Only explicit demonstration mode owns a scheduled drum track.
     if(s.chart)demonstrate(s)
   }
-  async function startSong(song,{speed=1,chart=null,preview=false,from=null}={}){
+  async function startSong(song,{speed=1,chart=null,preview=false,from=null,target=null}={}){
     stopSong()
-    detectRoute()
     const serial=take
     activateOutput()
     unlock()
@@ -455,7 +439,7 @@
     }
     const [buffer,rhythm,bank]=await Promise.all([
       decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),
-      preview?null:prepareKit(song),prepare()
+      preview?null:prepareKit(song),prepare(),detectRoute()
     ])
     if(serial!==take)return false
     // WebKit can decode mono MP3s with their priming and end padding intact.
@@ -476,7 +460,7 @@
       if(ctx.state!=='running')throw new Error('suspended')
     }
     current={song,bank,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
-    run(current)
+    run(current,target)
     return true
   }
   function pauseSong(){
@@ -491,8 +475,8 @@
     if(!s?.paused)return false
     activateOutput()
     unlock()
+    await detectRoute()
     if(!await running()||current!==s||!s.paused||document.hidden)return false
-    detectRoute()
     run(s)
     return true
   }
@@ -509,5 +493,5 @@
     for(let i=0;i<16;i++)one(samples.ka,first+i*(wireless?.72:.5),i%4===0?1.15:1,.83,bus)
     return ()=>1000*((wireless?ctx.currentTime:heardTime())-first)
   }
-  window.BunsAudio={configureOutput,routeInfo,detectRoute,eventAge,unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
+  window.BunsAudio={warmDuel,configureOutput,routeInfo,detectRoute,eventAge,unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
 })()

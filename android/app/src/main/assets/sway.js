@@ -1,63 +1,116 @@
 'use strict'
-// Natural-device axes to screen axes. The native bridge sends just the
-// screen-relative slope from the fused game rotation sensor.
-window.createSideStep=function(onBeat){
-  let active=false,rotation=null,neutral=0,filtered=0,previous=0,armed=0,last=0
-  let sensor=false,serial=0
-  function sample(value,angle,stamp){
-    if(!active||!Number.isFinite(value)||Math.abs(value)>1.01)return
-    const now=performance.now(),dt=now-previous
-    previous=now
-    sensor=true
-    if(angle!==rotation||dt>350){
-      neutral=filtered=value
-      rotation=angle
-      last=now
-      armed=0
-      return
-    }
-    filtered+=.62*(value-filtered)
-    const side=filtered-neutral
-    // Follow slow changes in grip, but do not score a held pose again.
-    neutral+=Math.min(.025,dt/3500)*side
-    if(Math.abs(side)<.042)armed=0
-    const direction=Math.sign(side)
-    if(Math.abs(side)>.107&&armed!==direction&&now-last>230){
-      last=now;armed=direction
-      onBeat(direction,stamp)
-    }
+// Optional dance breaks live on the stage, independent of the chart and judgments.
+window.createSideStep=function(){
+  const el=document.getElementById('lean-prompt'),caption=document.getElementById('swing-text')
+  const amount=document.getElementById('swing-total'),meter=document.getElementById('swing-fill')
+  let token=0,active=false,lastSample=0,angle=null,neutral=0,tilt=0,acc=0,lastAcc=0
+  let round=null,section=-1,previous=0,side=0,streak=0,axis='',flash=0
+  function reset(){
+    previous=side=streak=0
+    axis=''
   }
+  function movement(value,source,now){
+    if(!round||round.count>=12)return
+    // A held tilt, single flick, tapping vibration or a stream of tiny shakes earns nothing.
+    if(!value||Math.abs(value)<1)return
+    if(previous&&now-previous>1450)reset()
+    const dir=Math.sign(value)
+    if(axis&&axis!==source||dir===side||previous&&now-previous<260)return
+    if(!axis)axis=source
+    side=dir;previous=now
+    streak++
+    if(streak<3)return
+    const add=Math.min(12-round.count,streak===3?3:1)
+    round.count+=add
+    flash=now+180
+  }
+  function sample(value,a){
+    if(!active||!Number.isFinite(value)||Math.abs(value)>1.02)return
+    const now=performance.now(),dt=now-lastSample
+    if(angle!==a||dt>400){
+      neutral=tilt=value;angle=a;acc=0;reset()
+    }
+    lastSample=now
+    tilt+=.38*(value-tilt)
+    const d=tilt-neutral
+    neutral+=Math.min(.025,dt/3800)*d
+    if(round)movement(d/.174,'tilt',now)
+  }
+  function linear(value){
+    if(!active||!Number.isFinite(value))return
+    const now=performance.now()
+    if(now-lastAcc>300)acc=0
+    const dt=Math.min(40,now-lastAcc)
+    lastAcc=now
+    acc+=(1-Math.exp(-dt/95))*(Math.max(-5,Math.min(5,value))-acc)
+    if(round)movement(acc/1.42,'move',now)
+  }
+  const rad=()=> (window.screen?.orientation?.angle??window.orientation??0)*Math.PI/180
   function rotate(e){
     if(!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return
-    const k=Math.PI/180,angle=screen.orientation?.angle??window.orientation??0
-    // Vertical components of the device's right and top axes (Z-X-Y Euler angles).
-    const x=-Math.sin(e.gamma*k)*Math.cos(e.beta*k),y=Math.sin(e.beta*k)
-    sample(-x*Math.cos(angle*k)+y*Math.sin(angle*k),angle,e.timeStamp)
+    const a=rad(),k=Math.PI/180
+    sample(Math.sin(e.gamma*k)*Math.cos(e.beta*k)*Math.cos(a)+Math.sin(e.beta*k)*Math.sin(a),a)
   }
-  window.sidePose=(v,a,age)=>sample(v,a,performance.now()-age)
+  function translate(e){
+    const v=e.acceleration
+    if(v&&Number.isFinite(v.x)&&Number.isFinite(v.y))linear(v.x*Math.cos(rad())-v.y*Math.sin(rad()))
+  }
+  window.sidePose=(v,a,l)=>{if(v!=null)sample(v,a);if(l!=null)linear(l)}
   function stop(){
-    serial++
-    if(active)window.BunsPose?.postMessage('stop')
-    active=sensor=false
+    token++
+    if(active&&window.BunsPose)window.BunsPose.postMessage('stop')
+    active=false;round=null;section=-1;angle=null;lastSample=lastAcc=flash=0;acc=0
+    el.hidden=true;reset()
     window.removeEventListener('deviceorientation',rotate)
-    rotation=null
+    window.removeEventListener('devicemotion',translate)
   }
-  async function start(){
+  async function permission(){
+    if(window.BunsPose)return true
+    const api=window.DeviceOrientationEvent||window.DeviceMotionEvent
+    if(!api)return false
+    try{return !api.requestPermission||await api.requestPermission()==='granted'}catch{return false}
+  }
+  async function start(s,allowed=permission()){
     stop()
-    const token=serial
-    if(window.BunsPose){
-      active=true
-      window.BunsPose.postMessage('start')
-      return
-    }
-    const api=window.DeviceOrientationEvent
-    if(!api)return
-    try{
-      if(typeof api.requestPermission==='function'&&await api.requestPermission()!=='granted')return
-      if(serial!==token)return
-      active=true
+    const id=token
+    if(!await allowed||token!==id)return
+    if(!s.dances)s.dances=[0,2].map(i=>{
+      const [start,end]=s.song.gogoRanges[i]
+      return {start,end,count:0}
+    })
+    active=true
+    if(window.BunsPose)window.BunsPose.postMessage('start')
+    else{
       window.addEventListener('deviceorientation',rotate)
-    }catch{}
+      window.addEventListener('devicemotion',translate)
+    }
   }
-  return {start,stop,available:()=>sensor&&performance.now()-previous<800}
+  function tick(s,t){
+    if(!active||!s.dances)return
+    const now=performance.now()
+    const i=s.dances.findIndex(d=>t>=d.start-1900&&t<d.end+1350)
+    const d=s.dances[i]
+    const live=d&&t>=d.start&&t<d.end
+    if(i!==section||!!round!==!!live){reset();section=i;round=live?d:null}
+    const online=Math.max(lastSample,lastAcc)>0&&now-Math.max(lastSample,lastAcc)<900
+    const total=s.dances.reduce((v,x)=>v+150*x.count,0)
+    if(total!==s.danceBonus){
+      if(!s.duel)s.score+=total-(s.danceBonus||0)
+      s.danceBonus=total
+    }
+    const show=d&&(online||d.count)&&(t<d.end||d.count)
+    s.dancing=!!show
+    el.hidden=!show
+    if(!show)return
+    s.danceStart=d.start
+    const pre=t<d.start,done=t>=d.end
+    const heading=pre?'准备 · 跟着肩膀左右摆':done?'摇摆加分！':d.count>=12?'全场一起摇！':'左右摇摆 · 额外加分'
+    if(caption.textContent!==heading)caption.textContent=heading
+    const value=done?'+'+d.count*150:pre?'可选':'+'+d.count*150+'　'+Math.ceil((d.end-t)/1000)+'s'
+    if(amount.textContent!==value)amount.textContent=value
+    meter.style.transform='scaleX('+Math.min(1,d.count/12)+')'
+    el.classList.toggle('pop',now<flash)
+    el.style.setProperty('--groove',String(Math.sin((t-d.start)*Math.PI/s.song.beatMs)))
+  }
+  return {start,stop,tick,permission}
 }

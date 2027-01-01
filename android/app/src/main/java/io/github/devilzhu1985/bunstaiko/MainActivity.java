@@ -53,21 +53,36 @@ public class MainActivity extends Activity {
     private AppUpdater updater;
     private long lastPulse;
     private SensorManager sensors;
-    private long lastPose;
+    private LanRoom room;
+    private int roomGeneration;
+    private void stopRoom(){
+        roomGeneration++;
+        if(game!=null)game.setKeepScreenOn(false);
+        if(room!=null)room.close();
+        room=null;
+    }
+    private long lastPose, lastMove;
     private boolean tracking;
     private final float[] matrix = new float[9];
     private final SensorEventListener motion = new SensorEventListener() {
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
         @Override public void onSensorChanged(SensorEvent event) {
-            if (!tracking || !game.hasWindowFocus() || event.timestamp-lastPose < 20000000L) return;
+            if (!tracking || !game.hasWindowFocus())return;
+            int rotation = game.getDisplay() == null ? 0 : game.getDisplay().getRotation();
+            if(event.sensor.getType()==Sensor.TYPE_LINEAR_ACCELERATION){
+                if(event.timestamp-lastMove<30000000L)return;
+                lastMove=event.timestamp;
+                float x=event.values[0], y=event.values[1];
+                float move=rotation==0?x:rotation==1?-y:rotation==2?-x:y;
+                if(Float.isFinite(move))game.evaluateJavascript("window.sidePose&&window.sidePose(null,"+rotation+","+move+")",null);
+                return;
+            }
+            if (event.timestamp-lastPose < 30000000L) return;
             lastPose = event.timestamp;
             SensorManager.getRotationMatrixFromVector(matrix, event.values);
-            int rotation = game.getDisplay() == null ? 0 : game.getDisplay().getRotation();
             float tilt = rotation == 0 ? -matrix[6] : rotation == 1 ? matrix[7]
                 : rotation == 2 ? matrix[6] : -matrix[7];
-            long age = Math.max(0L, (SystemClock.elapsedRealtimeNanos()-event.timestamp)/1000000L);
-            if (age > 120 || !Float.isFinite(tilt)) return;
-            game.evaluateJavascript("window.sidePose&&window.sidePose("+tilt+","+rotation+","+age+")",null);
+            if(Float.isFinite(tilt))game.evaluateJavascript("window.sidePose&&window.sidePose("+tilt+","+rotation+",null)",null);
         }
     };
 
@@ -76,11 +91,13 @@ public class MainActivity extends Activity {
         if (sensors == null) return;
         if (tracking) sensors.unregisterListener(motion);
         tracking = false;
-        lastPose = 0;
+        lastPose = lastMove = 0;
         if (!enable) return;
         Sensor sensor = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
         if (sensor == null) sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if (sensor != null) tracking = sensors.registerListener(motion, sensor, 20000);
+        if (sensor != null) tracking = sensors.registerListener(motion, sensor, 30000);
+        Sensor linear=sensors.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION);
+        if(linear!=null)tracking=sensors.registerListener(motion,linear,30000)||tracking;
     }
 
     private boolean bluetoothOutput() {
@@ -97,7 +114,7 @@ public class MainActivity extends Activity {
                 }
                 return false;
             }
-            return audio.isBluetoothA2dpOn();
+            return false; // Older releases cannot reliably distinguish connected from routed.
         } catch (RuntimeException ignored) { return false; }
     }
 
@@ -158,6 +175,36 @@ public class MainActivity extends Activity {
         prefs.setSupportZoom(false);
         prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(game, "BunsRoom",
+                Collections.singleton("https://appassets.androidplatform.net"),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (!mainFrame || !HOME.equals(view.getUrl()))return;
+                    String msg=message.getData();
+                    if(msg==null||msg.length()>2048)return;
+                    if(msg.equals("close")){stopRoom();return;}
+                    if(msg.startsWith("open:")){
+                        stopRoom();
+                        int generation=roomGeneration;
+                        new Thread(()->{
+                            try{
+                                java.util.List<java.net.InetAddress> ips=LanRoom.networks();
+                                int pick=Integer.parseInt(msg.substring(5))%ips.size();
+                                LanRoom created=new LanRoom(ips.get(pick),name->getAssets().open(name));
+                                runOnUiThread(()->{
+                                    if(roomGeneration!=generation){created.close();return;}
+                                    room=created;
+                                    game.setKeepScreenOn(true);
+                                    reply.postMessage("{\"url\":"+JSONObject.quote(room.url())+",\"count\":"+ips.size()+"}");
+                                });
+                            }catch(Exception error){
+                                runOnUiThread(()->{if(roomGeneration==generation)reply.postMessage("{\"error\":true}");});
+                            }
+                        },"SideStep-Bind").start();
+                    }else if(msg.startsWith("sync:")){
+                        try{reply.postMessage(room.host(msg.substring(5)));}
+                        catch(Exception e){reply.postMessage("{\"closed\":true}");}
+                    }
+                });
             WebViewCompat.addWebMessageListener(game, "BunsRoute",
                 Collections.singleton("https://appassets.androidplatform.net"),
                 (view, message, origin, mainFrame, reply) -> {
@@ -231,11 +278,13 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        stopRoom();
         updater.close();
         super.onDestroy();
     }
 
     @Override protected void onPause() {
+        stopRoom();
         trackPose(false);
         updater.pause();
         if (game != null && HOME.equals(game.getUrl())) {

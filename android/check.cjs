@@ -17,6 +17,13 @@ assert.ok(page.includes('./suno/voices.js'))
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/voices.js'),'utf8'),{window})
 const festival=window.BunsFestival
 assert.equal(festival.length,13)
+const side=festival.find(s=>s.id==='sidestep')
+assert.equal(side.drumKit,'club')
+assert.deepEqual(Object.values(side.charts).map(notes=>notes.length),[98,120,138,167])
+assert.ok(Object.values(side.charts).every(notes=>notes.every(n=>!n.sway)))
+for(const f of ['duel.js','duel.css','sway.js','qr.js']){
+ assert.ok(page.includes('./'+f)&&fs.existsSync(path.join(assets,f)))
+}
 assert.equal(new Set(festival.map(s=>s.id)).size,13)
 assert.ok(page.includes("13 首歌曲 · 52 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
@@ -34,10 +41,6 @@ for(const s of Songs.SONGS.concat(festival)){
    assert.ok(a>=prevEnd&&start>=0&&end>start&&start%8===0&&end%8===0,s.title+' peak boundaries')
    prevEnd=b
    const part=easy.filter(n=>n.time>=a&&n.time<b)
-   if(s.id==='sidestep'){
-     assert.ok(part.some(n=>n.sway)&&part.some(n=>!n.sway))
-     continue
-   }
    assert.equal(part.length,(end-start)/2,s.title+' peak density')
    for(let j=0;j<part.length;j++){
      const n=part[j]
@@ -46,29 +49,7 @@ for(const s of Songs.SONGS.concat(festival)){
      if(j%4===0)patterns.add(part.slice(j,j+4).map(n=>n.type).join('/'))
    }
  }
- if(s.id==='sidestep'){
-   assert.equal(s.drumKit,'step')
-   assert.equal(fs.statSync(path.join(assets,'assets/audio/drums-step.wav')).size,8190*64+44)
-   for(const [diff,chart] of Object.entries(s.charts)){
-     const motion=Engine.createSession(s,diff,{offsetMs:35})
-     const taps=Engine.createSession(s,diff,{touchMode:true})
-     const auto=Engine.createSession(s,diff,{autoPlay:true})
-     const steps=chart.filter(n=>n.sway)
-     assert.equal(steps.length,10)
-     for(const n of steps){
-       const j=chart.indexOf(n)
-       assert.equal(n.type,n.sway<0?'don':'ka')
-       assert.equal(motion.lean(-n.sway,n.time+35),null)
-       assert.equal(motion.lean(n.sway,n.time-320),null)
-       assert.equal(auto.lean(n.sway,n.time),null)
-       assert.equal(motion.lean(n.sway,n.time+35).kind,'great')
-       assert.equal(motion.lean(n.sway,n.time+35),null)
-       assert.equal(taps.hit(n.type,n.time).kind,'great')
-       assert.equal(taps.lean(n.sway,n.time),null)
-       assert.ok(!n.pads&&n.time-chart[j-1].time>475&&chart[j+1].time-n.time>475)
-     }
-   }
- }else assert.equal(patterns.size,s.id==='river'?2:1,s.title+' repeated hook')
+ assert.equal(patterns.size,s.id==='river'?2:1,s.title+' repeated hook')
  if(s.id==='river'){
    for(const notes of Object.values(s.charts)){
      assert.equal(notes.at(-1).time,78284)
@@ -268,3 +249,42 @@ for(const song of Songs.SONGS.concat(festival))for(const {id} of Songs.DIFFS){
  assert.equal(session.state.bursts,session.state.totalBig)
 }
 console.log('Touch timing, overlaps, contact ownership, timeout and',count,'swipes passed.')
+
+// Exercise the motion detector without relying on platform sensors.
+async function danceCheck(){
+ const el={style:{setProperty(){}},classList:{toggle(){}}}
+ let time=1000
+ const win={BunsPose:{postMessage(){}},removeEventListener(){}}
+ require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'sway.js'),'utf8'),{
+   window:win,document:{getElementById:()=>el},performance:{now:()=>time}
+ })
+ const pose=win.createSideStep()
+ for(const duel of [false,true]){
+   const game=Engine.createSession(side,'easy')
+   const s=game.state
+   s.duel=duel
+   await pose.start(s,true)
+   let t=side.gogoRanges[0][0]
+   function swing(value,steps=12){
+     for(let i=0;i<steps;i++){
+       win.sidePose(value,0,null)
+       pose.tick(s,t)
+       time+=30;t+=30
+     }
+   }
+   swing(0);swing(-.35);swing(-.35);swing(.35)
+   assert.equal(s.score,0)
+   swing(-.35)
+   assert.equal(s.danceBonus,450)
+   assert.equal(s.score,duel?0:450)
+   assert.equal(s.great+s.good+s.miss+s.combo,0)
+   t=side.gogoRanges[0][1]+2000
+   pose.tick(s,t)
+   swing(.4);swing(-.4);swing(.4)
+   assert.equal(s.danceBonus,450)
+   assert.equal(el.hidden,true)
+   pose.stop()
+ }
+ console.log('Optional Side Step motion, sustained alternation and duel scoring passed.')
+}
+danceCheck().catch(e=>{console.error(e);process.exitCode=1})

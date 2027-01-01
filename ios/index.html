@@ -16,6 +16,7 @@
   <link rel="icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./players.css">
+  <link rel="stylesheet" href="./duel.css">
   <link rel="stylesheet" href="../../../../../ios/apple.css">
 </head>
 <body>
@@ -38,12 +39,13 @@
       <div id="song-grid" class="song-grid"></div>
       <div class="options"><strong id="difficulty-caption">难度</strong>
         <button id="sway-switch" hidden aria-pressed="true">体感开</button>
+        <button id="btn-duel" type="button" hidden>双人局</button>
         <select id="speed-select" aria-label="演奏倍速"><option value="1">常速 1×</option><option value="0.75">慢速 0.75×</option></select>
         <button id="btn-auto" type="button">自动观摩</button>
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.14.1</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
+      <div class="foot"><span>v1.15.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -80,7 +82,10 @@
 
     <div class="stage-area"><div id="progress"></div>
       <canvas id="stage"></canvas>
-      <div id="lean-prompt" hidden></div>
+      <div id="lean-prompt" hidden>
+        <span id="swing-text"></span><b id="swing-total"></b>
+        <div class="swing-meter"><i id="swing-fill"></i><em>★</em></div>
+      </div>
     </div>
 
     <div class="drum-dock">
@@ -180,7 +185,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.14.1</h2>
+      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.15.0</h2>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -233,6 +238,7 @@
         <input id="opt-offset" type="range" min="-220" max="220" step="5" value="0">
         <span id="opt-offset-val" class="setting-val">0 ms</span>
       </div>
+        <button id="reset-sync" class="btn-secondary">恢复外放默认</button>
         <button id="calibrate" class="btn-secondary">跟拍校准</button>
         <p class="small">听木击声跟着点 8 下。蓝牙校准同步画面和判定，外放校准只调整判定。</p>
       </section>
@@ -263,6 +269,7 @@
           <div id="res-crown" class="result-crown hidden">全连 FC</div>
         </div>
       </div>
+      <div id="versus-final" hidden></div>
       <div id="performance-summary" class="small"></div><div id="timing-summary" class="small"></div><div class="result-stats">
         <div class="result-stat"><span>总得分</span><strong id="res-score">0</strong></div>
         <div class="result-stat"><span>精准度</span><strong id="res-acc">100%</strong></div>
@@ -299,6 +306,26 @@
     </div>
   </div>
 
+  <div id="room-panel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="room-title">
+    <div class="modal-card">
+      <div class="room-kicker">SIDE STEP　/　双人局</div>
+      <h2 id="room-title">同屏外的对手</h2>
+      <p id="room-details"></p>
+      <div id="room-invite" hidden>
+        <canvas id="room-qr" aria-label="同一局域网扫码加入"></canvas>
+        <small id="room-ip"></small>
+        <button class="btn-secondary" id="room-switch" hidden>切换网卡</button>
+      </div>
+      <p id="room-info" role="status"></p>
+      <div id="room-players" hidden>
+        <span id="room-me"></span><strong>VS</strong><span id="room-them"></span>
+      </div>
+      <label id="room-entry" hidden>你的昵称 <input id="room-name" autocomplete="off" maxlength="10" value="访客"></label>
+      <p id="room-privacy">双方共享昵称和本局成绩。仅在可信 Wi-Fi 或热点使用，离开房间即断开。</p>
+      <button class="play-btn" id="room-ready">准备</button>
+      <button class="btn-secondary" id="room-exit">离开房间</button>
+    </div>
+  </div>
   <div id="apple-panel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apple-title">
     <div class="modal-card apple-card">
       <h2 id="apple-title">安装到主屏幕</h2>
@@ -337,6 +364,8 @@
   <script src="./art.js"></script>
   <script src="./players.js"></script>
   <script src="./sway.js"></script>
+  <script src="./qr.js"></script>
+  <script src="./duel.js"></script>
   <script src="./app.js"></script>
   <script src="../../../../../ios/apple.js"></script>
 </body>
