@@ -1,0 +1,115 @@
+/* The Apple app shares the game artwork and note lane with the APK. */
+:root{
+  --left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px);
+  --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+  -webkit-text-size-adjust:100%
+}
+body,button,img,canvas{-webkit-touch-callout:none}
+button,select{-webkit-appearance:none;appearance:none}
+button{color:inherit}
+.desk-keys,.pad-key{display:none}
+.touch-keys{display:inline}
+.deck{min-width:0}
+.song-grid,.modal-backdrop,.modal-card{-webkit-overflow-scrolling:touch}
+.song-grid button{touch-action:pan-y}
+.game-screen,.drum-shell,.pad-btn *{touch-action:none}
+.game-screen{padding-inline:var(--left) var(--right)}
+.hud-bar{padding-inline:3vw;flex-shrink:0}
+.drum-dock{padding-inline:3vw}
+.stage-area canvas{display:block;touch-action:none}
+.modal-backdrop{padding:max(9px,var(--top)) max(10px,var(--right)) max(14px,var(--bottom)) max(10px,var(--left))}
+.modal-card{max-height:calc(100dvh - max(9px,var(--top)) - max(14px,var(--bottom)) - 6px);overscroll-behavior:contain}
+.apple-card{text-align:center;width:min(435px,100%);padding:clamp(14px,3.5vh,28px)}
+.apple-card button{width:100%;margin-top:11px}
+.apple-card ol{text-align:left;font-size:14px;line-height:1.55;padding-left:1.6em;margin:0 0 14px}
+.apple-card li{padding-left:.25em;margin-bottom:6px}
+.apple-card li::marker{color:#d5361e;font-weight:950}
+.apple-card .offline-box{border-radius:16px;background:var(--ink);color:var(--cream);padding:12px 16px;display:grid;gap:6px}
+#offline-meter{accent-color:#ed9938;width:100%;height:11px}
+#offline-detail{font-size:12px;color:#ffe9a3}
+#apple-qr{background:white;display:block;width:min(65%,32vh,230px);margin:auto;border:2px solid var(--ink);border-radius:13px}
+#plain-link{width:100%;font-size:16px;margin-top:11px;user-select:text;-webkit-user-select:text}
+.apk{display:inline-block;font-size:13px;padding:14px 8px 0;color:#644126}
+#btn-android .offline-dot{display:block;width:8px;height:8px;border-radius:50%;background:#e79e26;box-shadow:0 0 0 1px #523a24}
+#btn-android[data-cache="ready"] .offline-dot{background:#22ba83}
+#btn-android[data-cache="retry"] .offline-dot{background:var(--red)}
+.menu-header button,.menu-header #btn-android{min-height:38px}
+.menu-header button{min-width:38px}
+#btn-android b,#btn-library b{font-weight:900}
+@media(orientation:portrait){
+  .deck{padding-inline:4vw;padding-bottom:max(2dvh,var(--bottom))}
+  .hud-bar{height:clamp(72px,11dvh,104px);min-height:0}
+  .drum-dock{height:clamp(157px,27dvh,340px);padding-bottom:max(18px,calc(var(--bottom) + 6px))}
+}
+@media(orientation:portrait) and (max-width:420px){
+  .menu-header{gap:4px}.menu-header button{padding-inline:6px;min-width:34px}
+  .menu-header #btn-library{padding-inline:6px}
+  .song-main{gap:6px}.song-title{font-size:clamp(15px,2.3dvh,20px)}
+  .song-meta{font-size:clamp(10px,1.48dvh,13px)}
+}
+@media(orientation:portrait) and (max-height:690px){
+  .menu-screen{grid-template-rows:23% 77%}
+  .launch{height:clamp(44px,8dvh,54px)}
+  .deck{gap:6px;padding-top:9px}
+  .foot{display:none}
+  .menu-header button,.menu-header #btn-android{min-height:33px}
+}
+@media(orientation:portrait) and (max-height:550px){
+  .menu-screen{grid-template-rows:18% 82%}
+  h1{bottom:9px;font-size:29px}h1 small{display:none}
+  .drum-dock{height:145px}
+}
+@media(min-width:700px) and (min-height:900px) and (orientation:portrait){
+  .menu-screen{grid-template-rows:28% 72%}
+  .drum-shell .pad-btn.ding{right:14%}
+  .song-title{font-size:21px}.artwork{flex-basis:27%}
+  .song-grid.expanded{grid-auto-rows:max(64px,calc((100% - 6 * var(--gap)) / 7))}
+  .deck{gap:10px}.menu-header button{font-size:15px;min-height:43px;padding-inline:14px}
+  .launch{height:75px}.diff-btn{min-height:60px}
+}
+@media(orientation:landscape){
+  .deck{padding-right:max(2.6vw,calc(var(--right) + 8px));padding-block:max(2dvh,var(--top)) max(2dvh,var(--bottom))}
+  .drum-shell{max-width:none}
+  .drum-dock{height:clamp(108px,31dvh,312px);padding-inline:2.7vw;padding-bottom:max(15px,calc(var(--bottom) + 6px))}
+  .drum-shell .pad-btn.ding{right:26%;width:14%}
+  .hud-bar{height:clamp(38px,11dvh,85px)}
+}
+@media(orientation:landscape) and (min-height:600px) and (min-width:850px){
+  .menu-screen{grid-template-columns:1fr max(48%,455px)}
+  .deck{gap:clamp(7px,1.1dvh,12px);padding-inline:2.4vw max(2.4vw,var(--right))}
+  .song-grid.expanded{gap:10px;grid-auto-rows:max(54px,calc((100% - 60px) / 7))}
+  .song-title{font-size:clamp(16px,2.15dvh,24px)}
+  .song-meta{font-size:clamp(11px,1.44dvh,15px)}
+  .record{font-size:11px}
+  .menu-header button,.menu-header #btn-android{min-height:42px;font-size:14px;padding-inline:9px}
+  .launch{height:clamp(54px,8dvh,86px)}
+  .drum-shell .pad-btn{width:25%;height:68%}
+  .drum-shell .pad-btn.ding{width:15%;height:46%;right:27%}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .menu-screen{grid-template-columns:minmax(0,1fr) max(49%,calc(335px + var(--right)))}
+  .deck{padding-left:10px;padding-top:7px;padding-bottom:max(9px,var(--bottom));gap:5px}
+  .menu-header button,.menu-header #btn-android{min-height:30px;padding-inline:5px}
+  .menu-header button svg{width:1.2em}
+  .menu-header{gap:4px}
+  .launch{height:clamp(34px,10dvh,48px)}
+  .song-grid.expanded{grid-auto-rows:46px;gap:6px}
+  .hud-bar{min-height:33px;padding-inline:2vw}
+  .drum-dock{height:max(97px,31dvh);padding-top:2px;padding-bottom:max(13px,var(--bottom))}
+  .drum-shell .pad-btn{width:23%;height:74%}
+  .drum-shell .pad-btn.ding{width:13%;height:52%;right:25.5%;min-height:44px}
+  h1{margin-left:calc(var(--left)*.35);font-size:min(8vw,12dvh)}
+  .modal-card h2{margin-bottom:8px}
+  #apple-qr{width:min(135px,38dvh)}
+}
+@media(orientation:landscape) and (max-height:330px){
+  .deck{gap:3px;padding-top:4px}
+  .menu-header button,.menu-header #btn-android{min-height:25px}
+  .drum-dock{height:91px}
+  .hud-bar{height:31px}
+  .options button,.options select,.diff-btn{padding-block:2px;min-height:22px}
+}
+@media(max-width:800px) and (min-aspect-ratio:1/1) and (max-aspect-ratio:5/4){
+  .menu-screen{grid-template-columns:minmax(0,1fr) min(70%,420px)}
+  h1{font-size:6vw}
+}

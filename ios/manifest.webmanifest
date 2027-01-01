@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "软糖太鼓 · Buns Taiko",
+  "short_name": "软糖太鼓",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141933",
+  "theme_color": "#141933",
+  "icons": [
+    {
+      "src": "../icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "../icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

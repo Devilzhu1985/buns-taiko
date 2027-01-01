@@ -1,5 +1,5 @@
 'use strict'
-const CACHE='bunstaiko-v1.3.0'
+const CACHE='bunstaiko-v1.3.0-apple'
 const FILES=['./','./index.html','./style.css','./songs.js','./audio.js','./engine.js','./app.js','./art.js',
   './manifest.webmanifest','./icon-192.png','./icon-512.png','./docs/play.png',
   './assets/odaiko.webp','./assets/poster.webp','./assets/cast.webp','./assets/stages.webp','./assets/cherry-q.webp',

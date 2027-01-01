@@ -1,0 +1,29 @@
+name: Apple web app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'tools/apple-shell.cjs', '.github/workflows/apple.yml']
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify shell and charts
+        run: |
+          node tools/apple-shell.cjs --check
+          node android/check.cjs
+      - name: Install WebKit
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browsers" --ignore-scripts --no-save playwright@1.56.1
+          "$RUNNER_TEMP/browsers/node_modules/.bin/playwright" install webkit
+      - name: Test Web Audio, touch and offline play
+        run: NODE_PATH="$RUNNER_TEMP/browsers/node_modules" node ios/check.cjs

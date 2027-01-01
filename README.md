@@ -1,14 +1,18 @@
 # 软糖太鼓 · Buns Taiko
 
-延续《珊瑚弹珠》两位主角与软糖小包子画风的 **5 主题音乐节奏游戏**。内置 5 首风格迥异、逐拍编谱的原创器乐曲 × 3 档难度（松 / 竹 / 梅）共 15 张谱面，支持横竖屏自由切换、多指触控敲鼓、PC 键盘敲击、自动观摩模式与离线游玩。
+[iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
-[打开网页版](https://devilzhu1985.github.io/buns-taiko/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk)
+## 手机版 1.9.0
 
-[<img src="docs/play.png" width="215" alt="扫码打开软糖太鼓网页版">](https://devilzhu1985.github.io/buns-taiko/)
+iPhone 和 iPad 与 Android 共用 7 首新曲、5 首经典曲和 48 张谱面。左手敲咚，右手敲咔或叮。可在选曲页切换曲库与四档难度。
 
-扫码直接打开网页版即玩。Android 手机也可点页内「下载安卓版」或扫描 `docs/android.png` 直接下载最新签名 APK。iPhone 用户可在 Safari 中选择「添加到主屏幕」离线使用。
+[<img src="docs/apple.png" width="176" alt="扫码打开 iPhone 和 iPad 版">](https://devilzhu1985.github.io/buns-taiko/ios/)
 
-## 5 大主题舞台与原创曲目
+用 Safari 打开游戏，点「分享」→「添加到主屏幕」，如有「作为网页 App 打开」请开启。首次从主屏幕打开时保持联网，在「离线」中看到「离线就绪」后即可断网。若设备清理了缓存，可在这里重新下载。存档保存在当前设备。
+
+安装入口位于 `ios/`，复用 `android/app/src/main/assets/` 的游戏代码和资源。修改 Android 页面后运行 `node tools/apple-shell.cjs`，更新资源时同步维护 `ios/sw.js` 的清单与版本号。运行 `node tools/apple-shell.cjs --check` 和 `node android/check.cjs` 验证。安装 Playwright 和 WebKit 后，运行 `node ios/check.cjs` 测试触控、旋转和离线演奏。
+
+## 经典网页版 1.3.0 的五个舞台
 
 | 曲目 | 舞台主题 | 曲风 / BPM | 时长 |
 | --- | --- | --- | --- |
