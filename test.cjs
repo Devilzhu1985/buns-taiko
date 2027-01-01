@@ -5,15 +5,18 @@ const Engine = require('./engine.js')
 
 const VALID_TYPES = new Set(['don', 'ka', 'bigDon', 'bigKa', 'roll'])
 
-console.log('=== 1. Validating 4 Songs x 3 Difficulties (12 charts) ===')
-assert.strictEqual(Songs.SONGS.length, 4, 'Expected 4 songs')
+console.log('=== 1. Validating 5 Songs x 3 Difficulties (15 charts) ===')
+assert.strictEqual(Songs.SONGS.length, 5, 'Expected 5 songs')
 
 for (const song of Songs.SONGS) {
   assert.ok(song.bpm >= 90 && song.bpm <= 160, `${song.id} bpm out of range`)
-  assert.ok(song.durationMs >= 45000, `${song.id} duration too short`)
+  assert.ok(song.durationMs >= 120000, `${song.id} duration too short`)
   assert.ok(song.audioUrl && song.grid.length > 200 && song.grid.length === song.strength.length)
   assert.ok(require('fs').statSync(require('path').join(__dirname,song.audioUrl)).size > 100000)
-  assert.ok(song.gogoRanges.length === 2, `${song.id} should have 2 Go-Go ranges`)
+  assert.ok(require('fs').statSync(require('path').join(__dirname,song.coreUrl)).size > 100000)
+  assert.ok(song.gogoRanges.length >= 3, `${song.id} should have at least 3 Go-Go ranges`)
+  assert.equal(song.grid.length,song.tone.length)
+  assert.ok(song.grid.every((ms,i)=>Math.abs(ms-song.origin-i*song.beatMs/2)<33))
 
   const counts = {}
   for (const diff of ['easy', 'normal', 'hard']) {
@@ -28,13 +31,24 @@ for (const song of Songs.SONGS) {
       assert.ok(note.time >= rollEnd, `Note overlaps active roll in ${song.id}:${diff}`)
       assert.ok(note.time - prevTime >= 165, 'Overlapping taps')
       assert.strictEqual(song.grid[note.beat],note.time)
-      if(note.type!=='roll') assert.ok(song.strength[note.beat]>0,'Tap in a rest')
+      if(note.type!=='roll') assert.ok(song.strength[note.beat]>0 || note.guide,'A tap needs an attack or its backing drum')
       prevTime = note.time
       if (note.type === 'roll') {
         assert.ok(note.endTime > note.time + 200, `Invalid roll duration in ${song.id}:${diff}`)
         assert.ok(note.endTime <= song.durationMs, `Roll exceeds song duration in ${song.id}:${diff}`)
         rollEnd = note.endTime
       }
+    }
+    const signatures = song.reprises.map(bar=>chart
+      .filter(n=>n.beat>=bar*8 && n.beat<bar*8+16)
+      .map(n=>[n.beat-bar*8,n.type]))
+    assert.ok(signatures.length>=4)
+    assert.ok(signatures[0].length>=5)
+    for(const cell of signatures.slice(1))assert.deepStrictEqual(cell,signatures[0])
+    for(const [i,type] of signatures[0]){
+      if(diff==='hard')continue
+      const next = song.charts[diff==='easy'?'normal':'hard']
+      assert.ok(next.some(n=>n.beat===song.reprises[0]*8+i&&n.type===type),'Keep the signature on harder charts')
     }
     counts[diff] = chart.length
   }
@@ -98,7 +112,7 @@ assert.strictEqual(sEasy.state.combo, 1)
 assert.strictEqual(sEasy.state.soulPass, 70)
 console.log('  OK Great/Good/Miss/WrongColor/EasySoft/Arcade/GoGo/BigBonus/Roll all verified')
 
-console.log('\n=== 3. Validating Auto-Play Full AP Clear Across All 4 Songs ===')
+console.log('\n=== 3. Validating Auto-Play Full AP Clear Across All 5 Songs ===')
 for (const song of Songs.SONGS) {
   for (const diff of ['easy','normal','hard']) {
   const auto = Engine.createSession(song, diff, { autoPlay: true })
@@ -112,4 +126,20 @@ for (const song of Songs.SONGS) {
   }
 }
 
+const practice = {...testSong, beatMs:500, durationMs:30000,
+  charts:{normal:Array.from({length:50},(_,i)=>({id:i+1,type:'don',time:(i+1)*500}))}}
+const player=Engine.createSession(practice,'normal',{})
+player.hit('don',20)
+assert.equal(player.state.energy,0)
+for(let i=1;i<=40;i++)player.hit('don',500*i)
+assert.equal(player.state.energy,1)
+player.hit('ka',20500)
+const afterSlip=player.state.energy
+assert.ok(afterSlip>.85 && afterSlip<1 && player.state.cautionUntil>20500)
+player.hit('ka',21000)
+const afterTwo=player.state.energy
+assert.ok(afterTwo>0 && afterTwo<afterSlip)
+player.hit('don',21500)
+assert.ok(player.state.cautionUntil<21500 && player.state.energy>afterTwo)
+console.log('  OK gradual layers, warning and recovery')
 console.log('\nALL TESTS PASSED!')

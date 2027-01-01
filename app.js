@@ -43,6 +43,7 @@
     selectedDiff: 'easy',
     judgeMode: 'relaxed',
     autoPlay: false,
+    mix: 'auto',haptic:true,
     bgmVol: 78,
     sfxVol: 92,
     offsetMs: 0,
@@ -88,16 +89,16 @@
     save.selectedSong=s.id;previewing=s.id
     persist();renderMenu()
     try{
-      if(await Audio.startSong(s,{preview:true})) previewTimer=setTimeout(stopPreview,11100)
+      if(await Audio.startSong(s,{preview:true,diff:save.selectedDiff})) previewTimer=setTimeout(stopPreview,11100)
     }catch{if(phase==='menu'){stopPreview();message('试听加载失败，请检查网络或重新打开游戏。')}}
   }
   const padTimers=new WeakMap()
   function tapPad(color,side){
-    const pad=document.querySelector('.pad-btn[data-color="'+color+'"][data-side="'+side+'"]')
+    const pad=document.querySelector('.pad-btn[data-color="'+color+'"]')
     if(!pad)return
     clearTimeout(padTimers.get(pad))
     pad.classList.add('pressed')
-    padTimers.set(pad,setTimeout(()=>pad.classList.remove('pressed'),92))
+    padTimers.set(pad,setTimeout(()=>pad.classList.remove('pressed'),color==='don'?122:74))
   }
 
   let phase = 'menu' // menu | playing | paused | result
@@ -105,7 +106,21 @@
   let rafId = null
   let lastFrameMs = 0
   let prevGogo = false
-  let prevComboMilestone = 0
+  const pinned={simple:0,ensemble:.54,grand:1}
+  const mixLevel=()=>pinned[save.mix]??session.state.energy
+  function updateMusic(){
+    const value=mixLevel()
+    session.state.arrangement=value
+    session.state.adaptive=save.mix==='auto'
+    Audio.setEnergy(value)
+  }
+  function pulse(color){
+    if(!save.haptic)return
+    try{
+      if(window.BunsHaptic?.postMessage)window.BunsHaptic.postMessage(color)
+      else if(navigator.vibrate)navigator.vibrate(color==='don'?33:8)
+    }catch{}
+  }
 
   function recKey(songId, diffId) {
     return `${songId}:${diffId}`
@@ -124,12 +139,12 @@
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
-      const pos=(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
+      const pos=s.id==='odaiko'?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork" style="background-position:${pos}"><b>0${s.index+1}</b></span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>0${s.index+1}</b></span>
         <span class="song-info"><span class="song-title">${s.title}</span>
-          <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · 1:${String(dur-60).padStart(2,'0')}</span>
+          <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
         </span></button><button class="preview${previewing===s.id?' on':''}" title="试听 / 停止" aria-label="试听 ${s.title}"><i></i></button>`
       card.querySelector('.song-main').onclick=()=>preview(s)
@@ -149,7 +164,8 @@
         Audio.playCue('select')
         save.selectedDiff = d.id
         persist()
-        renderMenu()
+        if(previewing){stopPreview();preview(activeSong)}
+        else renderMenu()
       })
       diffGroup.appendChild(btn)
     }
@@ -175,6 +191,7 @@
 
   function handleJudgmentEvent(ev, colorHint) {
     if (!ev) return
+    updateMusic()
     if (ev.kind === 'bigBonus') {
       stage.triggerHitVisual(ev.color || colorHint, 'bigBonus', true)
 
@@ -190,16 +207,10 @@
       stage.triggerHitVisual(col, ev.kind, big)
       if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
-      const milestone = Math.floor(ev.combo / 25)
-      if (milestone > prevComboMilestone && ev.combo >= 25) {
-        prevComboMilestone = milestone
-        Audio.playCue('combo')
-      }
       return
     }
     if (ev.kind === 'miss') {
       stage.triggerHitVisual(colorHint || 'don', 'miss', false)
-      prevComboMilestone = 0
     }
   }
 
@@ -211,11 +222,11 @@
     const songMs=Audio.getSongTimeMs(stamp)
     const ev=save.autoPlay?null:session.hit(color,songMs)
     const isBigHit = ev && ev.note && isBig(ev.note.type)
-    if (ev && ev.kind === 'roll') Audio.playHit('roll')
+    if (ev && ev.kind === 'roll') Audio.playHit(color)
     else if (isBigHit || ev?.kind==='bigBonus') Audio.playHit(color === 'ka' ? 'bigKa' : 'bigDon')
     else Audio.playHit(color)
 
-    try { if (!save.reducedMotion && navigator.vibrate && ev?.kind==='great') navigator.vibrate(isBigHit?18:7) } catch {}
+    pulse(color)
     handleJudgmentEvent(ev, color)
     updateHUD()
   }
@@ -275,6 +286,8 @@
     buddy.style.backgroundPosition = sum.passed ? '50% 100%' : '100% 100%'
 
     const mean=Math.round(timings.reduce((s,v)=>s+v,0)/Math.max(1,timings.length))
+    const stats=session.state
+    $('performance-summary').textContent=stats.adaptive?'华丽演奏 '+stats.flourish+' 拍 · 最高状态 '+Math.round(stats.peakEnergy*100)+'%':'固定编曲 · '+$('opt-mix').selectedOptions[0].text.split(' · ').pop()
     $('timing-summary').textContent=timings.length?'命中平均偏差 · '+(mean===0?'正拍':(mean>0?'慢 ':'快 ')+Math.abs(mean)+' ms'):''
     resultModal.classList.remove('hidden')
   }
@@ -286,7 +299,7 @@
 
     const songMs = Audio.getSongTimeMs()
     const events = session.update(songMs)
-    if (session.state.gogo && !prevGogo) {Audio.playCue('gogo');stage.celebrate('热演')}
+    if (session.state.gogo && !prevGogo) stage.celebrate('热演')
     prevGogo = session.state.gogo
 
     for (const ev of events) {
@@ -344,7 +357,7 @@
       judgeMode: save.judgeMode
     })
     try{
-      const started=await Audio.startSong(song,{speed,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      const started=await Audio.startSong(song,{speed,diff:save.selectedDiff,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
       if(id===request){backToMenu();message('音乐未就绪，请确认网络与声音权限，再点开始。')}
@@ -356,7 +369,7 @@
     if(document.hidden){backToMenu();return}
     stage.reset()
     prevGogo = false
-    prevComboMilestone = 0
+    updateMusic()
 
     const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label
     hudTitle.innerHTML = `${song.title}${save.autoPlay ? '<span class="auto-pill">自动观摩</span>' : ''}`
@@ -476,6 +489,9 @@
   // Settings modal
   const optBgm = $('opt-bgm'), optSfx = $('opt-sfx'), optJudge = $('opt-judge'), optOffset = $('opt-offset'), optReduced = $('opt-reduced')
   function syncSettingsUI() {
+    $('opt-mix').value=save.mix
+    $('opt-haptic').checked=save.haptic
+    if(!navigator.vibrate&&!window.BunsHaptic) $('haptic-state').textContent='此设备无震动接口'
     optBgm.value = save.bgmVol; $('opt-bgm-val').textContent = `${save.bgmVol}%`
     optSfx.value = save.sfxVol; $('opt-sfx-val').textContent = `${save.sfxVol}%`
     optJudge.value = save.judgeMode || 'relaxed'
@@ -524,6 +540,8 @@
     settingsModal.classList.add('hidden')
     persist()
   })
+  $('opt-mix').onchange=e=>{save.mix=e.target.value;persist()}
+  $('opt-haptic').onchange=e=>{save.haptic=e.target.checked;if(save.haptic)pulse('don');persist()}
   optBgm.addEventListener('input', () => {
     save.bgmVol = Number(optBgm.value)
     $('opt-bgm-val').textContent = `${save.bgmVol}%`
@@ -616,5 +634,6 @@
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(() => {})
   }
 
+  syncSettingsUI()
   renderMenu()
 })()

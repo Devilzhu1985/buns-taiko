@@ -111,6 +111,15 @@
       miss: 0,
       rollHits: 0,
       soul: 0,
+      // Arrangement is independent of the pass gauge. A single slip should
+      // never mute the groove or erase a whole song's worth of progress.
+      energy: 0,
+      peakEnergy: 0,
+      cleanRun: 0,
+      slips: 0,
+      caution: '',
+      cautionUntil: -1,
+      flourish: 0,
       gogo: false,
       lastJudge: null,
       lastMissMs: -99999,
@@ -120,7 +129,30 @@
       _lastAutoRollMs: -9999
     }
 
+    function react(note, kind, delta, time, wrong) {
+      if(kind==='miss'){
+        state.cleanRun=0
+        state.slips++
+        state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
+        const color=noteColor(note.type)
+        state.caution=wrong?(color==='don'?'红色敲咚':'蓝色敲咔'):
+          delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
+        state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)
+      }else{
+        const great=kind==='great'
+        state.cleanRun=great?state.cleanRun+1:0
+        state.slips=0
+        if(great)state.cautionUntil=-1
+        // Compensate for the number of taps per phrase on each difficulty.
+        const step=diffId==='easy'?.051:diffId==='normal'?.037:.027
+        const change=great ? 1+Math.min(6,state.cleanRun)*.045 : wrong?-.14:.32
+        state.energy=Math.max(0,Math.min(1,state.energy+step*change))
+        state.peakEnergy=Math.max(state.energy,state.peakEnergy)
+        if(state.energy>=.78)state.flourish++
+      }
+    }
     function applyJudge(note, kind, deltaMs, songMs, bigBonus = false, wrongColorSoft = false) {
+      react(note,kind,deltaMs,songMs,wrongColorSoft)
       note.hit = kind !== 'miss'
       note.missed = kind === 'miss'
       note.judgment = kind
@@ -219,7 +251,7 @@
           // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
           return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
         }
-        return applyJudge(candidate, 'miss', bestDelta, rawSongMs)
+        return applyJudge(candidate, 'miss', bestDelta, rawSongMs, false, true)
       }
 
       if (absD <= greatMs) {
@@ -247,9 +279,10 @@
       if (state.autoPlay) {
         for (const note of notes) {
           if (note.type === 'roll') {
-            if (adjMs >= note.time && adjMs <= note.endTime && rawSongMs - state._lastAutoRollMs >= 95) {
-              state._lastAutoRollMs = rawSongMs
-              const r = hit(note.rollHits % 2 === 0 ? 'don' : 'ka', rawSongMs)
+            const spacing=(song.beatMs||480)/4
+            while (adjMs >= note.time+note.rollHits*spacing && note.time+note.rollHits*spacing <= note.endTime) {
+              const r = hit(note.rollHits % 2 === 0 ? 'don' : 'ka', note.time+note.rollHits*spacing+state.offsetMs)
+              if(r?.kind!=='roll')break
               if (r) events.push(r)
             }
             continue

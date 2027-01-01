@@ -176,14 +176,15 @@
     return img
   }
 
-  const scene=loadImg('./assets/stages.webp'), cast=loadImg('./assets/cast.webp')
+  const thunder=loadImg('./assets/odaiko.webp'), scene=loadImg('./assets/stages.webp'), cast=loadImg('./assets/cast.webp')
   const ink='#14152d', cream='#fff3cd', gold='#ffd047'
   function createStage(canvas){
     const c=canvas.getContext('2d',{alpha:false})
     const bg=document.createElement('canvas')
     let W=0,H=0,D=1,top=0,L=0,Y=0,X=0,R=0,track=0,cached=-1
     let reduced=false,last=null,hit=0,side='L',both=false,party=0,banner='',dust=[],fly=[],gogo=false
-    function reset(){last=null;hit=party=0;dust=[];fly=[];banner='';cached=-1}
+    let showLevel=0,previousBar=-1
+    function reset(){showLevel=0;previousBar=-1;last=null;hit=party=0;dust=[];fly=[];banner='';cached=-1}
     function resize(){
       const r=canvas.getBoundingClientRect()
       if(!r.width||!r.height)return
@@ -202,13 +203,14 @@
       c.fillStyle=fill;c.fillText(txt,x,y)
     }
     function scenery(song){
-      if(cached!==song.index&&scene.naturalWidth){
+      const solo=song.id==='odaiko', backdrop=solo?thunder:scene
+      if(cached!==song.index&&backdrop.naturalWidth){
         const b=bg.getContext('2d')
         b.setTransform(D,0,0,D,0,0)
-        const w=scene.naturalWidth/2,h=scene.naturalHeight/2
+        const w=backdrop.naturalWidth/(solo?1:2),h=backdrop.naturalHeight/(solo?1:2)
         const scale=Math.max(W/(w-6),top/(h-6))
         const sw=W/scale,sh=top/scale
-        b.drawImage(scene,(song.index%2)*w+(w-sw)/2,Math.floor(song.index/2)*h+(h-sh)*.43,sw,sh,0,0,W,top+1)
+        b.drawImage(backdrop,(solo?0:(song.index%2)*w)+(w-sw)/2,(solo?0:Math.floor(song.index/2)*h)+(h-sh)*.43,sw,sh,0,0,W,top+1)
         const shade=b.createLinearGradient(0,0,0,top)
         shade.addColorStop(0,'#10112838');shade.addColorStop(.58,'#11152d08');shade.addColorStop(1,'#130d31a6')
         b.fillStyle=shade;b.fillRect(0,0,W,top);cached=song.index
@@ -240,7 +242,7 @@
       if(kind==='miss')return
       both=both||big
       const tone=color==='ka'?'#39deff':'#ff5327'
-      sparkle(X,Y,kind==='roll'?6:big?30:kind==='great'?17:9,big?1.26:.82,[tone,gold,cream,cream])
+      sparkle(X,Y,kind==='roll'?6:Math.round((big?25:kind==='great'?12:7)*(1+showLevel*.67)),big?1.26:.82,[tone,gold,cream,cream])
       if(!reduced && kind!=='roll')fly.push({color,age:0})
     }
     function sprite(col,row,x,y,size,mirror=false){
@@ -250,12 +252,73 @@
       c.drawImage(cast,col*w+1,row*h+1,w-2,h-2,-size*.5,-size,size,size)
       c.restore()
     }
+    // A low-cost stage-light rig. Only the dancers' area changes, never the notes.
+    function lights(song,s,t,pulse){
+      const power=showLevel
+      const bar=Math.floor((t-song.origin)/(4*song.beatMs))
+      const glow=clamp((power-.09)*1.14,0,1)
+      if(!reduced && power>.62 && bar>0 && bar!==previousBar && (power>.86||bar%2===0)){
+        const x=bar%2?W*.82:W*.18
+        sparkle(x,top*.27,power>.87?28:17,.63+glow*.32,[gold,cream,song.accent,'#83fff8'],true)
+        if(power>.9&&gogo)sparkle(W-x,top*.21,26,.95,undefined,true)
+      }
+      previousBar=bar
+      c.save()
+      c.beginPath();c.rect(0,0,W,top);c.clip()
+      if(glow>.01 && !reduced){
+        const time=t/song.beatMs
+        c.globalCompositeOperation='screen'
+        for(let i=0;i<4;i++){
+          const left=i%2, sign=left?1:-1
+          const x=W*(left?.02:.98)
+          const to=x+sign*W*(.24+.14*Math.sin(time*.54+i*1.32)+(i>1?.28:0))
+          c.globalAlpha=glow*(i>1?.18:.28)*(.72+pulse*.28)
+          c.fillStyle=[song.accent,'#ffcf53','#51bbff','#ff90c6'][i]
+          c.beginPath();c.moveTo(x,top);c.lineTo(to-W*.07,0);c.lineTo(to+W*.07,0);c.fill()
+        }
+        for(let i=0;i<26*glow;i++){
+          const y=top*(1-((time*.07+i*.713)%1))
+          const x=W*(.5+.48*Math.sin(i*21.6+Math.sin(time*.4+i)*.14))
+          c.globalAlpha=glow*(.6+.4*Math.sin(i+time*1.5))
+          star(c,x,y,(3+4*pulse)*(.72+i%3*.35),4,.31)
+          c.fillStyle=i%2?cream:gold;c.fill()
+        }
+      }
+      c.restore()
+    }
+    function mood(s,t,pulse){
+      const warning=t<s.cautionUntil
+      const size=clamp(Math.min(W*.039,top*.085),11,25)
+      const y=size*1.35
+      const w=size*(warning?6.8:7.1)
+      const on=showLevel>=.76
+      const name=warning?s.caution: on?'华丽':showLevel>=.34?'合奏':'轻奏'
+      c.save()
+      c.translate(W*.5,y)
+      roundRectPath(c,-w/2,-size*.9,w,size*1.8,size*.86)
+      c.fillStyle=warning?'#471e2b':on?'#582433':'#151630e8'
+      c.fill();c.strokeStyle=warning?'#ff886b':on?gold:'#ffe8b6';c.lineWidth=2;c.stroke()
+      if(warning)label(name,0,0,size,'#ffdcc2',null)
+      else{
+        label(name,-size*1.96,0,size,on?gold:cream,null)
+        for(let i=0;i<5;i++){
+          const x=size*(i*.775-.54)
+          const v=clamp(5*showLevel-i,0,1)
+          star(c,x,0,size*(.36+v*.06*pulse),5,.57)
+          c.fillStyle='#ffffff3d';c.fill()
+          c.globalAlpha=v
+          c.fillStyle=on?'#ffed68':'#ffb830';c.fill()
+          c.globalAlpha=1
+        }
+      }
+      c.restore()
+    }
     function showStage(song,s,t,pulse){
       const bad=last?.kind==='miss' && last.age<.52
       const heroSize=Math.min(top*.87,W*.49,435)
       const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
       const left=W*.5-dx,right=W*.5+dx
-      if(!reduced && (gogo||party>.2)){
+      if(!reduced && (gogo||party>.2||showLevel>.83)){
         c.save();c.globalAlpha=(.065+.06*pulse)*(party>0?1.55:1)
         c.translate(W*.5,top*.51);c.rotate(t*.00012)
         c.fillStyle=gold
@@ -269,7 +332,7 @@
       const bounce=reduced?0:(pulse*.06+hit*.04)*heroSize
       sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,top-bounce,heroSize*.93)
       const comboSize=Math.min(top*.27,W*(s.combo>=100?.096:.132),116)
-      const cy=top*.48, mid=W/2
+      const cy=top*.51, mid=W/2
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
@@ -279,8 +342,8 @@
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
         label(gogo?'热演 ×1.2':'连 击',mid,cy+comboSize*.77,Math.max(11,comboSize*.31),gold)
       }else if(bad)label('再来！',mid,cy,comboSize*.54,cream)
-      if(party>0){
-        c.save();c.translate(mid,top*.17);c.rotate(-.06)
+      if(party>0 && t>=s.cautionUntil){
+        c.save();c.translate(mid,top*.165);c.rotate(-.06)
         const f=Math.min(top*.131,W*.065)*Math.min(1,party*5)
         if(f>1)label(banner,0,0,f,gold)
         c.restore()
@@ -293,7 +356,7 @@
       }
     }
     function trackView(song,s,t,pulse){
-      const frame=gogo?gold:'#ffd691'
+      const frame=t<s.cautionUntil?'#ff9982':gogo||showLevel>=.76?gold:'#ffd691'
       const line=clamp(L*.037,2,7)
       c.fillStyle=ink;c.fillRect(0,top,W,L)
       c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
@@ -313,6 +376,9 @@
       circle(c,X,Y,R*1.18,'#0d0e23',ok&&glow?color:frame,Math.max(2,R*.12))
       circle(c,X,Y,R*.91,glow>0?color+'84':'#353453',cream,2)
       circle(c,X,Y,R*.22,cream)
+      if(t<s.cautionUntil && s.slips>1){
+        circle(c,X,Y,R*(1.46+.16*pulse),null,'#ffe296',3)
+      }
       if(!reduced && pulse>.02){
         c.globalAlpha=pulse*.7;circle(c,X,Y,R*(1.17+(1-pulse)*.32),null,gold,3);c.globalAlpha=1
       }
@@ -368,9 +434,13 @@
       track=(W-X)/travel
       R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:.215))
       gogo=s.gogo
+      const target=s.arrangement??s.energy
+      showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))
       scenery(song)
+      lights(song,s,t,pulse)
       showStage(song,s,t,pulse)
-      trackView(song,s,t,pulse)
+      if(party<=0||t<s.cautionUntil)mood(s,t,pulse)
+      trackView(song,s,t-s.offsetMs,pulse)
       for(const f of fly){
         const u=clamp(f.age/.48,0,1),sz=R*1.7*(1-.72*u)
         c.drawImage(bunSprites[f.color].happy,X+(W*.5-X)*u-sz/2,Y*(1-u)**2-sz/2,sz,sz)

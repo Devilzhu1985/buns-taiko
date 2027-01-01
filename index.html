@@ -28,7 +28,7 @@
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.1.0</span><span class="desk-keys">D / K 鼓边　 F / J 鼓心　 Esc 暂停</span><span class="touch-keys">蓝咔敲鼓边 · 红咚敲鼓心</span></div>
+      <div class="foot"><span>v1.2.0</span><span class="desk-keys">D / K 鼓边　 F / J 鼓心　 Esc 暂停</span><span class="touch-keys">左咚 · 右咔</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -69,21 +69,13 @@
 
     <div class="drum-dock">
       <div class="drum-shell">
-        <button class="pad-btn ka" data-color="ka" data-side="L" type="button">
-          <span class="pad-label">咔</span>
-          <span class="pad-key">D</span>
+        <button class="pad-btn don" data-color="don" data-side="L" type="button" aria-label="咚，鼓心">
+          <span class="pad-label">咚</span><span class="pad-name">鼓心</span>
+          <span class="pad-key">F / J</span>
         </button>
-        <button class="pad-btn don" data-color="don" data-side="L" type="button">
-          <span class="pad-label">咚</span>
-          <span class="pad-key">F</span>
-        </button>
-        <button class="pad-btn don" data-color="don" data-side="R" type="button">
-          <span class="pad-label">咚</span>
-          <span class="pad-key">J</span>
-        </button>
-        <button class="pad-btn ka" data-color="ka" data-side="R" type="button">
-          <span class="pad-label">咔</span>
-          <span class="pad-key">K</span>
+        <button class="pad-btn ka" data-color="ka" data-side="R" type="button" aria-label="咔，鼓边">
+          <span class="pad-label">咔</span><span class="pad-name">鼓边</span>
+          <span class="pad-key">D / K</span>
         </button>
       </div>
     </div>
@@ -106,7 +98,16 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.1.0</h2>
+      <h2>游戏设置 · v1.2.0</h2>
+      <div class="setting-row">
+        <label for="opt-mix">配乐层次</label>
+        <select id="opt-mix">
+          <option value="auto">自动 · 随表现渐进</option>
+          <option value="simple">固定 · 轻奏</option>
+          <option value="ensemble">固定 · 合奏</option>
+          <option value="grand">固定 · 华丽</option>
+        </select>
+      </div>
       <div class="setting-row">
         <label for="opt-bgm">伴奏音量</label>
         <input id="opt-bgm" type="range" min="0" max="100" value="78">
@@ -128,6 +129,11 @@
         <label for="opt-offset">判定偏移</label>
         <input id="opt-offset" type="range" min="-220" max="220" step="5" value="0">
         <span id="opt-offset-val" class="setting-val">0 ms</span>
+      </div>
+      <div class="setting-row">
+        <label for="opt-haptic">敲鼓震动</label>
+        <input id="opt-haptic" type="checkbox">
+        <span class="setting-val" id="haptic-state">咚沉 · 咔脆</span>
       </div>
       <div class="setting-row">
         <label for="opt-reduced">减弱动效</label>
@@ -153,7 +159,7 @@
           <div id="res-crown" class="result-crown hidden">全连 FC</div>
         </div>
       </div>
-      <div id="timing-summary" class="small"></div><div class="result-stats">
+      <div id="performance-summary" class="small"></div><div id="timing-summary" class="small"></div><div class="result-stats">
         <div class="result-stat"><span>总得分</span><strong id="res-score">0</strong></div>
         <div class="result-stat"><span>精准度</span><strong id="res-acc">100%</strong></div>
         <div class="result-stat"><span>良 / 可 / 不可</span><strong id="res-judges">0 / 0 / 0</strong></div>

@@ -24,11 +24,12 @@ h2{font-size:clamp(22px,3vh,36px);letter-spacing:-.04em;font-weight:1000;gap:9px
 h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .menu-header button,.options button,.options select,.icon-btn{border:2px solid var(--ink);border-radius:50px;background:#fffbeb;font-size:clamp(12px,1.45vh,17px);font-weight:900;min-height:36px;padding:6px 12px;gap:5px;box-shadow:0 2px var(--ink)}
 .menu-header button svg{width:1.3em;height:1.3em}
-.song-grid{display:grid;grid-template-rows:repeat(4,minmax(0,1fr));gap:var(--gap);min-height:0;padding:3px 0 6px}
+.song-grid{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));gap:var(--gap);min-height:0;padding:3px 0 6px}
 .song-card{position:relative;display:flex;align-items:center;isolation:isolate;min-height:0;border:clamp(2px,.35vh,4px) solid var(--ink);border-radius:clamp(13px,2.1vh,24px);background:#fffaf0;box-shadow:0 4px var(--ink);transition:transform .18s}
 .song-card.selected{background:var(--gold);box-shadow:0 4px var(--ink),0 0 0 4px #ff6633;transform:translateX(-1.8%) rotate(-.7deg)}
 .song-main{height:100%;display:flex;align-items:center;text-align:left;flex:1;min-width:0;gap:clamp(12px,1.25vw,27px);overflow:hidden;border-radius:inherit}
 .artwork{height:100%;flex:0 0 30%;background:url('./assets/stages.webp') center/202% 204%;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);position:relative;overflow:hidden}
+.artwork.odaiko{background-image:url('./assets/odaiko.webp');background-size:cover}
 .artwork:after{content:"";position:absolute;inset:0;background:var(--ink);clip-path:polygon(97% 0,100% 0,89% 100%,85% 100%)}
 .artwork b{position:absolute;left:0;top:0;background:var(--ink);color:#fff3cf;font:bold italic clamp(12px,1.65vh,20px)/1 system-ui;padding:.32em .8em .4em .55em;border-radius:0 0 1em 0}
 .song-info{display:flex;flex-direction:column;gap:clamp(2px,.42vh,7px);min-width:0}
@@ -165,4 +166,49 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 @media(max-width:365px),(max-height:375px){.menu-header button span{display:none}.menu-header button{min-width:30px;justify-content:center}.song-meta{font-size:10px}.record{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .reduce *,.reduce *:after{animation:none!important;transition:none!important}
+/* A pair of large drumheads. The whole surface accepts simultaneous fingers. */
+.drum-shell{gap:clamp(12px,2.35vw,36px);max-width:min(884px,125vh)}
+.pad-btn{border-radius:34% / 50%;gap:6%;border-color:#ffeabc}
+.pad-btn:before{content:"";position:absolute;inset:6px;border-radius:inherit;border:2px dashed #fff4c778;pointer-events:none}
+.pad-key{padding:0 .34em;font-size:.32em}
+.pad-name{font-size:.38em;letter-spacing:.13em}
+.pad-btn.don.pressed{transform:translateY(6px) scale(.98,.92);filter:brightness(1.3)}
+.pad-btn.ka.pressed{transform:translateY(3px) scale(.96);filter:brightness(1.65)}
+.pad-btn.ka.pressed:after{animation-duration:.09s}
+.pad-btn.don.pressed:after{animation-duration:.16s}
+#performance-summary{font-weight:900;color:#b44824}
+#timing-summary,.small:empty{margin-block:4px}
+.setting-row select{border:1px solid #ab8b5c;border-radius:9px;padding:6px;background:#fffaf0}
+@media (pointer:coarse),(max-aspect-ratio:19/20){
+  .pad-btn{flex-direction:column;gap:0;line-height:1.1}
+  .pad-btn .pad-key{display:none}
+  .pad-name{font-size:clamp(12px,2vh,19px);letter-spacing:.17em;margin-top:.3em}
+  .pad-label{font-size:min(15vw,10vh)}
+  .drum-dock{padding-inline:max(4vw,env(safe-area-inset-left)) max(4vw,env(safe-area-inset-right))}
+  .pad-btn{border-radius:43% / 48%}
+}
+@media(orientation:landscape) and (max-height:650px){
+ .pad-btn{flex-direction:row;gap:6%}.pad-name{margin:0}.pad-btn:before{inset:3px}
+ .drum-shell{max-width:none}.pad-label{font-size:9vh}
+}
+/* Keep all five songs reachable even on compact landscape phones. */
+@media(orientation:landscape) and (max-height:460px){
+ .song-info{flex-direction:row;align-items:baseline;gap:7px}
+ .song-meta{font-size:0}.song-meta b{font-size:10px}
+ .record{right:13%;top:20%}
+ .artwork{flex-basis:21%}
+ .song-card{border-radius:9px}
+ .deck{gap:4px}
+ .song-grid{gap:4px}
+ .song-title{font-size:14px}
+ .preview{height:min(6.4vh,28px);border-width:1.5px}
+}
+@media(orientation:portrait) and (max-height:690px){
+ .song-title{font-size:15px}.song-meta{font-size:10px}
+ .deck,.song-grid{gap:6px}
+}
+@media(orientation:landscape) and (min-height:651px) and (max-height:890px){
+ .record{position:absolute;right:15%;top:20%}.record em{display:none}
+ .song-info{gap:0}
+}
 

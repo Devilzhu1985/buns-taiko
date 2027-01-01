@@ -1,9 +1,10 @@
 'use strict'
-const CACHE='bunstaiko-v1.1.0'
+const CACHE='bunstaiko-v1.2.0'
 const FILES=['./','./index.html','./style.css','./songs.js','./audio.js','./engine.js','./app.js','./art.js',
   './manifest.webmanifest','./icon-192.png','./icon-512.png','./docs/play.png',
-  './assets/poster.webp','./assets/cast.webp','./assets/stages.webp','./assets/cherry-q.webp',
-  ...['matsuri.mp3','candy.mp3','neon.mp3','forest.mp3','ka.wav','don.wav','ka2.wav','don2.wav']
+  './assets/odaiko.webp','./assets/poster.webp','./assets/cast.webp','./assets/stages.webp','./assets/cherry-q.webp',
+  ...['odaiko.mp3','odaiko-core.mp3','matsuri.mp3','candy.mp3','neon.mp3','forest.mp3','ka.wav','don.wav','ka2.wav','don2.wav',
+      'matsuri-core.mp3','candy-core.mp3','neon-core.mp3','forest-core.mp3','glint.wav','jingle.wav','splash.wav']
     .map(file=>'./assets/audio/'+file)]
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE)

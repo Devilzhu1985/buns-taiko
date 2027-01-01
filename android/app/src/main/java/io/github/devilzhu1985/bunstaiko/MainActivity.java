@@ -12,6 +12,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.SystemClock;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
 import android.view.View;
@@ -24,6 +27,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -49,6 +54,26 @@ public class MainActivity extends Activity {
 
     private WebView game;
     private boolean checking;
+    private long lastPulse;
+
+    private void drumPulse(String key) {
+        if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key))) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastPulse < 35) return;
+        lastPulse = now;
+        try {
+            Vibrator motor = getSystemService(Vibrator.class);
+            if (motor == null || !motor.hasVibrator()) return;
+            // The skin has a short attack with a rumbling decay. The rim stops immediately.
+            if ("don".equals(key) && motor.hasAmplitudeControl()) {
+                motor.vibrate(VibrationEffect.createWaveform(
+                    new long[]{8, 13, 18}, new int[]{229, 152, 63}, -1));
+            } else {
+                motor.vibrate(VibrationEffect.createOneShot("don".equals(key) ? 32 : 8,
+                    motor.hasAmplitudeControl() ? 208 : VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+        } catch (RuntimeException ignored) { /* Haptics may be disabled by the system. */ }
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -63,6 +88,13 @@ public class MainActivity extends Activity {
         prefs.setAllowFileAccess(false);
         prefs.setSupportZoom(false);
         prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(game, "BunsHaptic",
+                Collections.singleton("https://appassets.androidplatform.net"),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && HOME.equals(view.getUrl())) drumPulse(message.getData());
+                });
+        }
 
         WebViewAssetLoader assets = new WebViewAssetLoader.Builder()
             .addPathHandler(MOUNT, new WebViewAssetLoader.AssetsPathHandler(this)).build();
