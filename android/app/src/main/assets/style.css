@@ -349,11 +349,5 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 #btn-duel{background:#61e4ce;color:#181632;white-space:nowrap}
 #btn-duel:before,#sway-switch:before{display:none}
 @media(max-width:460px){.options:has(#btn-duel:not([hidden])){gap:4px}.options button,.options select{font-size:clamp(11px,3.35vw,14px);padding-inline:5px}}
-#lean-prompt{position:absolute;z-index:1;top:6px;left:50%;transform:translateX(-50%);padding:6px 16px 9px;border:2px solid #fff3cf;border-radius:16px;background:#14152df7;color:#fff8db;pointer-events:none;font-size:clamp(12px,2.2vh,18px);font-weight:950;white-space:nowrap;box-shadow:0 3px #0d143b}
-#lean-prompt.pop{border-color:#5affd6;background:#225569}
-#swing-total{color:#ffde67;margin-left:12px}
-.swing-meter{height:5px;background:#515272;border-radius:4px;position:relative;margin:6px 4px 0}
-.swing-meter i{display:block;transform-origin:left;transform:scaleX(0);height:100%;border-radius:4px;background:linear-gradient(90deg,#7ff1d8,#ffdb42)}
-.swing-meter em{font-size:16px;color:#ffe169;position:absolute;left:calc(50% + 47% * var(--groove));top:50%;transform:translate(-50%,-50%);text-shadow:0 1px 2px #241328;font-style:normal}
-.reduce .swing-meter em{display:none}
-@media(max-height:470px){#lean-prompt{top:2px;padding:2px 10px 4px;font-size:11px}.swing-meter{margin-top:3px;height:3px}}
+/* The visible dance marquee is painted inside the stage, above the lane. */
+#lean-prompt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}

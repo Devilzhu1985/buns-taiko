@@ -2,7 +2,7 @@
 // Optional dance breaks live on the stage, independent of the chart and judgments.
 window.createSideStep=function(){
   const el=document.getElementById('lean-prompt'),caption=document.getElementById('swing-text')
-  const amount=document.getElementById('swing-total'),meter=document.getElementById('swing-fill')
+  const amount=document.getElementById('swing-total')
   let token=0,active=false,lastSample=0,angle=null,neutral=0,tilt=0,acc=0,lastAcc=0
   let round=null,section=-1,previous=0,side=0,streak=0,axis='',flash=0
   function reset(){
@@ -72,6 +72,7 @@ window.createSideStep=function(){
   }
   async function start(s,allowed=permission()){
     stop()
+    s.dancing=false;s.danceCue=null
     const id=token
     if(!await allowed||token!==id)return
     if(!s.dances)s.dances=[0,2].map(i=>{
@@ -88,11 +89,13 @@ window.createSideStep=function(){
   function tick(s,t){
     if(!active||!s.dances)return
     const now=performance.now()
-    const i=s.dances.findIndex(d=>t>=d.start-1900&&t<d.end+1350)
+    const i=s.dances.findIndex(d=>t>=d.start-3000&&t<d.end+1350)
     const d=s.dances[i]
     const live=d&&t>=d.start&&t<d.end
     if(i!==section||!!round!==!!live){reset();section=i;round=live?d:null}
-    const online=Math.max(lastSample,lastAcc)>0&&now-Math.max(lastSample,lastAcc)<900
+    // Motion events can stop when the device is still. Once the sensor has
+    // responded, keep the invitation visible even before the first movement.
+    const online=Math.max(lastSample,lastAcc)>0
     const total=s.dances.reduce((v,x)=>v+150*x.count,0)
     if(total!==s.danceBonus){
       if(!s.duel)s.score+=total-(s.danceBonus||0)
@@ -101,16 +104,15 @@ window.createSideStep=function(){
     const show=d&&(online||d.count)&&(t<d.end||d.count)
     s.dancing=!!show
     el.hidden=!show
-    if(!show)return
+    if(!show){s.danceCue=null;return}
     s.danceStart=d.start
     const pre=t<d.start,done=t>=d.end
-    const heading=pre?'准备 · 跟着肩膀左右摆':done?'摇摆加分！':d.count>=12?'全场一起摇！':'左右摇摆 · 额外加分'
+    const heading=pre?'准备摇摆':done?'摇摆加分':d.count>=12?'全场一起摇':'左右摇摆'
+    const seconds=Math.max(0,Math.ceil(((pre?d.start:d.end)-t)/1000))
+    s.danceCue={pre,done,heading,seconds,count:d.count,flash:now<flash}
     if(caption.textContent!==heading)caption.textContent=heading
     const value=done?'+'+d.count*150:pre?'可选':'+'+d.count*150+'　'+Math.ceil((d.end-t)/1000)+'s'
     if(amount.textContent!==value)amount.textContent=value
-    meter.style.transform='scaleX('+Math.min(1,d.count/12)+')'
-    el.classList.toggle('pop',now<flash)
-    el.style.setProperty('--groove',String(Math.sin((t-d.start)*Math.PI/s.song.beatMs)))
   }
   return {start,stop,tick,permission}
 }
