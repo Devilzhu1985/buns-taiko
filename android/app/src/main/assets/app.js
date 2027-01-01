@@ -8,7 +8,8 @@
   let SONGS=originals
   const grooves=window.BunsGrooves
   const useGroove=id=>SONGS===festival&&save.groove&&grooves.has(id)
-  const getSong=id=>useGroove(id)?grooves.get(id):SONGS.find(s=>s.id===id)||SONGS[0]
+  const useDance=id=>id==='sidestep'&&useGroove(id)&&save.sway
+  const getSong=id=>useDance(id)?window.BunsDance:useGroove(id)?grooves.get(id):SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
   const Audio = window.BunsAudio
 
@@ -52,7 +53,7 @@
     mix: 'auto',haptic:true,
     bgmVol: 78,
     sfxVol: 92,
-    offsetMs: 0, output:'auto', btMs:0, btHits:'soft', sway:true,groove:true,coach:true,
+    offsetMs: 0, output:'auto', btMs:0, btHits:'soft', sway:true,groove:true,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     records: {}
   }
@@ -136,6 +137,7 @@
   }
 
   function recKey(songId,diffId){
+    if(useDance(songId))return 'dance1:'+songId+':'+diffId
     if(useGroove(songId))return 'groove1:'+songId+':'+diffId
     return (SONGS===originals?'classic8:':songId==='sidestep'?'short11:':'short8:')+songId+':'+diffId
   }
@@ -170,11 +172,11 @@
     btnAuto.setAttribute('aria-pressed',String(save.autoPlay))
     const step=activeSong.id==='sidestep'&&!save.autoPlay
     $('difficulty-caption').hidden=step
-    $('sway-switch').hidden=!step
+    $('sway-switch').hidden=!step||!activeSong.groove
     $('btn-duel').hidden=!step
-    $('sway-switch').textContent=save.sway?'体感开':'体感关'
+    $('sway-switch').textContent=save.sway?'齐舞开':'齐舞关'
     $('sway-switch').setAttribute('aria-pressed',String(save.sway))
-    btnPlay.textContent=save.autoPlay?'开始观摩':step&&save.sway?'开始敲鼓 · 摇摆加分':'开始敲鼓'
+    btnPlay.textContent=save.autoPlay?'开始观摩':activeSong.dance?'开始敲鼓 · 间奏摇摆':'开始敲鼓'
     const scroll=songGrid.scrollTop
     songGrid.classList.toggle('expanded',SONGS.length>5)
     songGrid.innerHTML=''
@@ -193,7 +195,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useGroove(s.id)?'律动':s.id==='sidestep'?'体感':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -294,15 +296,18 @@
     if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
   }
 
-  const pose=window.createSideStep()
+  const pose=window.createSideStep({
+    countIn:remaining=>pulse(remaining===1?'burst':remaining===2?'don':'ding'),
+    echo:Audio.danceEcho
+  })
   $('sway-switch').onclick=()=>{
     save.sway=!save.sway
     persist();renderMenu()
-    message(save.sway?'副歌跟着肩膀左右摆 · 只加分':'摇摆已关闭 · 不影响全连')
+    message(save.sway?'间奏停鼓摇摆，倒数四拍后红蓝齐敲':'恢复连续敲鼓 · 保留原律动谱成绩')
   }
   function beginPose(permission){
     pose.stop()
-    if(session?.state.song.id==='sidestep'&&save.sway&&!save.autoPlay)pose.start(session.state,permission)
+    if(session?.state.song.dance)pose.start(session.state,save.autoPlay?false:permission)
   }
 
   function finishSong() {
@@ -441,7 +446,7 @@
     $('notice').hidden=true
     timings=[]
     // Both phones use the same chart regardless of their solo settings.
-    const song = match?.duel?grooves.get('sidestep'):getSong(save.selectedSong)
+    const song = match?.duel?window.BunsDance:getSong(save.selectedSong)
     const speed = match?.duel?1:Number(speedSelect.value)||1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
@@ -462,10 +467,9 @@
     })
     try{
       beginPose(match?.permission)
-      session.state.coach=save.coach
       session.state.duel=!!match
       session.state.speed=speed
-      const started=await Audio.startSong(song,{coach:save.coach&&save.sway&&song.id==='sidestep'&&!duel.guest,speed,target:match?.target,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      const started=await Audio.startSong(song,{speed,target:match?.target,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
       if(id===request){backToMenu();message('音乐未就绪，请再点一次开始。')}
@@ -480,7 +484,7 @@
     partIndex = -1
     updateMusic()
 
-    const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label+(song.groove?' · 律动':'')
+    const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label+(song.dance?' · 齐舞':song.groove?' · 律动':'')
     hudTitle.innerHTML = `${song.title}${save.autoPlay ? '<span class="auto-pill">自动观摩</span>' : ''}`
     hudSub.textContent = `${diffLabel} · ${song.bpm} BPM${speed < 1 ? ` · ${speed}×` : ''}`
 
@@ -739,7 +743,6 @@
     syncRouteUI()
     $('opt-mix').value=save.mix
     $('opt-groove').value=save.groove?'on':'off'
-    $('opt-coach').checked=save.coach
     $('opt-haptic').checked=save.haptic
     if(!navigator.vibrate&&!window.BunsHaptic) $('haptic-state').textContent='此设备无震动接口'
     optBgm.value = save.bgmVol; $('opt-bgm-val').textContent = `${save.bgmVol}%`
@@ -816,7 +819,6 @@
     persist()
   })
   $('opt-groove').onchange=e=>{save.groove=e.target.value==='on';persist();renderMenu()}
-  $('opt-coach').onchange=e=>{save.coach=e.target.checked;persist()}
   $('opt-mix').onchange=e=>{save.mix=e.target.value;persist()}
   $('opt-haptic').onchange=e=>{save.haptic=e.target.checked;if(save.haptic)pulse('don');persist()}
   optBgm.addEventListener('input', () => {
@@ -967,6 +969,7 @@
     save,persist,stopPreview,renderMenu,diffs:DIFFS,
     challenge(track,difficulty,mode){
       if(grooves.has(track.id))save.groove=!!track.groove
+      if(track.id==='sidestep'&&track.groove)save.sway=!!track.dance
       selectLibrary(!originals.includes(track))
       save.selectedSong=track.id
       save.selectedDiff=difficulty
@@ -976,7 +979,8 @@
       persist();renderMenu();startGame()
     },
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
-    tracks:[...grooves.values(),...festival,...originals].map(song=>{
+    tracks:[window.BunsDance,...grooves.values(),...festival,...originals].map(song=>{
+      if(song.dance)return {song,id:'dance1:'+song.id,label:song.title+' · 齐舞'}
       if(song.groove)return {song,id:'groove1:'+song.id,label:song.title+' · 律动'}
       const classic=originals.includes(song)
       return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':grooves.has(song.id)?' · 原谱':'')}

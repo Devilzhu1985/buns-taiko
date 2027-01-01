@@ -1,57 +1,47 @@
 'use strict'
-// Optional dance breaks live on the stage, independent of the chart and judgments.
-window.createSideStep=function(){
+// Side Step's dance chart always has the same rest. Motion only earns a
+// bonus. The count-in stays available without a sensor or motion permission.
+window.createSideStep=function({countIn,echo}={}){
   const el=document.getElementById('lean-prompt'),caption=document.getElementById('swing-text')
-  const amount=document.getElementById('swing-total')
+  const amount=document.getElementById('swing-total'),dock=document.getElementById('game-screen')
   let token=0,active=false,lastSample=0,angle=null,neutral=0,tilt=0,acc=0,lastAcc=0
-  let round=null,section=-1,previous=0,side=0,streak=0,axis='',flash=0
-  const dock=document.getElementById('game-screen')
-  let nextCall=0,call='',until=0,lighting=''
+  let session=null,round=null,previous=0,side=0,streak=0,axis='',flash=0,drag=null
   function glow(mode){
-    if(lighting===mode)return
-    lighting=mode
-    if(dock?.dataset)dock.dataset.sway=mode
-  }
-  function announce(d,id,now){
-    if(d.spoken.has(id)||now<nextCall)return
-    d.spoken.add(id)
-    nextCall=now+1910
-    call=id;until=now+1500
-    window.BunsAudio?.cheer?.(id)
-  }
-  // Offer a direction first. Praise responds to actual movement, never to drum hits.
-  function coach(d,t,now){
-    const elapsed=t-d.start, left=d.end-t
-    if(elapsed< -1050)announce(d,'ready',now)
-    else if(elapsed>=-160 && elapsed<1460)announce(d,'side',now)
-    else if(d.count===12&&left> -500)announce(d,'win',now)
-    else if(elapsed>2050 && left>1350){
-      const moving=previous&&now-previous<1650
-      if(d.count>=6&&moving)announce(d,'great',now)
-      else if(d.count>=3&&moving)announce(d,'keep',now)
-      else if(!d.count)announce(d,'lr',now)
-      else if(!moving)announce(d,'move',now)
-    }
+    if(dock.dataset.sway!==mode)dock.dataset.sway=mode
   }
   function reset(){
-    previous=side=streak=0
-    axis=''
+    previous=side=streak=flash=0
+    axis='';drag=null
   }
   function movement(value,source,now){
-    if(!round||round.count>=12)return
-    // A held tilt, single flick, tapping vibration or a stream of tiny shakes earns nothing.
-    if(!value||Math.abs(value)<1)return
-    if(previous&&now-previous>2120)reset()
+    if(!round||!value||Math.abs(value)<1)return
+    // A held tilt, one flick and a stream of tiny shakes earn nothing.
+    if(previous&&now-previous>2120){side=streak=0;axis=''}
     const dir=Math.sign(value)
     if(axis&&axis!==source&&now-previous<1150)return
     if(axis!==source){axis=source;side=0}
     if(dir===side||previous&&now-previous<220)return
-    side=dir;previous=now
-    streak++
-    if(streak<3)return
-    const add=Math.min(12-round.count,streak===3?3:1)
-    round.count+=add
-    flash=now+180
+    side=dir;previous=now;streak++
+    flash=now+230
+    if(streak>=3)round.count=Math.min(8,round.count+(streak===3?3:1))
+    if(streak>=2)echo?.(round.count/8)
+  }
+  // Optional one-finger fallback on the stage for tablet stands or denied access.
+  const stage=document.getElementById('stage')
+  stage.addEventListener('pointerdown',e=>{
+    if(!round||drag||!e.isPrimary)return
+    drag={id:e.pointerId,x:e.clientX}
+    try{stage.setPointerCapture(e.pointerId)}catch{}
+  })
+  stage.addEventListener('pointermove',e=>{
+    if(!round||drag?.id!==e.pointerId)return
+    const dx=e.clientX-drag.x
+    if(Math.abs(dx)<Math.min(54,stage.clientWidth*.08))return
+    movement(dx,'drag',performance.now())
+    drag.x=e.clientX
+  })
+  for(const event of ['pointerup','pointercancel','lostpointercapture']){
+    stage.addEventListener(event,e=>{if(drag?.id===e.pointerId)drag=null})
   }
   function sample(value,a){
     if(!active||!Number.isFinite(value)||Math.abs(value)>1.02)return
@@ -93,9 +83,9 @@ window.createSideStep=function(){
   function stop(){
     token++
     if(active&&window.BunsPose)window.BunsPose.postMessage('stop')
-    active=false;round=null;section=-1;angle=null;lastSample=lastAcc=flash=0;acc=0
+    if(session){session.dancing=false;session.danceCue=null}
+    active=false;session=round=null;angle=null;lastSample=lastAcc=acc=0
     el.hidden=true;reset();glow('')
-    nextCall=until=0;call=''
     window.removeEventListener('deviceorientation',rotate)
     window.removeEventListener('devicemotion',translate)
   }
@@ -105,15 +95,13 @@ window.createSideStep=function(){
     if(!api)return false
     try{return !api.requestPermission||await api.requestPermission()==='granted'}catch{return false}
   }
-  async function start(s,allowed=permission()){
+  async function start(s,allowed){
     stop()
-    s.dancing=false;s.danceCue=null
+    if(!s.song.dance)return
+    session=s
+    s.danceRun??={count:0,lastCue:-1}
     const id=token
-    if(!await allowed||token!==id)return
-    if(!s.dances)s.dances=[0,2].map(i=>{
-      const [start,end]=s.song.gogoRanges[i]
-      return {start,end,count:0,spoken:new Set()}
-    })
+    if(s.autoPlay||!(await (allowed??permission()))||token!==id)return
     active=true
     if(window.BunsPose)window.BunsPose.postMessage('start')
     else{
@@ -122,36 +110,40 @@ window.createSideStep=function(){
     }
   }
   function tick(s,t){
-    if(!active||!s.dances)return
-    const now=performance.now()
-    const i=s.dances.findIndex(d=>t>=d.start-3000&&t<d.end+1350)
-    const d=s.dances[i]
-    const live=d&&t>=d.start&&t<d.end
-    if(i!==section){call='';until=nextCall=0}
-    if(i!==section||!!round!==!!live){reset();section=i;round=live?d:null}
-    // Motion events can stop when the device is still. Once the sensor has
-    // responded, keep the invitation visible even before the first movement.
-    const online=Math.max(lastSample,lastAcc)>0
-    const total=s.dances.reduce((v,x)=>v+150*x.count,0)
-    if(total!==s.danceBonus){
+    if(session!==s)return
+    const d=s.danceRun, {ready,moves,countIn:beats,returnAt}=s.song.dance
+    const now=performance.now(),pre=t<moves[0],live=!pre&&t<beats[0]
+    const sensing=live&&!s.autoPlay
+    if(!!round!==sensing){reset();round=sensing?d:null}
+    const total=d.count*225
+    if(total!==(s.danceBonus||0)){
       if(!s.duel)s.score+=total-(s.danceBonus||0)
       s.danceBonus=total
     }
-    const show=d&&(online||d.count)&&(t<d.end||d.count)
-    s.dancing=!!show
-    el.hidden=!show
-    if(!show){s.danceCue=null;glow('');return}
-    coach(d,t,now)
-    s.danceStart=d.start
-    const pre=t<d.start,done=t>=d.end
-    const heading=pre?'准备摇摆':done?'摇摆加分':d.count>=12?'全场一起摇':'左右摇摆'
-    const seconds=Math.max(0,Math.ceil(((pre?d.start:d.end)-t)/1000))
-    const signal=now<until?call:''
-    const title={ready:'GET READY!',side:'SIDE TO SIDE!',lr:'LEFT!  RIGHT!',keep:'KEEP GOING!',great:"DOING GREAT!",move:'LET’S MOVE!',win:'YOU NAILED IT!'}[signal]
-    glow(done||d.count===12?'win':pre?'ready':Math.sin((t-d.start)*Math.PI/s.song.beatMs)<0?'left':'right')
-    s.danceCue={pre,done,heading,seconds,count:d.count,flash:now<flash,title,signal,steps:live?Math.min(2,streak):0}
+    if(t<ready||t>=returnAt){
+      if(s.dancing){s.danceCue=null;s.dancing=false;el.hidden=true;glow('')}
+      return
+    }
+    const index=beats.filter(b=>t>=b).length-1
+    const remain=index<0?0:4-index
+    // Drive motor and graphics from the same measured grid. Never queue
+    // timers or replay a past beat when resuming or skipping a frame.
+    if(index>d.lastCue){
+      d.lastCue=index
+      if(!s.autoPlay&&t-beats[index]<100)countIn?.(remain)
+    }
+    const beat=live?moves.filter(b=>t>=b).length:0
+    const early=live&&beat>=7
+    const fallback=!s.autoPlay&&!(lastSample||lastAcc)
+    const heading=pre?'准备齐舞':remain?'红蓝齐敲':early?'准备回鼓':fallback?'左右滑动':'左右摇摆'
+    const dir=remain?0:live&&now-previous<630&&side?side:(beat%2?-1:1)
+    glow(remain?'return'+remain:pre?'ready':dir<0?'left':'right')
+    s.dancing=true
+    el.hidden=false
+    s.danceCue={pre,live,remain,early,beat,heading,dir,fallback,
+      count:d.count,steps:Math.min(streak,2),flash:now<flash,total}
     if(caption.textContent!==heading)caption.textContent=heading
-    const value=done?'+'+d.count*150:pre?'可选':'+'+d.count*150+'　'+Math.ceil((d.end-t)/1000)+'s'
+    const value=remain?String(remain):pre?'间奏停鼓，摇摆加分':'+'+total
     if(amount.textContent!==value)amount.textContent=value
   }
   return {start,stop,tick,permission}

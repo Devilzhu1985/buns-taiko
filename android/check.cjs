@@ -278,21 +278,54 @@ for(const song of Songs.SONGS.concat(festival,extra))for(const {id} of Songs.DIF
 }
 console.log('Touch timing, overlaps, contact ownership, timeout and',count,'swipes passed.')
 
-// Exercise the motion detector without relying on platform sensors.
+// The break is its own chart even if motion permission is missing.
+const dance=window.BunsDance
+const {ready,moves,countIn,returnAt}=dance.dance
+assert.equal(moves.length,8)
+assert.equal(countIn.length,4)
+assert.ok(returnAt-countIn[0]>=2000)
+for(const diff of Object.keys(dance.charts)){
+ const list=dance.charts[diff],old=window.BunsGrooves.get('sidestep').charts[diff]
+ const i=list.findIndex(n=>n.time>=moves[0])
+ assert.equal(list[i].time,returnAt)
+ assert.deepEqual(Array.from(list[i].pads),['don','ka'])
+ assert.equal(list[i-1].beat,199)
+ assert.ok(old.length>list.length)
+ assert.equal(old.find(n=>n.time===returnAt).pads,undefined)
+ const run=Engine.createSession(dance,diff,{autoPlay:true})
+ for(let ms=0;ms<=dance.durationMs+100;ms+=23)run.update(ms)
+ assert.ok(run.getSummary().allGreat)
+ const manual=Engine.createSession(dance,diff)
+ for(const n of list.slice(0,i)){
+  manual.update(n.time)
+  for(const col of n.pads||[Engine.noteColor(n.type)])manual.hit(col,n.time)
+  if(Engine.isBig(n.type))manual.update(n.time+340)
+ }
+ assert.equal(manual.state.miss,0)
+ assert.equal(manual.state.combo,i)
+ assert.equal(manual.update(returnAt-1).length,0)
+ assert.equal(manual.hit('ka',returnAt).kind,'partial')
+ assert.equal(manual.hit('don',returnAt+28).kind,'great')
+ assert.equal(manual.state.combo,i+1)
+}
 async function danceCheck(){
- const el={style:{setProperty(){}},classList:{toggle(){}}}
+ const listeners={}, el={dataset:{},clientWidth:380,addEventListener(k,f){listeners[k]=f}}
  let time=1000
  const win={BunsPose:{postMessage(){}},removeEventListener(){}}
  require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'sway.js'),'utf8'),{
    window:win,document:{getElementById:()=>el},performance:{now:()=>time}
  })
- const pose=win.createSideStep()
+ const ticks=[],sounds=[]
+ const pose=win.createSideStep({countIn:n=>ticks.push(n),echo:n=>sounds.push(n)})
  for(const duel of [false,true]){
-   const game=Engine.createSession(side,'easy')
-   const s=game.state
+   const s=Engine.createSession(dance,'easy').state
    s.duel=duel
    await pose.start(s,true)
-   let t=side.gogoRanges[0][0]
+   pose.tick(s,ready-1)
+   assert.equal(el.hidden,true)
+   pose.tick(s,ready)
+   assert.ok(s.danceCue.pre)
+   let t=moves[0]
    function swing(value,steps=12){
      for(let i=0;i<steps;i++){
        win.sidePose(value,0,null)
@@ -300,19 +333,51 @@ async function danceCheck(){
        time+=30;t+=30
      }
    }
-   swing(0);swing(-.10);swing(-.10);swing(.10)
+   swing(0);swing(-.11);swing(-.11);swing(.11)
    assert.equal(s.score,0)
-   swing(-.10)
-   assert.equal(s.danceBonus,450)
-   assert.equal(s.score,duel?0:450)
+   swing(-.11)
+   assert.equal(s.danceBonus,675)
+   for(let i=0;i<6;i++)swing(i%2?-.11:.11)
+   assert.equal(s.danceBonus,1800)
+   assert.equal(s.score,duel?0:1800)
    assert.equal(s.great+s.good+s.miss+s.combo,0)
-   t=side.gogoRanges[0][1]+2000
-   pose.tick(s,t)
-   swing(.4);swing(-.4);swing(.4)
-   assert.equal(s.danceBonus,450)
+   assert.ok(sounds.length>=7)
+   assert.ok(s.danceCue.early)
+   for(const [i,mark] of countIn.entries()){
+     pose.tick(s,mark)
+     pose.tick(s,mark+22)
+     assert.equal(s.danceCue.remain,4-i)
+     if(i===1){pose.stop();await pose.start(s,true);pose.tick(s,mark+40)}
+   }
+   assert.deepEqual(ticks.splice(0),[4,3,2,1])
+   pose.tick(s,returnAt)
+   assert.equal(s.danceCue,null)
    assert.equal(el.hidden,true)
+   assert.equal(el.dataset.sway,'')
    pose.stop()
  }
- console.log('Optional Side Step motion, sustained alternation and duel scoring passed.')
+ // Motion denied, return guide still visible, drag fallback, no late haptic.
+ const s=Engine.createSession(dance,'easy').state
+ await pose.start(s,false)
+ pose.tick(s,moves[0])
+ assert.ok(s.danceCue.fallback)
+ listeners.pointerdown({isPrimary:true,pointerId:3,clientX:70})
+ for(const x of [140,65,145]){
+   time+=460
+   listeners.pointermove({pointerId:3,clientX:x})
+   pose.tick(s,moves[0]+1000)
+ }
+ assert.equal(s.score,675)
+ pose.tick(s,countIn[1]+212)
+ assert.equal(s.danceCue.remain,3)
+ pose.tick(s,countIn[3]+12)
+ assert.deepEqual(ticks.splice(0),[1])
+ pose.stop()
+ const auto=Engine.createSession(dance,'normal',{autoPlay:true}).state
+ await pose.start(auto,false)
+ for(const t of countIn)pose.tick(auto,t)
+ assert.equal(ticks.length,0)
+ pose.stop()
+ console.log('Side Step dance charts, motion, fallback, four-beat cue, resume, duet and return chord passed.')
 }
 danceCheck().catch(e=>{console.error(e);process.exitCode=1})

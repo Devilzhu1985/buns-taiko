@@ -76,13 +76,10 @@ const family=process.argv[2]||'webkit'
  assert.equal(await p.textContent('#player-label'),'小鼓手')
  assert.equal(await p.locator('body').getAttribute('data-layout'),'table')
  await tap('btn-ranking')
- // Eighteen songs plus three independent alternate-chart rankings.
- assert.equal(await p.locator('#rank-song option').count(),21)
+ // Eighteen songs plus four independent alternate-chart rankings.
+ assert.equal(await p.locator('#rank-song option').count(),22)
  assert.equal(await p.locator('#rank-song option[value^="groove1:"]').count(),3)
- assert.equal(await p.evaluate(async()=>{
-   const a=await fetch('./assets/audio/step-cheers.wav')
-   return (await a.arrayBuffer()).byteLength
- }),504078)
+ assert.equal(await p.locator('#rank-song option[value="dance1:sidestep"]').count(),1)
  await tap('club-close')
  await tap('btn-share')
  assert(await p.locator('#apple-qr').evaluate(el=>el.naturalWidth>0))

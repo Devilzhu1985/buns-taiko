@@ -355,7 +355,12 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .game-screen[data-sway="ready"] .drum-dock{background:radial-gradient(ellipse at 50% 0%,#ffc638 0,#ab4a35 22%,#231438 74%)}
 .game-screen[data-sway="left"] .drum-dock{background:linear-gradient(115deg,#ffac1c,#bf286b 17%,#241644 56%,#163261)}
 .game-screen[data-sway="right"] .drum-dock{background:linear-gradient(245deg,#6fffee,#1464d5 17%,#241644 56%,#483260)}
-.game-screen[data-sway="win"] .drum-dock{background:radial-gradient(ellipse at 50% 0%,#9ffff2,#137e86 30%,#102947 82%)}
+.game-screen:is([data-sway="left"],[data-sway="right"]) #stage{touch-action:none}
+.game-screen[data-sway^="return"] .drum-dock{background:linear-gradient(100deg,#a62145,#2c163a 45%,#152648 55%,#1174c6)}
+.game-screen[data-sway^="return"] .pad-btn.ding{opacity:.56}
+.game-screen[data-sway^="return"] .pad-btn:is(.ka,.don){outline:3px solid #fff9be;outline-offset:2px}
+.game-screen:is([data-sway="return2"],[data-sway="return1"]) .pad-btn:is(.ka,.don){outline-width:5px;filter:brightness(1.14)}
+.game-screen[data-sway="return1"] .pad-btn:is(.ka,.don){outline-color:white;filter:brightness(1.28)}
 @media(prefers-reduced-motion:reduce){
   .game-screen[data-sway="left"] .drum-dock,.game-screen[data-sway="right"] .drum-dock{background:linear-gradient(90deg,#762450,#201b43,#165095)}
 }

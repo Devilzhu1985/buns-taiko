@@ -72,4 +72,21 @@
     return {...song,charts,groove:true}
   }
   window.BunsGrooves=new Map(window.BunsFestival.filter(s=>arrange[s.id]).map(s=>[s.id,score(s)]))
+
+  // A separate chart, so turning the dance off restores both the old
+  // notes and their scores. Bar 24 keeps its pickup, bar 28 lands on both pads.
+  const song=window.BunsGrooves.get('sidestep')
+  const quarters=bar=>Array.from({length:4},(_,i)=>song.grid[bar*8+i*2])
+  const dance={
+    ready:quarters(24)[0], moves:[...quarters(25),...quarters(26)],
+    countIn:quarters(27), returnAt:quarters(28)[0]
+  }
+  const charts={}
+  for(const [level,notes] of Object.entries(song.charts)){
+    charts[level]=notes.filter(n=>n.time<dance.moves[0]||n.time>=dance.returnAt)
+      .map((n,i)=>n.time===dance.returnAt
+        ? {...n,id:i+1,type:'don',pads:['don','ka'],velocity:101}
+        : {...n,id:i+1})
+  }
+  window.BunsDance={...song,charts,dance}
 })()
