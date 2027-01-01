@@ -4,8 +4,70 @@
 window.createRiverStage=function(canvas,c,label){
   const screen=canvas.closest('.game-screen')
   const still=new Image()
-  const names={don:'鼓',ka:'木',ding:'弦'}
   const palette={don:['#f77a55','#a92820'],ka:['#54c6e5','#14668c'],ding:['#ffe37b','#cb811f']}
+  // Cache one shared face for the pad, incoming notes, chords and swipes.
+  const faces=new Map()
+  function badge(key){
+    if(faces.has(key))return faces.get(key)
+    const img=document.createElement('canvas')
+    img.width=img.height=224
+    const g=img.getContext('2d')
+    g.translate(112,112)
+    g.lineJoin='round';g.lineCap='round'
+    const snow='#fff6d9',ink='#15262a',gold='#fbd586'
+    const path=(d,color,width=0)=>{
+      const shape=new Path2D(d)
+      if(width){g.lineWidth=width;g.strokeStyle=color;g.stroke(shape)}
+      else {g.fillStyle=color;g.fill(shape)}
+    }
+    const circle=(x,y,r,color)=>{
+      g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fillStyle=color;g.fill()
+    }
+    const red=key==='don',blue=key==='ka'
+    const rim=red?'M0 -99 A99 99 0 1 0 0 99 A99 99 0 1 0 0 -99Z':
+      blue?'M-18 -97 Q0 -112 18 -97 L93 -24 Q114 0 93 24 L18 97 Q0 112 -18 97 L-93 24 Q-114 0 -93 -24Z':
+        'M-42 -89 L42 -89 Q57 -89 65 -75 L103 -14 Q110 0 103 14 L65 75 Q57 89 42 89 L-42 89 Q-57 89 -65 75 L-103 14 Q-110 0 -103 -14 L-65 -75 Q-57 -89 -42 -89Z'
+    const fill=g.createLinearGradient(0,-98,0,94)
+    const [a,b]=palette[key]
+    fill.addColorStop(0,a);fill.addColorStop(1,b)
+    path(rim,ink,15);path(rim,fill);path(rim,snow,7)
+    if(red){
+      // Taiko seen from above, ivory hide, vermilion centre and brass tacks.
+      for(let i=0;i<12;i++){
+        const k=i*Math.PI/6
+        circle(82*Math.cos(k),82*Math.sin(k),4.5,gold)
+      }
+      circle(0,0,67,'#802e24');circle(0,0,60,snow)
+      circle(0,0,32,'#c33521')
+    }else if(blue){
+      // A pair of ivory mallets crossing at the rim.
+      for(const sign of [-1,1]){
+        g.save();g.scale(sign,1)
+        for(const [clr,width] of [['#105077',26],[snow,15]]){
+          path('M-39 -38 L38 45',clr,width)
+        }
+        circle(-37,-36,19,'#105077');circle(-37,-36,14,snow)
+        g.restore()
+      }
+      path('M0 -65 V-46',gold,10)
+    }else{
+      // Three vibrating strings and a bright harmonic.
+      for(const y of [-34,0,34])path('M-60 '+y+' Q-9 '+(y+18)+' 60 '+(y-5),'#562e18',12)
+      path('M14 -73 Q18 -46 42 -40 Q18 -35 14 -9 Q10 -35 -14 -40 Q10 -46 14 -73Z',snow,9)
+      path('M14 -73 Q18 -46 42 -40 Q18 -35 14 -9 Q10 -35 -14 -40 Q10 -46 14 -73Z','#562e18')
+    }
+    faces.set(key,img)
+    return img
+  }
+  function installBadges(){
+    for(const pad of screen.querySelectorAll('.pad-btn')){
+      if(pad.querySelector('.river-face'))continue
+      const img=badge(pad.dataset.color)
+      img.className='river-face'
+      img.setAttribute('aria-hidden','true')
+      pad.prepend(img)
+    }
+  }
   let active=false,paused=false,reduced=false,speed=1,light=.48,film,url,request
   let ripples=[]
   function play(){
@@ -55,6 +117,7 @@ window.createRiverStage=function(canvas,c,label){
     stop()
     if(!on)return
     active=true;speed=rate;paused=false;light=.48
+    installBadges()
     if(!still.src)still.src='./suno/river.webp'
     load()
   }
@@ -63,12 +126,7 @@ window.createRiverStage=function(canvas,c,label){
     for(const key of pads||[color])ripples.push({key,big,age:0})
   }
   function note(key,x,y,r){
-    const [a,b]=palette[key]
-    const g=c.createLinearGradient(x,y-r,x,y+r)
-    g.addColorStop(0,a);g.addColorStop(1,b)
-    c.beginPath();c.arc(x,y,r*.93,0,Math.PI*2)
-    c.fillStyle=g;c.fill();c.strokeStyle='#fff2cf';c.lineWidth=Math.max(1,r*.08);c.stroke()
-    label(names[key],x,y,Math.max(9,r*1.23),key==='ding'?'#412309':'#fffbdf',null)
+    c.drawImage(badge(key),x-r,y-r,2*r,2*r)
   }
   function draw(s,t,dt,pulse,w,h){
     const target=s.recovery?.025+(3-s.recovery)*.08:s.slips?.18:.48+.52*s.sunshine
@@ -159,7 +217,7 @@ window.createRiverStage=function(canvas,c,label){
       face(s.gogo?'热演 ×1.2':'连 击',mid,h*.26+size*.77,Math.max(10,size*.33))
     }
   }
-  return {start,stop,draw,names,note,strike,get active(){return active},
+  return {start,stop,draw,note,strike,get active(){return active},
     pause(){paused=true;film?.pause()},resume(){paused=false;play()},
     reduce(v){reduced=v;if(v){ripples=[];release()}else load()}}
 }

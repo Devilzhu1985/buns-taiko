@@ -204,13 +204,13 @@
     const velocity=(n?.velocity??91)/100
     const gain=velocity*volume*s.song.drumGain
     if(river){
-      // The short hardwood click leaves room for ringing strings. Keep the downbeat on hide alone.
+      // Both pads use the same drumhead. Keep the tighter strike clear of the bass drum.
       const voices={
-        d:[['don',1,.97]],w:[['ka',n?.id%2 ? .98 : 1.018,.86]],
-        X:[['don',.94,.88],['ka',1.018,.75]],
+        d:[['don',1,.97]],w:[['ka',n?.id%2 ? .99 : 1.01,.82]],
+        X:[['don',.94,.83],['ka',1.018,.67]],
         Y:[['don',.86,.83]],D:[['don',.81,1.02]],
-        Dt:[['don',.70,.38]],W:[['ka',.855,.92],['don',1.12,.36]],
-        Wt:[['ka',1.035,.57],['ka',.84,.38,.069]]
+        Dt:[['don',.70,.38]],W:[['ka',.96,.89],['don',1.06,.2]],
+        Wt:[['ka',1.035,.57],['ka',.94,.38,.069]]
       }
       for(const [key,pitch,level,lag=0] of voices[symbol])one(bank[key],when+lag,pitch,level*gain,fx)
       return

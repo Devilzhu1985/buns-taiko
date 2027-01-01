@@ -492,8 +492,8 @@
             if(river.active)river.note(key,x,cy,size*.4)
             else c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
           }
-          const names=river.active?river.names:{don:'咚',ding:'叮',ka:'咔'}
-          label(n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,null)
+          const names={don:'咚',ding:'叮',ka:'咔'}
+          label(river.active?'合击':n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,null)
           continue
         }
         let pos=x

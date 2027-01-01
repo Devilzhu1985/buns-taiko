@@ -40,6 +40,11 @@ const family=process.argv[2]||'webkit'
    await p.waitForTimeout(160)
    const pads=p.locator('.pad-btn')
    assert.equal(await pads.count(),3)
+   if(await p.locator('.game-screen.river').count()){
+     assert.equal(await p.locator('.river .pad-btn .river-face:visible').count(),3)
+     assert.equal(await p.locator('.river .pad-btn .pad-label:visible').count(),0)
+     assert.equal(new Set(await p.locator('.river-face').evaluateAll(nodes=>nodes.map(n=>n.toDataURL()))).size,3)
+   }else assert.equal(await p.locator('.river-face:visible').count(),0)
    for(const pad of await pads.all()){
     const r=await pad.boundingBox()
     assert(r&&r.x>=-1&&r.y>=0&&r.x+r.width<=width+1&&r.y+r.height<=height+1&&r.height>=44,JSON.stringify(r))
@@ -100,7 +105,7 @@ const family=process.argv[2]||'webkit'
  assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'多留一寸')
  await p.locator('.artwork.river').tap()
  await play()
- assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','木'])
+ assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','清'])
  assert.equal(await p.locator('.river-film').count(),0)
  await p.locator('.artwork.ticket').tap()
  await play()

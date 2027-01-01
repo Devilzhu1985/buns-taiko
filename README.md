@@ -2,6 +2,10 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.20.0 · 渡江令
+
+《渡江令》的按键和轨道共用同一组图案。红色圆鼓是低鼓，蓝色菱形交叉鼓槌是清鼓，金色六角琴弦是古琴。双音上下叠放，金圈仍表示大音符。清鼓由同一套大鼓录音制作，保留鼓皮起音并缩短尾音。谱面、判定和其他歌曲的声音不变。
+
 ## 手机版 1.19.0 · 极档
 
 经典 5 首与新曲 13 首都可选「松 · 轻松」「竹 · 标准」「梅 · 挑战」「极 · 大师」。极档保留挑战谱的拍点，按每首歌的主歌和副歌加入不同的双鼓与接句。难度按钮显示敲击数，双鼓计两击。上次选择「兰 · 轻快」的玩家会从标准档开始，原成绩留在本机。
