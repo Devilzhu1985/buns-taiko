@@ -280,7 +280,7 @@
         for (const note of notes) {
           if (note.type === 'roll') {
             const spacing=(song.beatMs||480)/4
-            while (adjMs >= note.time+note.rollHits*spacing && note.time+note.rollHits*spacing <= note.endTime) {
+            while (adjMs >= note.time+note.rollHits*spacing && note.time+note.rollHits*spacing <= note.endTime+.01) {
               const r = hit(note.rollHits % 2 === 0 ? 'don' : 'ka', note.time+note.rollHits*spacing+state.offsetMs)
               if(r?.kind!=='roll')break
               if (r) events.push(r)

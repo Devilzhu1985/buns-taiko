@@ -254,7 +254,9 @@
     }
     // A low-cost stage-light rig. Only the dancers' area changes, never the notes.
     function lights(song,s,t,pulse){
-      const power=showLevel
+      const rise=s.part==='rise'?clamp((t-s.partStart)/(s.partEnd-s.partStart),0,1):0
+      const light=s.part==='break'?.13:s.part==='rise'?.34+rise*.65:gogo?1:.56
+      const power=clamp(showLevel*light+(gogo?.22:0),0,1)
       const bar=Math.floor((t-song.origin)/(4*song.beatMs))
       const glow=clamp((power-.09)*1.14,0,1)
       if(!reduced && power>.62 && bar>0 && bar!==previousBar && (power>.86||bar%2===0)){
@@ -265,6 +267,15 @@
       previousBar=bar
       c.save()
       c.beginPath();c.rect(0,0,W,top);c.clip()
+      if(s.part==='break'||rise>.8){
+        c.fillStyle='#0d123c'
+        c.globalAlpha=s.part==='break'?.29:.37*clamp(1-(s.partEnd-t)/song.beatMs,0,1)
+        c.fillRect(0,0,W,top);c.globalAlpha=1
+      }
+      if(!reduced&&gogo&&t-s.partStart<song.beatMs){
+        c.globalAlpha=.33*(1-(t-s.partStart)/song.beatMs)**2
+        c.fillStyle=cream;c.fillRect(0,0,W,top);c.globalAlpha=1
+      }
       if(glow>.01 && !reduced){
         const time=t/song.beatMs
         c.globalCompositeOperation='screen'
@@ -318,7 +329,7 @@
       const heroSize=Math.min(top*.87,W*.49,435)
       const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
       const left=W*.5-dx,right=W*.5+dx
-      if(!reduced && (gogo||party>.2||showLevel>.83)){
+      if(!reduced && (gogo||party>.2)){
         c.save();c.globalAlpha=(.065+.06*pulse)*(party>0?1.55:1)
         c.translate(W*.5,top*.51);c.rotate(t*.00012)
         c.fillStyle=gold
@@ -440,7 +451,7 @@
       lights(song,s,t,pulse)
       showStage(song,s,t,pulse)
       if(party<=0||t<s.cautionUntil)mood(s,t,pulse)
-      trackView(song,s,t-s.offsetMs,pulse)
+      trackView(song,s,t,pulse)
       for(const f of fly){
         const u=clamp(f.age/.48,0,1),sz=R*1.7*(1-.72*u)
         c.drawImage(bunSprites[f.color].happy,X+(W*.5-X)*u-sz/2,Y*(1-u)**2-sz/2,sz,sz)

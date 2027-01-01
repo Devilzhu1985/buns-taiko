@@ -2,7 +2,7 @@
 ;(() => {
   let ctx, music, drums, ready, take=0, current=null, bgm=.78, sfx=.92
   const buffers=new Map()
-  const hits=['don','ka','don2','ka2','jingle','glint','splash']
+  const hits=['don','ka','don2','ka2']
   const url=id=>'./assets/audio/'+id+'.wav'
   function unlock(){
     if(!ctx){
@@ -73,7 +73,7 @@
     if(!sample)return
     const rate=(big?.87:rim?1.03:.96)*[1,.992,1.014,1.006][v%4]
     one(sample,when,rate,scale*(big?.9:kind==='roll'?.55:rim?.71:.65),bus)
-    if(big)one(samples[key],when+.014,1.09,.24*scale,bus)
+    // A large note is one louder, deeper strike. A second strike needs a second input.
   }
   const cues={
     select:[['ka',0,1.45,.38]],combo:[['ka',0,1.6,.32],['ka',.067,2,.24]],
@@ -112,21 +112,14 @@
     if(!s || !s.group)return
     const now=ctx.currentTime
     s.group.gain.cancelScheduledValues(now);s.group.gain.setTargetAtTime(0,now,.004)
-    clearInterval(s.timer)
     for(const src of s.sources)src.stop(now+.02)
     const group=s.group, fx=s.fx
     fx.disconnect()
-    s.decoration?.disconnect()
     setTimeout(()=>group.disconnect(),50)
     s.group=null
   }
   function stopSong(){take++;silence(current);current=null}
-  // Continuous complementary crossfade, not two separately started versions.
-  // The mono rhythm mix is derived from the same samples as the stereo master.
-  const fade=(x,lo,hi)=>{
-    const t=Math.max(0,Math.min(1,(x-lo)/(hi-lo)))
-    return t*t*(3-2*t)
-  }
+  // These stems share the same pitched melody. Only the orchestration changes.
   function setEnergy(value,instant=false){
     const s=current
     if(!s||s.preview||s.paused||(!instant&&value===s.energy))return
@@ -137,54 +130,9 @@
       if(instant)node.gain.setValueAtTime(level,t)
       else node.gain.setTargetAtTime(level,t,(rising?.33:.55)/s.speed)
     }
-    const stereo=.18+.82*fade(value,0,.8)
-    move(s.core,1-stereo);move(s.band,stereo)
-    move(s.jingles,fade(value,.16,.62))
-    move(s.bells,fade(value,.43,.88))
-    move(s.finale,fade(value,.68,1))
-  }
-  // One backing drum per written tap. The player still supplies the main attack.
-  function guide(n,when,s,level){
-    const rim=n.type==='ka'||n.type==='bigKa'
-    one(samples[rim?'ka2':'don2'],when,(rim?1.23:.82)*s.speed,level,s.group)
-  }
-  function arrange(s){
-    const {grid,strength,tone,index,gogoRanges}=s.song
-    const now=ctx.currentTime
-    const upper=(now+.29-s.zero)*1000*s.speed
-    while(s.cursor<grid.length&&grid[s.cursor]<=upper){
-      const i=s.cursor++,ms=grid[i],e=i%8,bar=Math.floor(i/8)
-      const when=s.zero+ms/1000/s.speed
-      if(when<now||ms<s.at)continue
-      const cue=s.guides.get(i)
-      if(cue&&!s.chart)guide(cue,when,s,strength[i]<18?.285:cue.guide?.205:.115)
-      if(!strength[i])continue
-      const chorus=gogoRanges.some(([a,b])=>ms>=a&&ms<b)
-      const accent=(id,rate,gain,bus,lag=0)=>one(samples[id],when+lag/s.speed,rate*s.speed,gain,bus)
-      if(s.song.id==='odaiko'){
-        // Keep the acoustic drum circle intact. Add bachi, bass and answering drums.
-        if((e===2||e===6)&&chorus)accent('ka2',1.38,.15,s.jingles)
-        if(e===0||e===4)accent('don2',.78,e===0?.23:.16,s.bells)
-        if(e===7&&bar%2===1)accent('don',.87,.19,s.finale)
-        if(e===0&&gogoRanges.some(([a])=>a===ms))accent('splash',.80,.2,s.finale)
-        continue
-      }
-      // Leave air for each player's own hit. Each arrangement has a different offbeat.
-      if(e%2 && (chorus||e===3||e===7||index===2)){
-        accent('jingle',[.83,.99,.92,.72][index]+(e===7?.06:0),e===7?.205:.132,s.jingles)
-      }
-      if(tone[i] && (([0,4,2,4][index]===e && bar%2===0) || (e===0 && (chorus||index===3)))){
-        // Glint is C8. Its rate follows the actual dominant pitch of this recording.
-        const rate=tone[i]/4182.5
-        accent('glint',rate,[.13,.15,.10,.105][index],s.bells)
-        if(chorus||bar%4===0)accent('glint',rate*2,.072,s.finale,s.song.beatMs*.0005)
-      }
-      if(e===0 && (bar%8===0||gogoRanges.some(([a])=>ms===a))){
-        accent('splash',.96,.30,s.finale)
-      }
-      if((e===2||e===6)&&chorus)accent('jingle',.71,.155,s.finale)
-      if(e===0&&bar%2===0)accent('don',.74,.17,s.finale)
-    }
+    const mix=value*value*(3-2*value)
+    move(s.core,1-mix)
+    move(s.band,mix)
   }
   function run(s){
     const now=ctx.currentTime+.095
@@ -210,28 +158,24 @@
       s.group.gain.setValueAtTime(.85,now+10)
       s.group.gain.linearRampToValueAtTime(0,now+11)
       layer(s.buffer,s.group).stop(now+11.04)
-      for(const n of s.guides.values()){
-        if(n.time>=s.at&&n.time<s.at+10800)guide(n,s.zero+n.time/1000,s,.45)
-      }
       return
     }
     s.band=bus(s.group);s.core=bus(s.group)
-    s.decoration=bus(s.group)
-    s.jingles=bus(s.decoration);s.bells=bus(s.decoration);s.finale=bus(s.decoration)
     setEnergy(s.energy,true)
     layer(s.rhythm,s.core)
     layer(s.buffer,s.band)
-    s.cursor=0
-    arrange(s)
-    s.timer=setInterval(()=>arrange(s),80)
-    // Both the roll animation and its preview use sixteenth notes from the song.
+    // Only explicit demonstration mode owns a scheduled drum track.
     if(s.chart)for(const n of s.chart){
       if(n.type==='roll'){
-        for(let t=n.time;t<=n.endTime;t+=s.song.beatMs/4)if(t>=s.at)playHit('roll',s.zero+t/1000/s.speed,s.fx,.86)
+        const step=s.song.beatMs/4
+        for(let j=0;n.time+j*step<=n.endTime+.01;j++){
+          const t=n.time+j*step
+          if(t>=s.at)playHit(j%2?'ka':'don',s.zero+t/1000/s.speed,s.fx,.65)
+        }
       }else if(n.time>=s.at)playHit(n.type,s.zero+n.time/1000/s.speed,s.fx,.88)
     }
   }
-  async function startSong(song,{speed=1,chart=null,preview=false,diff="easy"}={}){
+  async function startSong(song,{speed=1,chart=null,preview=false}={}){
     stopSong()
     const serial=take
     unlock()
@@ -240,14 +184,14 @@
     }
     const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview?null:decode(song.coreUrl),prepare()])
     if(serial!==take)return false
-    if(rhythm&&Math.abs(rhythm.duration-buffer.duration)>.012)throw new Error('mismatched stems')
+    if(Math.abs(buffer.duration-song.durationMs/1000)>.065 ||
+       (rhythm&&Math.abs(rhythm.duration-buffer.duration)>.012))throw new Error('mismatched stems')
     if(ctx.state!=='running'){
       await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,850))])
       if(serial!==take)return false
       if(ctx.state!=='running')throw new Error('suspended')
     }
-    const guides=new Map(song.charts[diff].filter(n=>n.type!=='roll').map(n=>[n.beat,n]))
-    current={song,buffer,rhythm,speed,chart,guides,preview,energy:0,at:preview?song.previewMs-220:0}
+    current={song,buffer,rhythm,speed,chart,preview,energy:0,at:preview?song.previewMs-220:0}
     run(current)
     return true
   }

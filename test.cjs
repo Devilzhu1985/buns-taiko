@@ -11,12 +11,18 @@ assert.strictEqual(Songs.SONGS.length, 5, 'Expected 5 songs')
 for (const song of Songs.SONGS) {
   assert.ok(song.bpm >= 90 && song.bpm <= 160, `${song.id} bpm out of range`)
   assert.ok(song.durationMs >= 120000, `${song.id} duration too short`)
-  assert.ok(song.audioUrl && song.grid.length > 200 && song.grid.length === song.strength.length)
+  assert.ok(song.audioUrl && song.grid.length > 200 && song.score.length > 200)
   assert.ok(require('fs').statSync(require('path').join(__dirname,song.audioUrl)).size > 100000)
   assert.ok(require('fs').statSync(require('path').join(__dirname,song.coreUrl)).size > 100000)
-  assert.ok(song.gogoRanges.length >= 3, `${song.id} should have at least 3 Go-Go ranges`)
-  assert.equal(song.grid.length,song.tone.length)
-  assert.ok(song.grid.every((ms,i)=>Math.abs(ms-song.origin-i*song.beatMs/2)<33))
+  const peaks = song.sections.filter(s=>['peak','peak2','final'].includes(s.name))
+  assert.equal(peaks.length,3)
+  assert.deepStrictEqual(song.gogoRanges.map(([start])=>start),peaks.map(s=>s.time))
+  const solo = song.sections.find(s=>s.name==='break')
+  assert.ok(solo.time>=song.gogoRanges[1][1] && solo.time<peaks[2].time)
+  assert.ok(song.sections.every((s,i)=>!i||s.time>song.sections[i-1].time))
+  const music = new Map(song.score.map(n=>[n.beat,n]))
+  assert.equal(music.size,song.score.length)
+  assert.ok(song.grid.every((ms,i)=>Math.abs(ms-song.origin-i*song.beatMs/2)<.000001))
 
   const counts = {}
   for (const diff of ['easy', 'normal', 'hard']) {
@@ -31,7 +37,13 @@ for (const song of Songs.SONGS) {
       assert.ok(note.time >= rollEnd, `Note overlaps active roll in ${song.id}:${diff}`)
       assert.ok(note.time - prevTime >= 165, 'Overlapping taps')
       assert.strictEqual(song.grid[note.beat],note.time)
-      if(note.type!=='roll') assert.ok(song.strength[note.beat]>0 || note.guide,'A tap needs an attack or its backing drum')
+      const event=music.get(note.beat)
+      assert.ok(event && event.pitch>0 && event.time===note.time,'Missing melody attack')
+      if(note.type!=='roll')assert.equal(Engine.noteColor(note.type),event.rim?'ka':'don')
+      if(diff!=='hard'){
+        const next=song.charts[diff==='easy'?'normal':'hard']
+        assert.ok(next.some(m=>m.time===note.time&&m.type===note.type),'Keep all lower difficulty notes')
+      }
       prevTime = note.time
       if (note.type === 'roll') {
         assert.ok(note.endTime > note.time + 200, `Invalid roll duration in ${song.id}:${diff}`)

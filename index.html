@@ -28,7 +28,7 @@
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.2.0</span><span class="desk-keys">D / K 鼓边　 F / J 鼓心　 Esc 暂停</span><span class="touch-keys">左咚 · 右咔</span></div>
+      <div class="foot"><span>v1.3.0</span><span class="desk-keys">D / K 鼓边　 F / J 鼓心　 Esc 暂停</span><span class="touch-keys">左咚 · 右咔</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -98,7 +98,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.2.0</h2>
+      <h2>游戏设置 · v1.3.0</h2>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -126,7 +126,7 @@
         </select>
       </div>
       <div class="setting-row">
-        <label for="opt-offset">判定偏移</label>
+        <label for="opt-offset">敲击校准</label>
         <input id="opt-offset" type="range" min="-220" max="220" step="5" value="0">
         <span id="opt-offset-val" class="setting-val">0 ms</span>
       </div>
@@ -140,7 +140,7 @@
         <input id="opt-reduced" type="checkbox">
         <span class="setting-val">护眼/省电</span>
       </div>
-      <p class="small">听到木击声就跟着拍。校准会取多次敲击的中间值，补偿耳机或触控延迟。正值适合经常偏晚的情况。</p>
+      <p class="small">听到木击声就跟着拍，按下时计时。校准只调整敲击判定，音乐和音符始终同步。</p>
       <button id="calibrate" class="btn-secondary">跟拍校准</button>
       <div class="modal-actions">
         <button id="btn-close-settings" class="play-btn" type="button">完成</button>

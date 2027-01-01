@@ -56,14 +56,14 @@
       const raw = localStorage.getItem(SAVE_KEY)
       if (!raw) return { ...defaultSave, records: {} }
       const parsed = JSON.parse(raw)
-      return { ...defaultSave, ...parsed, records: parsed.records || {} }
+      return { ...defaultSave, ...parsed, autoPlay:false, records: parsed.records || {} }
     } catch {
       return { ...defaultSave, records: {} }
     }
   }
 
   function persist() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)) } catch {}
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify({...save,autoPlay:false})) } catch {}
   }
 
   const save = loadSave()
@@ -89,7 +89,7 @@
     save.selectedSong=s.id;previewing=s.id
     persist();renderMenu()
     try{
-      if(await Audio.startSong(s,{preview:true,diff:save.selectedDiff})) previewTimer=setTimeout(stopPreview,11100)
+      if(await Audio.startSong(s,{preview:true})) previewTimer=setTimeout(stopPreview,11100)
     }catch{if(phase==='menu'){stopPreview();message('试听加载失败，请检查网络或重新打开游戏。')}}
   }
   const padTimers=new WeakMap()
@@ -105,7 +105,7 @@
   let session = null
   let rafId = null
   let lastFrameMs = 0
-  let prevGogo = false
+  let partIndex = -1
   const pinned={simple:0,ensemble:.54,grand:1}
   const mixLevel=()=>pinned[save.mix]??session.state.energy
   function updateMusic(){
@@ -146,7 +146,7 @@
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
-        </span></button><button class="preview${previewing===s.id?' on':''}" title="试听 / 停止" aria-label="试听 ${s.title}"><i></i></button>`
+        </span></button><button class="preview${previewing===s.id?' on':''}" title="试听纯伴奏 / 停止" aria-label="试听纯伴奏 ${s.title}"><i></i></button>`
       card.querySelector('.song-main').onclick=()=>preview(s)
       card.querySelector('.preview').onclick=()=>preview(s)
       songGrid.appendChild(card)
@@ -161,11 +161,10 @@
       btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 音符</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
-        Audio.playCue('select')
+
         save.selectedDiff = d.id
         persist()
-        if(previewing){stopPreview();preview(activeSong)}
-        else renderMenu()
+        renderMenu()
       })
       diffGroup.appendChild(btn)
     }
@@ -299,8 +298,14 @@
 
     const songMs = Audio.getSongTimeMs()
     const events = session.update(songMs)
-    if (session.state.gogo && !prevGogo) stage.celebrate('热演')
-    prevGogo = session.state.gogo
+    const sections=session.state.song.sections
+    while(partIndex+1<sections.length&&songMs>=sections[partIndex+1].time){
+      const part=sections[++partIndex]
+      session.state.part=part.name
+      session.state.partStart=part.time
+      session.state.partEnd=sections[partIndex+1]?.time||session.state.song.durationMs
+      if(session.state.gogo)stage.celebrate(part.label)
+    }
 
     for (const ev of events) {
       if(save.autoPlay){
@@ -357,7 +362,7 @@
       judgeMode: save.judgeMode
     })
     try{
-      const started=await Audio.startSong(song,{speed,diff:save.selectedDiff,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      const started=await Audio.startSong(song,{speed,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
       if(id===request){backToMenu();message('音乐未就绪，请确认网络与声音权限，再点开始。')}
@@ -368,7 +373,7 @@
     }
     if(document.hidden){backToMenu();return}
     stage.reset()
-    prevGogo = false
+    partIndex = -1
     updateMusic()
 
     const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label
@@ -402,7 +407,7 @@
       btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 音符</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
-        Audio.playCue('select')
+
         save.selectedDiff = d.id
         persist()
         startGame()
@@ -472,7 +477,6 @@
 
   btnAuto.addEventListener('click', () => {
     Audio.unlock()
-    Audio.playCue('select')
     save.autoPlay = !save.autoPlay
     persist()
     renderMenu()
@@ -511,9 +515,9 @@
     clock=null;ticking=false
     calibrate.textContent='跟拍校准'
   }
-  function recordTap(){
+  function recordTap(stamp){
     if(!clock)return
-    const ms=clock(), beat=Math.round(ms/500)
+    const ms=clock()-Math.min(85,Math.max(0,performance.now()-(stamp||performance.now()))), beat=Math.round(ms/500)
     if(beat<0||beat>15||taps.some(x=>x.beat===beat))return
     if(beat>0)taps.push({beat,delta:ms-500*beat})
     calibrate.textContent='继续跟拍 · '+taps.length+' / 8'
@@ -524,7 +528,13 @@
       calibrate.textContent='已校准 '+save.offsetMs+' ms · 重测'
     }
   }
-  calibrate.onclick=async()=>{
+  // Calibrate the same finger-down edge used in gameplay. Ignore its later click.
+  calibrate.onpointerdown=e=>{
+    delete calibrate.dataset.pressed
+    if(ticking){e.preventDefault();calibrate.dataset.pressed='1';recordTap(e.timeStamp)}
+  }
+  calibrate.onclick=async e=>{
+    if(e.detail>0&&calibrate.dataset.pressed==='1'){delete calibrate.dataset.pressed;return}
     if(ticking){recordTap();return}
     const i=++generation
     ticking=true;taps=[]
