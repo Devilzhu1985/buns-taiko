@@ -36,13 +36,14 @@
         <button id="btn-settings" aria-label="游戏设置" title="声音与判定设置"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>设置</span></button>
       </header>
       <div id="song-grid" class="song-grid"></div>
-      <div class="options"><strong>难度</strong>
+      <div class="options"><strong id="difficulty-caption">难度</strong>
+        <button id="sway-switch" hidden aria-pressed="true">体感开</button>
         <select id="speed-select" aria-label="演奏倍速"><option value="1">常速 1×</option><option value="0.75">慢速 0.75×</option></select>
         <button id="btn-auto" type="button">自动观摩</button>
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.13.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
+      <div class="foot"><span>v1.14.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -79,6 +80,7 @@
 
     <div class="stage-area"><div id="progress"></div>
       <canvas id="stage"></canvas>
+      <div id="lean-prompt" hidden></div>
     </div>
 
     <div class="drum-dock">
@@ -178,7 +180,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.13.0</h2>
+      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.14.0</h2>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -209,11 +211,31 @@
           <option value="arcade">街机标准（严格分色与窗口）</option>
         </select>
       </div>
-      <div class="setting-row">
+      <section class="sync-panel">
+        <div class="setting-row">
+          <label for="output-type">音频同步</label>
+          <select id="output-type"><option value="auto">自动识别</option><option value="bt">蓝牙耳机</option><option value="local">外放 / 有线</option></select>
+        </div>
+        <div id="bt-panel" hidden>
+          <div class="setting-row">
+            <label for="bt-delay">总延迟</label>
+            <input id="bt-delay" type="range" min="0" max="500" step="5" value="0">
+            <span class="setting-val" id="bt-val">自动</span>
+          </div>
+          <div class="setting-row">
+            <label for="bt-hits">敲鼓回声</label>
+            <select id="bt-hits"><option value="soft">轻声</option><option value="full">原声</option><option value="mute">静音 · 保留震动</option></select>
+          </div>
+        </div>
+        <p class="small" id="output-status"></p>
+        <div class="setting-row" id="local-panel">
         <label for="opt-offset">敲击校准</label>
         <input id="opt-offset" type="range" min="-220" max="220" step="5" value="0">
         <span id="opt-offset-val" class="setting-val">0 ms</span>
       </div>
+        <button id="calibrate" class="btn-secondary">跟拍校准</button>
+        <p class="small">听木击声跟着点 8 下。蓝牙校准同步画面和判定，外放校准只调整判定。</p>
+      </section>
       <div class="setting-row">
         <label for="opt-haptic">敲鼓震动</label>
         <input id="opt-haptic" type="checkbox">
@@ -224,8 +246,6 @@
         <input id="opt-reduced" type="checkbox">
         <span class="setting-val">护眼/省电</span>
       </div>
-      <p class="small">听到木击声就跟着拍，按下时计时。校准只调整敲击判定，音乐和音符始终同步。</p>
-      <button id="calibrate" class="btn-secondary">跟拍校准</button>
       <div class="modal-actions">
         <button id="btn-close-settings" class="play-btn" type="button">完成</button>
       </div>
@@ -316,6 +336,7 @@
   <script src="./river.js"></script>
   <script src="./art.js"></script>
   <script src="./players.js"></script>
+  <script src="./sway.js"></script>
   <script src="./app.js"></script>
   <script src="../../../../../ios/apple.js"></script>
 </body>

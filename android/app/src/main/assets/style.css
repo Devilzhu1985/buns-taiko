@@ -336,3 +336,17 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .river[data-weather=dawn] .drum-shell .pad-btn{border-color:#ffefbd;box-shadow:inset 0 -6px #502c2040,0 3px 14px #ffc56066}
 .river[data-weather=mist] .drum-dock{background:#112426}
 .river[data-weather=mist] .drum-shell .pad-btn:not(.pressed):not(.charging){border-color:#b5c7c4;filter:saturate(.78)}
+.sync-panel{background:#f4dfb4;border-radius:15px;padding:8px 12px;margin:12px 0}
+.sync-panel .setting-row{margin:6px 0 10px}
+.sync-panel p.small{font-size:12px;margin:6px auto}
+#calibrate{width:100%;margin:6px 0}
+#bt-val{min-width:59px;white-space:nowrap}
+#sway-switch{margin-right:auto;white-space:nowrap}
+#sway-switch[aria-pressed=true]{background:#172239;color:#fff6d3}
+#sway-switch[aria-pressed=true]:before{background:#78f5d1}
+#lean-prompt{position:absolute;z-index:1;top:7px;left:50%;transform:translateX(-50%);border:2px solid #fff1c8;border-radius:25px;background:#14152dea;padding:6px 13px;box-shadow:0 3px 0 #191c3280;color:#fff8db;pointer-events:none;font-size:clamp(12px,2.3vh,18px);font-weight:900;white-space:nowrap}
+#lean-prompt[data-side="-1"]{background:#a42328}
+#lean-prompt[data-side="1"]{background:#125880}
+#lean-prompt[data-side="hit"]{color:#112747;background:#82fbd8}
+#lean-prompt[hidden],#sway-switch[hidden],#difficulty-caption[hidden],.sync-panel [hidden]{display:none!important}
+@media(max-width:370px){#sway-switch{padding-inline:5px}.options{gap:4px}.options button,.options select{font-size:11px;padding-inline:5px}}

@@ -34,6 +34,10 @@ for(const s of Songs.SONGS.concat(festival)){
    assert.ok(a>=prevEnd&&start>=0&&end>start&&start%8===0&&end%8===0,s.title+' peak boundaries')
    prevEnd=b
    const part=easy.filter(n=>n.time>=a&&n.time<b)
+   if(s.id==='sidestep'){
+     assert.ok(part.some(n=>n.sway)&&part.some(n=>!n.sway))
+     continue
+   }
    assert.equal(part.length,(end-start)/2,s.title+' peak density')
    for(let j=0;j<part.length;j++){
      const n=part[j]
@@ -42,7 +46,29 @@ for(const s of Songs.SONGS.concat(festival)){
      if(j%4===0)patterns.add(part.slice(j,j+4).map(n=>n.type).join('/'))
    }
  }
- assert.equal(patterns.size,s.id==='river'?2:1,s.title+' repeated hook')
+ if(s.id==='sidestep'){
+   assert.equal(s.drumKit,'step')
+   assert.equal(fs.statSync(path.join(assets,'assets/audio/drums-step.wav')).size,8190*64+44)
+   for(const [diff,chart] of Object.entries(s.charts)){
+     const motion=Engine.createSession(s,diff,{offsetMs:35})
+     const taps=Engine.createSession(s,diff,{touchMode:true})
+     const auto=Engine.createSession(s,diff,{autoPlay:true})
+     const steps=chart.filter(n=>n.sway)
+     assert.equal(steps.length,10)
+     for(const n of steps){
+       const j=chart.indexOf(n)
+       assert.equal(n.type,n.sway<0?'don':'ka')
+       assert.equal(motion.lean(-n.sway,n.time+35),null)
+       assert.equal(motion.lean(n.sway,n.time-320),null)
+       assert.equal(auto.lean(n.sway,n.time),null)
+       assert.equal(motion.lean(n.sway,n.time+35).kind,'great')
+       assert.equal(motion.lean(n.sway,n.time+35),null)
+       assert.equal(taps.hit(n.type,n.time).kind,'great')
+       assert.equal(taps.lean(n.sway,n.time),null)
+       assert.ok(!n.pads&&n.time-chart[j-1].time>475&&chart[j+1].time-n.time>475)
+     }
+   }
+ }else assert.equal(patterns.size,s.id==='river'?2:1,s.title+' repeated hook')
  if(s.id==='river'){
    for(const notes of Object.values(s.charts)){
      assert.equal(notes.at(-1).time,78284)

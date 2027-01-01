@@ -50,7 +50,7 @@
     mix: 'auto',haptic:true,
     bgmVol: 78,
     sfxVol: 92,
-    offsetMs: 0,
+    offsetMs: 0, output:'auto', btMs:0, btHits:'soft', sway:true,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     records: {}
   }
@@ -71,6 +71,7 @@
   }
 
   const save = loadSave()
+  Audio.configureOutput(save.output,save.btMs,save.btHits)
   Audio.setVolumes(save.bgmVol / 100, save.sfxVol / 100)
   stage.setReducedMotion(save.reducedMotion)
   document.body.classList.toggle('reduce',save.reducedMotion)
@@ -131,7 +132,7 @@
   }
 
   function recKey(songId,diffId){
-    return (SONGS===originals?'classic8:':'short8:')+songId+':'+diffId
+    return (SONGS===originals?'classic8:':songId==='sidestep'?'short9:':'short8:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
@@ -162,7 +163,12 @@
     const activeSong = getSong(save.selectedSong)
     btnAuto.classList.toggle('active', save.autoPlay)
     btnAuto.setAttribute('aria-pressed',String(save.autoPlay))
-    btnPlay.textContent=save.autoPlay?'开始观摩':'开始敲鼓'
+    const step=activeSong.id==='sidestep'&&!save.autoPlay
+    $('difficulty-caption').hidden=step
+    $('sway-switch').hidden=!step
+    $('sway-switch').textContent=save.sway?'体感开':'体感关'
+    $('sway-switch').setAttribute('aria-pressed',String(save.sway))
+    btnPlay.textContent=save.autoPlay?'开始观摩':step&&save.sway?'开始敲鼓 · 副歌左右倾':'开始敲鼓'
     const scroll=songGrid.scrollTop
     songGrid.classList.toggle('expanded',SONGS.length>5)
     songGrid.innerHTML=''
@@ -173,14 +179,15 @@
       const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
       const v7=save.records[(SONGS===originals?'classic7:':'short7:')+s.id+':'+save.selectedDiff]
       const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
-      const rec=current||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
+      const v8=s.id==='sidestep'&&save.records['short8:sidestep:'+save.selectedDiff]
+      const rec=current||v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.id==='sidestep'?'体感':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -253,7 +260,7 @@
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
       stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads,ev.angle)
-      if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
+      if(!save.autoPlay&&!ev.note.sway)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       return
     }
@@ -281,7 +288,50 @@
     if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
   }
 
+  const pose=window.createSideStep((direction,stamp)=>{
+    if(phase!=='playing'||!session||save.autoPlay||!save.sway||session.state.song.id!=='sidestep')return
+    const now=Audio.getSongTimeMs(stamp),ev=session.lean(direction,now)
+    if(!ev)return
+    const side=direction<0?'L':'R'
+    tapPad(ev.color,side)
+    stage.strike(side,true)
+    Audio.strike(ev.color,ev)
+    pulse(ev.color,ev.combo)
+    handleJudgmentEvent(ev,ev.color)
+    session.state.leanFlash=now+295
+    updateHUD()
+  })
+  $('sway-switch').onclick=()=>{
+    save.sway=!save.sway
+    persist();renderMenu()
+    message(save.sway?'跟着箭头轻倾手机 · 左红右蓝':'用按键代替体感 · 左红右蓝')
+  }
+  function beginPose(){
+    pose.stop()
+    $('lean-prompt').hidden=true
+    $('lean-prompt').textContent=''
+    if(session?.state.song.id==='sidestep'&&save.sway&&!save.autoPlay)pose.start()
+  }
+  function cuePose(s,ms){
+    if(!s.moves.length||s.autoPlay)return
+    const cue=$('lean-prompt')
+    const n=s.moves.find(n=>!n.hit&&!n.missed&&n.time>=ms-210)
+    const sensor=pose.available()
+    let text='',side=''
+    if(ms<s.leanFlash){
+      text='侧步命中  × '+s.leanHits;side='hit'
+    }else if(n&&n.time-ms<1850){
+      side=String(n.sway)
+      text=n.sway<0?(sensor?'← 左倾 · 或敲红鼓':'← 敲左边红鼓'):(sensor?'右倾 · 或敲蓝鼓 →':'敲右边蓝鼓 →')
+    }else if(ms<4200||ms>30100&&ms<33800){
+      text=sensor?'跟箭头轻倾手机 · 左红右蓝':'箭头用鼓键敲 · 左红右蓝'
+    }
+    s.leanCue=!!text
+    if(cue.textContent!==text){cue.textContent=text;cue.hidden=!text;cue.dataset.side=side}
+  }
+
   function finishSong() {
+    pose.stop()
     phase = 'result'
     Audio.stopSong()
     const sum = session.getSummary()
@@ -341,6 +391,7 @@
     const stats=session.state
     $('performance-summary').textContent=stats.adaptive?'华丽演奏 '+stats.flourish+' 拍 · 最高状态 '+Math.round(stats.peakEnergy*100)+'%':'固定编曲 · '+$('opt-mix').selectedOptions[0].text.split(' · ').pop()
     $('timing-summary').textContent=timings.length?'命中平均偏差 · '+(mean===0?'正拍':(mean>0?'慢 ':'快 ')+Math.abs(mean)+' ms'):''
+    if(stats.leanHits>0&&!save.autoPlay)$('performance-summary').textContent+=' · 体感命中 '+stats.leanHits+'/'+stats.moves.length
     resultModal.classList.remove('hidden')
   }
 
@@ -351,6 +402,7 @@
 
     const songMs = Audio.getSongTimeMs()
     const events = session.update(songMs)
+    cuePose(session.state,songMs-session.state.offsetMs)
     const sections=session.state.song.sections
     while(partIndex+1<sections.length&&songMs>=sections[partIndex+1].time){
       const part=sections[++partIndex]
@@ -398,6 +450,7 @@
     if(phase==='loading')return
     stopPreview()
     const id=++request
+    pose.stop()
     if(rafId)cancelAnimationFrame(rafId)
     phase='loading'
     markHold(null)
@@ -412,7 +465,8 @@
     const speed = Number(speedSelect.value) || 1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
-    const voices=river?{don:['鼓','大鼓'],ka:['木','响木'],ding:['弦','泛音']}:
+    const voices=song.id==='sidestep'?{don:['咚','低鼓'],ka:['咔','军鼓'],ding:['叮','金鼓']}:
+                 river?{don:['鼓','大鼓'],ka:['木','响木'],ding:['弦','泛音']}:
                        {don:['咚','鼓心'],ka:['咔','鼓边'],ding:['叮','金鼓']}
     for(const btn of gameScreen.querySelectorAll('.pad-btn')){
       const [name,detail]=voices[btn.dataset.color]
@@ -422,12 +476,13 @@
     }
     stage.startFilm(river,speed)
     session = createSession(song, save.selectedDiff, {
-      offsetMs: save.autoPlay?0:save.offsetMs*speed,
+      offsetMs: save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
       autoPlay: save.autoPlay,
       touchMode,
       judgeMode: save.judgeMode
     })
     try{
+      beginPose()
       session.state.speed=speed
       const started=await Audio.startSong(song,{speed,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
@@ -439,6 +494,7 @@
       menuScreen.inert=pauseModal.inert=resultModal.inert=false
     }
     if(document.hidden){backToMenu();return}
+    session.state.offsetMs=save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed
     stage.reset()
     partIndex = -1
     updateMusic()
@@ -486,6 +542,7 @@
   function pauseGame() {
     if (phase !== 'playing') return
     phase = 'paused'
+    pose.stop()
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.pauseSong()
     stage.pauseFilm()
@@ -498,11 +555,13 @@
     if(phase!=='paused'||$('btn-resume').disabled)return
     const id=request
     $('btn-resume').disabled=true
+    beginPose()
     let resumed=false
     try{resumed=await Audio.resumeSong()}catch{}
     $('btn-resume').disabled=false
     if(phase!=='paused'||id!==request)return
     if(!resumed){
+      pose.stop()
       $('resume-note').hidden=false
       $('resume-note').textContent='音频未恢复，请检查媒体音量，再点一次继续。'
       return
@@ -510,12 +569,14 @@
     $('resume-note').hidden=true
     pauseModal.classList.add('hidden')
     phase='playing'
+    session.state.offsetMs=save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*session.state.speed
     stage.resumeFilm()
     lastFrameMs=performance.now()
     rafId=requestAnimationFrame(loop)
   }
 
   function backToMenu() {
+    pose.stop()
     stage.stopFilm()
     request++
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
@@ -661,7 +722,27 @@
 
   // Settings modal
   const optBgm = $('opt-bgm'), optSfx = $('opt-sfx'), optJudge = $('opt-judge'), optOffset = $('opt-offset'), optReduced = $('opt-reduced')
+  function syncRouteUI(){
+    const {delay,wireless}=Audio.routeInfo()
+    $('output-type').value=save.output
+    $('bt-panel').hidden=!wireless
+    $('local-panel').hidden=wireless
+    $('bt-delay').value=save.btMs
+    $('bt-hits').value=save.btHits
+    $('bt-val').textContent=save.btMs?save.btMs+' ms':'自动'
+    $('output-status').textContent=wireless?'耳机补偿约 '+Math.round(delay)+' ms · 若有回声，可关闭敲鼓声':'当前使用设备时钟。戴蓝牙耳机时可手动切换。'
+  }
+  window.onOutputRoute=()=>{if(!settingsModal.classList.contains('hidden'))syncRouteUI()}
+  function setRoute(){
+    stopCalibration()
+    Audio.configureOutput(save.output,save.btMs,save.btHits)
+    syncRouteUI();persist()
+  }
+  $('output-type').onchange=e=>{save.output=e.target.value;setRoute()}
+  $('bt-delay').oninput=e=>{save.btMs=Number(e.target.value);setRoute()}
+  $('bt-hits').onchange=e=>{save.btHits=e.target.value;setRoute()}
   function syncSettingsUI() {
+    syncRouteUI()
     $('opt-mix').value=save.mix
     $('opt-haptic').checked=save.haptic
     if(!navigator.vibrate&&!window.BunsHaptic) $('haptic-state').textContent='此设备无震动接口'
@@ -674,6 +755,7 @@
   btnSettings.addEventListener('click', () => {
     Audio.unlock()
     stopPreview()
+    Audio.detectRoute()
     syncSettingsUI()
     settingsModal.classList.remove('hidden')
   })
@@ -685,7 +767,7 @@
     note.textContent=ok?'没听见？调高媒体音量，检查蓝牙输出。':'轻点重试，或在 Safari 重新打开。'
   }
   const calibrate=$('calibrate')
-  let clock=null, taps=[], ticking=false, timer=0, generation=0
+  let calibratingBT=false,clock=null, taps=[], ticking=false, timer=0, generation=0
   function stopCalibration(){
     generation++;clearTimeout(timer);Audio.endCalibration()
     clock=null;ticking=false
@@ -693,15 +775,25 @@
   }
   function recordTap(stamp){
     if(!clock)return
-    const ms=clock()-Math.min(85,Math.max(0,performance.now()-(stamp||performance.now()))), beat=Math.round(ms/500)
+    const ms=clock()-Audio.eventAge(stamp)
+    const span=calibratingBT?720:500
+    const beat=Math.round((ms-(calibratingBT?180:0))/span)
     if(beat<0||beat>15||taps.some(x=>x.beat===beat))return
-    if(beat>0)taps.push({beat,delta:ms-500*beat})
+    taps.push({beat,delta:ms-span*beat})
     calibrate.textContent='继续跟拍 · '+taps.length+' / 8'
     if(taps.length>=8){
       const delta=taps.map(x=>x.delta).sort((a,b)=>a-b)
-      save.offsetMs=Math.max(-220,Math.min(220,Math.round((delta[3]+delta[4])/10)*5))
-      stopCalibration();persist();syncSettingsUI()
-      calibrate.textContent='已校准 '+save.offsetMs+' ms · 重测'
+      const median=Math.round((delta[3]+delta[4])/10)*5
+      stopCalibration()
+      if(delta[6]-delta[1]>155||calibratingBT&&(median<5||median>500)){
+        calibrate.textContent='节奏不稳 · 点这里重测';return
+      }
+      if(calibratingBT){
+        save.btMs=median
+        setRoute()
+      }else save.offsetMs=Math.max(-220,Math.min(220,median))
+      persist();syncSettingsUI()
+      calibrate.textContent='已校准 '+(calibratingBT?save.btMs:save.offsetMs)+' ms · 重测'
     }
   }
   // Calibrate the same finger-down edge used in gameplay. Ignore its later click.
@@ -716,9 +808,10 @@
     ticking=true;taps=[]
     calibrate.textContent='听木击声，跟着点这里'
     try{
-      const elapsed=await Audio.calibration()
+      calibratingBT=Audio.routeInfo().wireless
+      const elapsed=await Audio.calibration(calibratingBT)
       if(i!==generation)return
-      clock=elapsed;timer=setTimeout(stopCalibration,8700)
+      clock=elapsed;timer=setTimeout(stopCalibration,calibratingBT?12400:8700)
     }catch{stopCalibration();calibrate.textContent='音频未就绪 · 重试'}
   }
   $('btn-close-settings').addEventListener('click', () => {
@@ -866,7 +959,7 @@
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
     tracks:[...festival,...originals].map(song=>{
       const classic=originals.includes(song)
-      return {song,id:(classic?'classic8:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
+      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short9:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
     })
   })
   if(save.festival!==false && save.lastPremiere!==113){

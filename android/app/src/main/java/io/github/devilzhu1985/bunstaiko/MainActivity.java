@@ -1,6 +1,13 @@
 package io.github.devilzhu1985.bunstaiko;
 
 import android.app.Activity;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.content.ClipData;
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -45,6 +52,54 @@ public class MainActivity extends Activity {
     private WebView game;
     private AppUpdater updater;
     private long lastPulse;
+    private SensorManager sensors;
+    private long lastPose;
+    private boolean tracking;
+    private final float[] matrix = new float[9];
+    private final SensorEventListener motion = new SensorEventListener() {
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        @Override public void onSensorChanged(SensorEvent event) {
+            if (!tracking || !game.hasWindowFocus() || event.timestamp-lastPose < 20000000L) return;
+            lastPose = event.timestamp;
+            SensorManager.getRotationMatrixFromVector(matrix, event.values);
+            int rotation = game.getDisplay() == null ? 0 : game.getDisplay().getRotation();
+            float tilt = rotation == 0 ? -matrix[6] : rotation == 1 ? matrix[7]
+                : rotation == 2 ? matrix[6] : -matrix[7];
+            long age = Math.max(0L, (SystemClock.elapsedRealtimeNanos()-event.timestamp)/1000000L);
+            if (age > 120 || !Float.isFinite(tilt)) return;
+            game.evaluateJavascript("window.sidePose&&window.sidePose("+tilt+","+rotation+","+age+")",null);
+        }
+    };
+
+    private void trackPose(boolean enable) {
+        if (sensors == null) sensors = getSystemService(SensorManager.class);
+        if (sensors == null) return;
+        if (tracking) sensors.unregisterListener(motion);
+        tracking = false;
+        lastPose = 0;
+        if (!enable) return;
+        Sensor sensor = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+        if (sensor == null) sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (sensor != null) tracking = sensors.registerListener(motion, sensor, 20000);
+    }
+
+    private boolean bluetoothOutput() {
+        try {
+            AudioManager audio = getSystemService(AudioManager.class);
+            if (audio == null) return false;
+            if (Build.VERSION.SDK_INT >= 33) {
+                AudioAttributes attrs = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build();
+                for (AudioDeviceInfo device : audio.getAudioDevicesForAttributes(attrs)) {
+                    int type = device.getType();
+                    if (type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        || type == AudioDeviceInfo.TYPE_BLE_HEADSET || type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+                        || type == AudioDeviceInfo.TYPE_HEARING_AID) return true;
+                }
+                return false;
+            }
+            return audio.isBluetoothA2dpOn();
+        } catch (RuntimeException ignored) { return false; }
+    }
 
     private void drumPulse(String key) {
         if (key == null || key.length() > 7) return;
@@ -103,6 +158,17 @@ public class MainActivity extends Activity {
         prefs.setSupportZoom(false);
         prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(game, "BunsRoute",
+                Collections.singleton("https://appassets.androidplatform.net"),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && HOME.equals(view.getUrl()) && "check".equals(message.getData()))
+                        reply.postMessage(bluetoothOutput() ? "bt" : "other");
+                });
+            WebViewCompat.addWebMessageListener(game, "BunsPose",
+                Collections.singleton("https://appassets.androidplatform.net"),
+                (view, message, origin, mainFrame, reply) -> {
+                    if (mainFrame && HOME.equals(view.getUrl())) trackPose("start".equals(message.getData()));
+                });
             WebViewCompat.addWebMessageListener(game, "BunsHaptic",
                 Collections.singleton("https://appassets.androidplatform.net"),
                 (view, message, origin, mainFrame, reply) -> {
@@ -170,6 +236,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onPause() {
+        trackPose(false);
         updater.pause();
         if (game != null && HOME.equals(game.getUrl())) {
             game.evaluateJavascript("window.handleBackground && window.handleBackground()", null);

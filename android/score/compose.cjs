@@ -142,6 +142,7 @@ function arrange(s,classic){
   })
   s.charts[id]=chorus(s,slug,level,s.charts[id],timing[slug])
  }
+ if(slug==='sidestep')require('./steps.cjs')(s)
  console.log(slug,DIFFS.map(({id})=>s.charts[id].length).join(' / '))
 }
 for(const s of SONGS)arrange(s,true)

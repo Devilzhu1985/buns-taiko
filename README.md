@@ -2,6 +2,12 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.14.0
+
+- 《Side Step》四档副歌加入五组侧步。箭头到判定圈时轻倾手机，放平后再倾，或向另一侧倾。也可以按左红、右蓝。平放平板时可在选曲页关掉体感。手机只在演奏时读取朝向，数据留在本机。新谱独立计分，其余 17 首谱面不变。
+- 戴好耳机，选「设置 → 音频同步 → 蓝牙耳机 → 跟拍校准」，听声音跟拍 8 下。蓝牙的总延迟同时补偿画面和判定，手动值替代自动估计。耳机传输仍会延迟现场敲击声，可以选择轻声或静音。换回外放时选「自动识别」或「外放 / 有线」。
+- 《Side Step》用 [Versilian Studios 的 VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/) 中的 [CC0 单击实录](https://github.com/sgossner/VSCO-2-CE/tree/52ceb8232052f43e60090dbdccc6eff7d0252ac2)。闷大鼓、军鼓、邦戈鼓、沙响和双音铃用原始录音剪辑混合。单击分力度、轮换录音，双击和短划有专属重音，黄色叮声沿用原版。副歌编排在 `android/score/steps.cjs`。
+
 ## 手机版 1.13.0
 
 新增国风抒情曲《多留一寸》完整版（3 分 12 秒）。四档分别有 243、323、410、557 个击打点。全曲库简单档的高潮用重复四拍，进阶难度逐步加入加花、双击与短划。Android 在 8、20、40 连击时逐档增强震动。点「自动观摩」可听整首示范。手打时只响应你的操作。红蓝双击奏双槌重音，红黄双击把原来的叮声叠在低鼓上。大红鼓短划放出低频余韵，大蓝鼓短划带出回弹。《渡江令》改用大鼓、清脆响木与古琴，后半段两次呼应后跟随琴弦渐收。新谱使用独立好友榜，旧谱个人纪录保留。

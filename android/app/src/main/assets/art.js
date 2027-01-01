@@ -374,7 +374,7 @@
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
         label(gogo?'热演 ×1.2':'连 击',mid,cy+comboSize*.77,Math.max(11,comboSize*.31),gold)
       }else if(bad)label('再来！',mid,cy,comboSize*.54,cream)
-      if(party>0 && t>=s.cautionUntil){
+      if(!s.leanCue && party>0 && t>=s.cautionUntil){
         c.save();c.translate(mid,top*.165);c.rotate(-.06)
         const f=Math.min(top*.131,W*.065)*Math.min(1,party*5)
         if(f>1)label(banner,0,0,f,gold)
@@ -465,6 +465,21 @@
         if(x>W+R*2)break
         const roll=n.type==='roll',big=window.BunsEngine.isBig(n.type)
         const col=window.BunsEngine.noteColor(n.type)
+        if(n.sway){
+          const left=n.sway<0, fill=left?'#ee443b':'#1288db'
+          circle(c,x,Y,R*1.08,ink,gold,2)
+          circle(c,x,Y,R*.94,fill,cream,Math.max(1,R*.09))
+          c.save()
+          c.translate(x,Y)
+          c.scale(n.sway*R,R)
+          c.beginPath()
+          c.moveTo(-.64,-.17);c.lineTo(.02,-.17);c.lineTo(.02,-.52)
+          c.lineTo(.69,0);c.lineTo(.02,.52);c.lineTo(.02,.17);c.lineTo(-.64,.17)
+          c.closePath();c.fillStyle=cream;c.fill()
+          c.restore()
+          label(left?'左':'右',x,Y+L*.344,clamp(L*.126,9,21),left?'#ffae97':'#7cdfff',null)
+          continue
+        }
         if(n.pads){
           // The whole stack has one time coordinate. Pressed voices light up immediately.
           const count=n.pads.length
@@ -550,7 +565,7 @@
         scenery(song)
         lights(song,s,t,pulse)
         showStage(song,s,t,pulse)
-        if(party<=0||t<s.cautionUntil)mood(s,t,pulse)
+        if(!s.leanCue && (party<=0||t<s.cautionUntil))mood(s,t,pulse)
       }
       trackView(song,s,t,pulse)
       for(const f of fly){
