@@ -3,7 +3,7 @@
   const SAVE_KEY = 'bunstaiko-save-1'
   const { DIFFS, SONGS:originals } = window.BunsSongs
   // Feature the two latest songs first, retaining the player's library and score history.
-  const festival=window.BunsFestival.slice().sort((a,b)=>Number(b.edition===110)-Number(a.edition===110)||Number(b.index>=originals.length)-Number(a.index>=originals.length)||Number(!!b.edition)-Number(!!a.edition))
+  const festival=window.BunsFestival.slice().sort((a,b)=>Number(b.edition===111)-Number(a.edition===111)||Number(b.edition===110)-Number(a.edition===110)||Number(b.index>=originals.length)-Number(a.index>=originals.length)||Number(!!b.edition)-Number(!!a.edition))
   let SONGS=originals
   const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
@@ -173,7 +173,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition===110?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition===111?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -285,6 +285,7 @@
     // Save record only when not in auto-play mode
     let isNew = false
     if (!save.autoPlay) {
+      club.record(sum,session.state.speed)
       const key = recKey(sum.songId, sum.diffId)
       const prev = save.records[key]
       if (!prev || sum.score > prev.score) {
@@ -421,6 +422,7 @@
       judgeMode: save.judgeMode
     })
     try{
+      session.state.speed=speed
       const started=await Audio.startSong(song,{speed,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
@@ -481,18 +483,30 @@
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.pauseSong()
     stage.pauseFilm()
+    $('resume-note').hidden=true
     renderPauseDiffs()
     pauseModal.classList.remove('hidden')
   }
 
-  function resumeGame() {
-    if (phase !== 'paused') return
+  async function resumeGame() {
+    if(phase!=='paused'||$('btn-resume').disabled)return
+    const id=request
+    $('btn-resume').disabled=true
+    let resumed=false
+    try{resumed=await Audio.resumeSong()}catch{}
+    $('btn-resume').disabled=false
+    if(phase!=='paused'||id!==request)return
+    if(!resumed){
+      $('resume-note').hidden=false
+      $('resume-note').textContent='音频未恢复，请检查媒体音量，再点一次继续。'
+      return
+    }
+    $('resume-note').hidden=true
     pauseModal.classList.add('hidden')
-    phase = 'playing'
-    Audio.resumeSong()
+    phase='playing'
     stage.resumeFilm()
-    lastFrameMs = performance.now()
-    rafId = requestAnimationFrame(loop)
+    lastFrameMs=performance.now()
+    rafId=requestAnimationFrame(loop)
   }
 
   function backToMenu() {
@@ -613,6 +627,7 @@
   scrub.onchange=()=>{seeking=false;if(playing)playFrom(position)}
   scrub.onpointercancel=()=>{seeking=false}
   window.onBack=()=>{
+    if(club.close())return true
     if(!library.classList.contains('hidden')){closeLibrary();return true}
     if(listener)closeListen()
     else if(!settingsModal.classList.contains('hidden'))$('btn-close-settings').click()
@@ -656,6 +671,13 @@
     syncSettingsUI()
     settingsModal.classList.remove('hidden')
   })
+  $('test-sound').onclick=async()=>{
+    const note=$('sound-note')
+    if(!save.sfxVol){note.textContent='请先调高鼓声音量';return}
+    stopCalibration()
+    const ok=await Audio.testSound().catch(()=>false)
+    note.textContent=ok?'没听见？调高媒体音量，检查蓝牙输出。':'轻点重试，或在 Safari 重新打开。'
+  }
   const calibrate=$('calibrate')
   let clock=null, taps=[], ticking=false, timer=0, generation=0
   function stopCalibration(){
@@ -782,6 +804,10 @@
 
   // Physical drum order: red, gold, blue.
   window.addEventListener('keydown', e => {
+    if(club.visible()){
+      if(e.key==='Escape')club.close()
+      return
+    }
     if (e.repeat) return
     const k = e.key.toLowerCase()
     if(ticking && k===' '){e.preventDefault();recordTap();return}
@@ -820,11 +846,29 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.handleBackground()})
 
   syncSettingsUI()
-  if(save.festival!==false && save.lastPremiere!==110){
+  const club=createPlayers({
+    save,persist,stopPreview,renderMenu,diffs:DIFFS,
+    challenge(track,difficulty,mode){
+      selectLibrary(!originals.includes(track))
+      save.selectedSong=track.id
+      save.selectedDiff=difficulty
+      save.judgeMode=mode
+      save.autoPlay=false
+      speedSelect.value='1'
+      persist();renderMenu();startGame()
+    },
+    selected:()=>recKey(save.selectedSong,'').slice(0,-1),
+    tracks:[...festival,...originals].map(song=>{
+      const classic=originals.includes(song)
+      return {song,id:(classic?'classic6:':'short6:')+song.id,label:song.title+(classic?' · 经典':'')}
+    })
+  })
+  if(save.festival!==false && save.lastPremiere!==111){
     save.selectedSong=festival[0].id
     save.festivalSelection=festival[0].id
-    save.lastPremiere=110
+    save.lastPremiere=111
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)
+  club.checkLink()
 })()

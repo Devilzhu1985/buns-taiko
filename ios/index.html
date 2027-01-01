@@ -15,12 +15,17 @@
   <title>软糖太鼓 · Buns Taiko</title>
   <link rel="icon" href="./icon-192.png">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./players.css">
   <link rel="stylesheet" href="../../../../../ios/apple.css">
 </head>
 <body>
   <section id="menu-screen" class="menu-screen">
     <div class="cover">
       <h1><span>软糖</span><span>太鼓</span><small>✦　BUNS TAIKO　✦</small></h1>
+      <div class="player-links">
+        <button id="btn-player" aria-label="玩家档案"><i class="mochi" id="profile-icon"></i><b id="player-label">玩家</b></button>
+        <button id="btn-ranking" aria-label="好友排行榜"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5c0 10-12 10-12 0Z M6 5H2q0 7 6 7 M18 5h4q0 7-6 7 M12 16v5 M7 21h10"/></svg>好友榜</button>
+      </div>
     </div>
     <main class="deck">
       <header class="menu-header">
@@ -37,7 +42,7 @@
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.10.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
+      <div class="foot"><span>v1.11.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -98,7 +103,7 @@
   <div id="library-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="切换曲库">
     <div class="modal-card library">
       <h2>我的曲库</h2>
-      <button id="use-festival" class="collection"><b>新曲特辑</b><small>9 首短曲 · 36 张谱面</small></button>
+      <button id="use-festival" class="collection"><b>新曲特辑</b><small>11 首短曲 · 44 张谱面</small></button>
       <button id="use-original" class="collection"><b>经典曲库</b><small>5 首分层配乐 · 20 张谱面</small></button>
       <p>两套曲库独立保存成绩和选曲进度。<br>新曲由 Suno 生成，仅供个人非商业使用。</p>
       <div class="modal-actions">
@@ -107,11 +112,61 @@
     </div>
   </div>
 
+  <div id="club" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="玩家和排行榜">
+    <div class="modal-card club-card">
+      <div class="club-tabs">
+        <button id="tab-player">玩家档案</button><button id="tab-ranking">好友榜</button>
+        <button id="club-close" aria-label="关闭">×</button>
+      </div>
+      <section id="player-page">
+        <div class="player-banner">
+          <i class="mochi" id="my-face"></i>
+          <div><b id="my-name"></b><small>当前玩家 · 本机档案</small></div>
+          <button id="edit-player">编辑</button>
+        </div>
+        <div class="my-stats" id="my-stats"></div>
+        <form hidden id="player-editor">
+          <label for="player-name">玩家昵称</label>
+          <input id="player-name" placeholder="输入昵称" maxlength="16" autocomplete="off" required>
+          <div id="face-picks" aria-label="选择头像"></div>
+          <div class="club-buttons"><button type="button" id="cancel-edit">取消</button><button class="club-main" type="submit">保存档案</button></div>
+        </form>
+        <div id="player-switch">
+          <div class="club-label">切换玩家<button id="add-player">＋ 新玩家</button></div>
+          <div id="roster"></div>
+        </div>
+        <p>昵称和成绩保存在本机。只在你点分享时生成单曲成绩链接。</p>
+      </section>
+      <section id="rank-page" hidden>
+        <div class="rank-filters">
+          <select id="rank-song" aria-label="排行曲目"></select>
+          <select id="rank-diff" aria-label="排行难度"></select>
+          <select id="rank-judge" aria-label="排行判定"><option value="relaxed">休闲</option><option value="arcade">街机</option></select>
+        </div>
+        <div id="rank-head" class="club-label"></div>
+        <div id="rank-list"></div>
+        <p id="rank-rule"></p>
+        <button class="play-btn" id="challenge-score">挑战这首</button>
+        <div class="club-buttons">
+          <button id="import-score">收成绩</button>
+          <button class="club-main" id="share-score">分享我的成绩</button>
+        </div>
+        <div id="exchange" hidden>
+          <textarea rows="2" id="score-code" aria-label="成绩链接或成绩码" placeholder="粘贴好友分享的链接或成绩码"></textarea>
+          <button id="apply-score">查看成绩</button>
+        </div>
+        <p id="rank-help">好友成绩由双方分享，保存在这台设备上。</p>
+      </section>
+      <div role="status" id="club-status"></div>
+    </div>
+  </div>
+
   <div id="pause-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2>已暂停</h2>
       <p id="pause-info" style="color: var(--muted); margin-top: 0;">小包轻点。金圈大包按下同色鼓，往任意方向短划。<br>按下时判节奏，划出就能松手。键盘仍按住。<br>上下叠在一起的两个包子要双手齐敲。</p>
-      <div id="pause-diff-group" class="pause-diff-group"></div>
+      <p id="resume-note" role="status" hidden></p>
+      <div class="tablet-layout" id="pause-layout"></div><div id="pause-diff-group" class="pause-diff-group"></div>
       <div class="modal-actions">
         <button id="btn-resume" class="play-btn" type="button">继续演奏</button>
         <button id="btn-restart" class="btn-secondary" type="button">重新开始</button>
@@ -123,7 +178,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.10.0</h2>
+      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.11.0</h2>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -142,6 +197,10 @@
         <label for="opt-sfx">鼓声音量</label>
         <input id="opt-sfx" type="range" min="0" max="100" value="92">
         <span id="opt-sfx-val" class="setting-val">92%</span>
+      </div>
+      <div class="setting-row">
+        <button class="btn-secondary" id="test-sound" type="button">试听三声鼓</button>
+        <span class="small" id="sound-note" role="status">检查扬声器或耳机</span>
       </div>
       <div class="setting-row">
         <label for="opt-judge">判定容错</label>
@@ -194,6 +253,7 @@
       </div>
       <div class="modal-actions">
         <button id="btn-res-retry" class="play-btn" type="button">再来一局</button>
+        <button id="res-ranking" class="btn-secondary">查看好友榜</button>
         <button id="btn-res-menu" class="btn-secondary" type="button">返回选歌</button>
       </div>
     </div>
@@ -230,7 +290,7 @@
         </ol>
         <div class="offline-box">
           <strong id="offline-title" role="status">正在检查离线曲库</strong>
-          <progress id="offline-meter" max="20" value="0" aria-label="离线曲库进度"></progress>
+          <progress id="offline-meter" max="22" value="0" aria-label="离线曲库进度"></progress>
           <span id="offline-detail">可边下载边玩</span>
         </div>
         <button type="button" class="btn-secondary" id="retry-offline" hidden>重试下载</button>
@@ -250,10 +310,12 @@
   <script src="./songs.js"></script>
   <script src="./suno/charts.js"></script>
   <script src="./suno/encore.js"></script>
+  <script src="./suno/voices.js"></script>
   <script src="./engine.js"></script>
   <script src="./audio.js"></script>
   <script src="./river.js"></script>
   <script src="./art.js"></script>
+  <script src="./players.js"></script>
   <script src="./app.js"></script>
   <script src="../../../../../ios/apple.js"></script>
 </body>

@@ -31,11 +31,77 @@
     src.connect(env);env.connect(drums)
     src.start(at);src.stop(at+.11)
   }
+  const appleTouch=/iPad|iPhone|iPod/.test(navigator.userAgent)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+  // On iOS the default Web Audio session can be classed as ambient.
+  // Enter media playback from the user's tap, before decoding any samples.
+  let route,routeTimer,legacy=false
+  function activateOutput(){
+    if(!appleTouch)return
+    clearTimeout(routeTimer)
+    try{
+      if(navigator.audioSession){
+        navigator.audioSession.type='playback'
+        if(!legacy&&navigator.audioSession.type==='playback')return
+      }
+    }catch{}
+    // Older Safari needs an inline media element for the playback route.
+    // Generate one second of PCM silence locally. It never drives the clock.
+    if(!route){
+      const pcm=new Uint8Array(16044),v=new DataView(pcm.buffer)
+      for(const [i,str] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]){
+        for(let j=0;j<str.length;j++)pcm[i+j]=str.charCodeAt(j)
+      }
+      for(const [i,n] of [[4,16036],[16,16],[24,8000],[28,16000],[40,16000]])v.setUint32(i,n,true)
+      for(const [i,n] of [[20,1],[22,1],[32,2],[34,16]])v.setUint16(i,n,true)
+      route=document.createElement('audio')
+      route.setAttribute('playsinline','')
+      route.loop=true
+      route.src=URL.createObjectURL(new Blob([pcm],{type:'audio/wav'}))
+    }
+    if(route.paused)route.play().catch(()=>{})
+  }
+  function idleOutput(delay=0){
+    if(!appleTouch)return
+    clearTimeout(routeTimer)
+    const idle=()=>{
+      route?.pause()
+      try{if(navigator.audioSession?.type==='playback')navigator.audioSession.type='auto'}catch{}
+    }
+    if(delay)routeTimer=setTimeout(idle,delay)
+    else idle()
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)idleOutput()})
+  async function running(){
+    if(ctx.state==='running')return true
+    try{await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,1100))])}catch{}
+    return ctx.state==='running'
+  }
+  async function testSound(){
+    // Also try the inline fallback if an apparently running session is silent.
+    legacy=appleTouch
+    activateOutput()
+    unlock()
+    try{
+      await prepare()
+      if(!await running())return false
+      const at=ctx.currentTime+.04
+      one(samples.don,at,1,.68,drums)
+      one(samples.ka,at+.34,1,.65,drums)
+      one(samples.ding,at+.68,1,.6,drums)
+      return true
+    }finally{if(!current||current.paused)idleOutput(1200)}
+  }
   function unlock(){
     if(!ctx){
       const AC=window.AudioContext||window.webkitAudioContext
       if(!AC)throw new Error('AudioContext unavailable')
       ctx=new AC({latencyHint:'interactive'})
+      ctx.addEventListener('statechange',()=>{
+        if(current&&!current.paused&&!current.preview&&['interrupted','suspended'].includes(ctx.state)){
+          window.handleBackground?.()
+        }
+      })
       samples.ding=bell()
       music=ctx.createGain()
       drums=ctx.createGain()
@@ -168,7 +234,7 @@
     setTimeout(()=>group.disconnect(),50)
     s.group=null
   }
-  function stopSong(){take++;silence(current);current=null}
+  function stopSong(){take++;silence(current);current=null;idleOutput(1300)}
   // These stems share the same pitched melody. Only the orchestration changes.
   function setEnergy(value,instant=false){
     const s=current
@@ -247,6 +313,7 @@
   async function startSong(song,{speed=1,chart=null,preview=false,from=null}={}){
     stopSong()
     const serial=take
+    activateOutput()
     unlock()
     for(const path of buffers.keys()){
       if(path.endsWith('.mp3') && path!==song.audioUrl && path!==song.coreUrl)buffers.delete(path)
@@ -266,7 +333,7 @@
     if(Math.abs(buffer.duration-song.durationMs/1000)>.065 ||
        (rhythm&&!coreDelay&&Math.abs(rhythm.duration-buffer.duration)>.012))throw new Error('mismatched stems')
     if(ctx.state!=='running'){
-      await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,850))])
+      await running()
       if(serial!==take)return false
       if(ctx.state!=='running')throw new Error('suspended')
     }
@@ -278,13 +345,23 @@
     if(!current||current.paused)return
     current.at=getSongTimeMs()
     current.paused=true
+    idleOutput()
     silence(current)
   }
-  function resumeSong(){unlock();if(current?.paused)run(current)}
+  async function resumeSong(){
+    const s=current
+    if(!s?.paused)return false
+    activateOutput()
+    unlock()
+    if(!await running()||current!==s||!s.paused||document.hidden)return false
+    run(s)
+    return true
+  }
   let clicks=null
-  function endCalibration(){if(clicks)clicks.disconnect();clicks=null}
+  function endCalibration(){if(clicks){clicks.disconnect();idleOutput()}clicks=null}
   async function calibration(){
     endCalibration()
+    activateOutput()
     const bus=clicks=unlock().createGain()
     await prepare()
     if(clicks!==bus)return
@@ -294,5 +371,5 @@
     return ()=>1000*(heardTime()-first)
   }
   function strike(color,count=1){playHit(color,ctx.currentTime,drums,1/Math.sqrt(count))}
-  window.BunsAudio={unlock,pop,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
+  window.BunsAudio={unlock,testSound,pop,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
 })()

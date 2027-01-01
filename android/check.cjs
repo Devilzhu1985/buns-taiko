@@ -13,10 +13,12 @@ const window={}
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/charts.js'),'utf8'),{window})
 assert.ok(page.includes('./suno/encore.js'))
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/encore.js'),'utf8'),{window})
+assert.ok(page.includes('./suno/voices.js'))
+require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/voices.js'),'utf8'),{window})
 const festival=window.BunsFestival
-assert.equal(festival.length,9)
-assert.equal(new Set(festival.map(s=>s.id)).size,9)
-assert.ok(page.includes("9 首短曲 · 36 张谱面"))
+assert.equal(festival.length,11)
+assert.equal(new Set(festival.map(s=>s.id)).size,11)
+assert.ok(page.includes("11 首短曲 · 44 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
 assert.deepEqual(Songs.DIFFS.map(d=>d.id),['easy','light','normal','hard'])
@@ -27,7 +29,7 @@ for(const s of Songs.SONGS.concat(festival)){
  let lastStars=0
  if(s.index<5)assert.equal(s.id,Songs.SONGS[s.index].id)
  else{
-   assert.equal(s.id,['sidestep','bell','river','rooftop'][s.index-5])
+   assert.equal(s.id,['sidestep','bell','river','rooftop','popbox','ticket'][s.index-5])
    assert.equal(s.audioUrl,'./suno/'+s.id+'.mp3')
    assert.ok(fs.statSync(path.join(assets,s.id==='river'?'suno/river.webp':'assets/'+s.id+'.svg')).size>1000)
  }
@@ -51,7 +53,7 @@ for(const s of Songs.SONGS.concat(festival)){
   assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
   lastStars=stars
   if(festival.includes(s)){
-    assert.ok(s.durationMs>=(['matsuri','rooftop'].includes(s.id)?60000:75000) && s.durationMs<=95000)
+    assert.ok(s.durationMs>=(['matsuri','rooftop','popbox'].includes(s.id)?60000:75000) && s.durationMs<=95000)
     assert.equal(s.edition===18,['matsuri','odaiko','sidestep','bell'].includes(s.id))
     assert.ok(a.some(n=>n.pads?.length===2))
   }

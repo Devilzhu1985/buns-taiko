@@ -113,3 +113,50 @@ button{color:inherit}
   .menu-screen{grid-template-columns:minmax(0,1fr) min(70%,420px)}
   h1{font-size:6vw}
 }
+
+.tablet-layout{display:none}
+/* Tablet split view falls back to the phone controls when the window narrows. */
+@media (min-width:640px) and (min-height:520px){
+  .player-links button{min-height:44px;padding-inline:13px;font-size:15px}
+  .tablet-layout{display:flex;align-items:center;gap:6px;margin:0 auto 16px;font-size:14px;justify-content:center}
+  .tablet-layout button{border:2px solid var(--ink);border-radius:22px;min-height:44px;padding:6px 11px;font-weight:850}
+  .tablet-layout button[aria-pressed=true]{background:var(--gold);box-shadow:0 3px var(--ink)}
+  .drum-dock{height:clamp(186px,33dvh,346px);padding:9px 2.1vw max(22px,calc(var(--bottom) + 10px))}
+  .drum-shell{width:100%;max-width:none}
+  .drum-shell .pad-btn{width:clamp(165px,23vw,290px);height:53%;bottom:1%;font-size:clamp(38px,5dvh,64px);flex-direction:row}
+  .drum-shell .pad-btn.don{left:1%;height:84%;width:clamp(175px,24vw,325px);bottom:7%}
+  .drum-shell .pad-btn.ka{right:1%}
+  .drum-shell .pad-btn.ding{right:6%;top:0;width:clamp(126px,17vw,220px);height:39%;font-size:clamp(32px,4.5dvh,50px)}
+  .drum-shell .pad-name{font-size:.39em}
+  body[data-layout=table] .drum-shell{display:flex;align-items:center;justify-content:center;gap:3vw;max-width:980px}
+  body[data-layout=table] .drum-shell .pad-btn{position:relative;inset:auto;width:28%;height:85%;max-height:23vw;flex:none;flex-direction:column}
+  body[data-layout=table] .drum-shell .ding{width:23%;height:70%;max-height:19vw}
+  .menu-header button,.menu-header #btn-android,.options button,.options select{min-height:44px}
+  .menu-header button,.menu-header #btn-android{min-width:44px}
+  .hud-bar .icon-btn{width:48px;height:48px}
+  .modal-card{max-height:min(93dvh,calc(100dvh - var(--bottom) - var(--top) - 24px))}
+  .modal-card button{min-height:44px}
+  #pause-modal .modal-card,#settings-modal .modal-card{width:min(535px,96%)}
+}
+@media (min-width:640px) and (min-height:850px) and (orientation:portrait){
+  .drum-dock{height:clamp(250px,28dvh,340px)}
+  .drum-shell .pad-btn.ka{width:31%}
+  .drum-shell .pad-btn.ding{right:9%;width:23%}
+  .drum-shell .pad-btn.don{width:32%;height:77%;bottom:8%}
+}
+@media (min-width:850px) and (min-height:600px) and (orientation:landscape){
+  .menu-screen{grid-template-columns:44fr 56fr}
+  h1{font-size:min(9.4vw,12.5dvh)}
+  .menu-header #btn-share span,.menu-header #btn-settings span{display:inline}
+  .menu-header button{padding-inline:11px}
+  .song-grid.expanded{grid-auto-rows:max(68px,calc((100% - 44px) / 5));gap:10px}
+  .song-title{font-size:clamp(17px,2.25dvh,25px)}
+  .song-meta{font-size:clamp(12px,1.55dvh,16px)}
+  .record{font-size:12px}
+  .song-card .preview{min-width:44px;min-height:44px}
+}
+@media(min-width:640px) and (max-width:980px) and (orientation:landscape){
+  .menu-screen{grid-template-columns:minmax(0,1fr) min(62%,510px)}
+  .menu-header #btn-share span,.menu-header #btn-settings span{display:none}
+  h1{font-size:7vw}
+}

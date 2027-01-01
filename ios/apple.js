@@ -1,6 +1,22 @@
 'use strict'
 ;(() => {
   const $=id=>document.getElementById(id)
+  const layoutKey='bunstaiko-tablet-layout'
+  function tabletLayout(mode){
+    document.body.dataset.layout=mode==='table'?'table':'grip'
+    for(const btn of document.querySelectorAll('.tablet-layout button')){
+      btn.setAttribute('aria-pressed',String(btn.dataset.mode===document.body.dataset.layout))
+    }
+  }
+  for(const bar of document.querySelectorAll('.tablet-layout')){
+    bar.innerHTML='<b>鼓面布局</b><button data-mode="grip">双手握持</button><button data-mode="table">桌面平放</button>'
+    for(const b of bar.querySelectorAll('button'))b.onclick=()=>{
+      tabletLayout(b.dataset.mode)
+      try{localStorage.setItem(layoutKey,b.dataset.mode)}catch{}
+      window.dispatchEvent(new Event('resize'))
+    }
+  }
+  try{tabletLayout(localStorage.getItem(layoutKey))}catch{tabletLayout('grip')}
   const root=new URL('./',location.href)
   const game='https://devilzhu1985.github.io/buns-taiko/ios/'
   const installed=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches
@@ -65,10 +81,10 @@
 
   function render(count,total,done){
     const ok=done&&count===total
-    $('offline-title').textContent=ok?'离线就绪 · 14 首歌曲':done?'还有曲目未缓存':'正在保存离线曲库'
+    $('offline-title').textContent=ok?'离线就绪 · 16 首歌曲':done?'还有曲目未缓存':'正在保存离线曲库'
     $('offline-meter').max=total
     $('offline-meter').value=count
-    $('offline-detail').textContent=ok?'全部 56 张谱面可离线游玩':count+' / '+total+' 个影音文件 · '+(done?'请联网重试':'可以边下载边玩')
+    $('offline-detail').textContent=ok?'全部 64 张谱面可离线游玩':count+' / '+total+' 个影音文件 · '+(done?'请联网重试':'可以边下载边玩')
     retry.hidden=!done||ok
     install.dataset.cache=ok?'ready':done?'retry':'busy'
     label.textContent=available?'更新':installed?(ok?'已离线':'离线'):'安装'
