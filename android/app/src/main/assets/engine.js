@@ -34,7 +34,29 @@
     return type === 'bigDon' || type === 'bigKa'
   }
   function noteColor(type) {
+    if (type === 'ding') return 'ding'
     return type === 'don' || type === 'bigDon' ? 'don' : type === 'ka' || type === 'bigKa' ? 'ka' : 'roll'
+  }
+
+  // Keep the classic timing and roll lengths. Voice each repeated two-bar phrase the same way.
+  function arrangeClassic(song) {
+    const charts = {}
+    for (const [diff, notes] of Object.entries(song.charts)) {
+      charts[diff] = notes.map((note,i) => {
+        if (note.type === 'roll') return note
+        const slot = (note.beat-8)%16
+        const space = note.time-(notes[i-1]?.endTime ?? notes[i-1]?.time ?? -1000)
+        const hook=song.reprises.some(bar=>note.beat>=bar*8 && note.beat<bar*8+16)
+        const downbeat=slot===0 && space>=245 && !hook
+        if (downbeat && (isGogo(song,note.time) || (note.beat%64===40 && note.beat>72))) {
+          const pads=diff==='hard' && isGogo(song,note.time)?['don','ding','ka']:['don','ka']
+          return {...note,type:pads[0],pads}
+        }
+        if (slot===12 || (slot===6 && diff!=='easy')) return {...note,type:'ding'}
+        return note
+      })
+    }
+    return {...song,charts}
   }
 
   function isGogo(song, songMs) {
@@ -71,11 +93,13 @@
     const missMs = preset.miss + easyBoost
     const soulPass = preset.soulPass
     const anyColorEasy = judgeMode === 'relaxed' && diffId === 'easy'
+    const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:105
 
     const rawChart = (song.charts && song.charts[diffId]) || []
     const notes = rawChart.map(n => ({
       ...n,
       hit: false,
+      pressed: n.pads ? [] : null,
       missed: false,
       judgment: null,
       doubleHit: false,
@@ -135,7 +159,7 @@
         state.slips++
         state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
         const color=noteColor(note.type)
-        state.caution=wrong?(color==='don'?'红色敲咚':'蓝色敲咔'):
+        state.caution=note.pads?'同拍一起敲':wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
           delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
         state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)
       }else{
@@ -179,7 +203,7 @@
       }
 
       const base = kind === 'great' ? 1000 : 500
-      const mult = comboMultiplier(state.combo) * (gogo ? 1.2 : 1) * (isBig(note.type) ? (bigBonus ? 2 : 1.35) : 1)
+      const mult = comboMultiplier(state.combo) * (gogo ? 1.2 : 1) * (note.pads ? (note.pads.length===3 ? 2.5 : 1.75) : isBig(note.type) ? (bigBonus ? 2 : 1.35) : 1)
       const points = Math.round(base * mult)
       state.score += points
       state.lastHitMs = songMs
@@ -245,6 +269,20 @@
       if (!candidate) return { kind: 'empty', color, points: 0, combo: state.combo, gogo }
 
       const absD = Math.abs(bestDelta)
+      // A stacked symbol is one judgment. Distinct drums can arrive in any order.
+      // Judge its least accurate tap so that a spread cannot turn into a perfect hit.
+      if(candidate.pads){
+        const n=candidate
+        if(!n.pads.includes(color) || absD>goodMs || (n.pressed.length && adjMs-n.firstPad>chordMs))
+          return applyJudge(n,'miss',bestDelta,rawSongMs,false,true)
+        if(!n.pressed.length){n.firstPad=adjMs;n.worst=bestDelta}
+        if(!n.pressed.includes(color)){
+          n.pressed.push(color)
+          if(absD>Math.abs(n.worst))n.worst=bestDelta
+        }
+        if(n.pressed.length<n.pads.length)return {kind:'partial',note:n,color,points:0}
+        return applyJudge(n,Math.abs(n.worst)<=greatMs?'great':'good',n.worst,rawSongMs)
+      }
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
         if (anyColorEasy) {
@@ -288,15 +326,16 @@
             continue
           }
           if (!note.hit && !note.missed && adjMs >= note.time) {
-            const col = noteColor(note.type)
-            const r = hit(col, note.time + state.offsetMs)
-            if (r) events.push(r)
+            for (const col of note.pads || [noteColor(note.type)]) {
+              const r = hit(col, note.time + state.offsetMs)
+              if (r && r.kind!=='partial') events.push(r)
+            }
           }
         }
       } else {
         for (const note of notes) {
           if (note.type === 'roll' || note.hit || note.missed) continue
-          if (adjMs - note.time > missMs) {
+          if (adjMs - note.time > missMs || (note.pressed?.length && adjMs-note.firstPad>chordMs)) {
             events.push(applyJudge(note, 'miss', adjMs - note.time, rawSongMs))
           }
         }
@@ -347,6 +386,7 @@
     SOUL_PASS,
     isBig,
     noteColor,
+    arrangeClassic,
     isGogo,
     calcGrade,
     createSession

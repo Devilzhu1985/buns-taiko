@@ -4,11 +4,26 @@
   const buffers=new Map()
   const hits=['don','ka','don2','ka2']
   const url=id=>'./assets/audio/'+id+'.wav'
+  // One short metal strike with a soft wooden attack. Bake once, just like the skin samples.
+  function bell(){
+    const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.21),ctx.sampleRate)
+    const data=b.getChannelData(0)
+    for(let i=0;i<data.length;i++){
+      const t=i/ctx.sampleRate, angle=2*Math.PI*t
+      const ring=.53*Math.sin(855*angle)*Math.exp(-23*t)
+        +.23*Math.sin(1362*angle)*Math.exp(-34*t)
+        +.14*Math.sin(2244*angle)*Math.exp(-65*t)
+      const attack=.33*Math.sin((528-4600*t)*angle)*Math.exp(-143*t)
+      data[i]=(ring+attack)*Math.min(1,t*1700,(.21-t)*90)
+    }
+    return b
+  }
   function unlock(){
     if(!ctx){
       const AC=window.AudioContext||window.webkitAudioContext
       if(!AC)throw new Error('AudioContext unavailable')
       ctx=new AC({latencyHint:'interactive'})
+      samples.ding=bell()
       music=ctx.createGain()
       drums=ctx.createGain()
       music.connect(ctx.destination)
@@ -67,6 +82,10 @@
     hits.forEach((id,i)=>samples[id]=arr[i])
   }
   function playHit(kind,when=ctx.currentTime,bus=drums,scale=1){
+    if(kind==='ding'){
+      if(samples.ding)one(samples.ding,when,1,scale*.59,bus)
+      return
+    }
     const rim=kind==='ka'||kind==='bigKa', big=kind.startsWith('big')
     const key=rim?'ka':'don', v=++seq
     const sample=samples[key+(v%2?'2':'')]
@@ -134,7 +153,7 @@
     if(!s.rhythm){
       // A single recording stays intact. Give good streaks a little more air.
       move(s.band,.88+.12*mix)
-      move(s.tone,-2.4+3.6*mix)
+      move(s.tone,-2.4+2.4*mix)
       return
     }
     move(s.core,1-mix)
@@ -187,7 +206,10 @@
           const t=n.time+j*step
           if(t>=s.at)playHit(j%2?'ka':'don',s.zero+t/1000/s.speed,s.fx,.65)
         }
-      }else if(n.time>=s.at)playHit(n.type,s.zero+n.time/1000/s.speed,s.fx,.88)
+      }else if(n.time>=s.at){
+        const pads=n.pads||[n.type]
+        for(const key of pads)playHit(key,s.zero+n.time/1000/s.speed,s.fx,.88/Math.sqrt(pads.length))
+      }
     }
   }
   async function startSong(song,{speed=1,chart=null,preview=false,from=null}={}){
@@ -229,5 +251,6 @@
     for(let i=0;i<16;i++)one(samples.ka,first+i*.5,i%4===0?1.15:1,.83,bus)
     return ()=>1000*(heardTime()-first)
   }
-  window.BunsAudio={unlock,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
+  function strike(color,count=1){playHit(color,ctx.currentTime,drums,1/Math.sqrt(count))}
+  window.BunsAudio={unlock,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
 })()

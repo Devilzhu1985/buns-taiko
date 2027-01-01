@@ -1,7 +1,8 @@
 'use strict'
 ;(() => {
   const SAVE_KEY = 'bunstaiko-save-1'
-  const { SONGS: originals, DIFFS } = window.BunsSongs
+  const { DIFFS } = window.BunsSongs
+  const originals = window.BunsSongs.SONGS.map(window.BunsEngine.arrangeClassic)
   const festival=window.BunsFestival
   let SONGS=originals
   const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
@@ -118,12 +119,12 @@
     if(!save.haptic)return
     try{
       if(window.BunsHaptic?.postMessage)window.BunsHaptic.postMessage(color)
-      else if(navigator.vibrate)navigator.vibrate(color==='don'?33:8)
+      else if(navigator.vibrate)navigator.vibrate(color==='don'?33:color==='ding'?13:8)
     }catch{}
   }
 
   function recKey(songId, diffId) {
-    return (SONGS===originals?'':'suno01:')+`${songId}:${diffId}`
+    return (SONGS===originals?'classic3:':'short3:')+`${songId}:${diffId}`
   }
 
   function renderMenu() {
@@ -133,7 +134,9 @@
     btnPlay.textContent=save.autoPlay?'开始观摩':'开始敲鼓'
     songGrid.innerHTML=''
     for (const s of SONGS) {
-      const rec=save.records[recKey(s.id,save.selectedDiff)]
+      const current=save.records[recKey(s.id,save.selectedDiff)]
+      const legacyKey=(SONGS===originals?'':'suno01:')+s.id+':'+save.selectedDiff
+      const rec=current||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
@@ -143,7 +146,7 @@
         <span class="artwork ${s.id}" style="background-position:${pos}"><b>0${s.index+1}</b></span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
-          ${rec?'<span class="record">'+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
+          ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
         </span></button><button class="preview${previewing===s.id?' on':''}" title="试听纯伴奏 / 停止" aria-label="试听纯伴奏 ${s.title}"><i></i></button>`
       card.querySelector('.song-main').onclick=()=>preview(s)
       card.querySelector('.preview').onclick=()=>preview(s)
@@ -156,7 +159,7 @@
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
       btn.setAttribute('aria-pressed',String(save.selectedDiff===d.id))
-      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 音符</small>`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 拍 · ${d.id==='hard'?'三鼓':'双鼓'}</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
 
@@ -187,7 +190,7 @@
   }
 
   function handleJudgmentEvent(ev, colorHint) {
-    if (!ev) return
+    if (!ev || ev.kind==='partial') return
     updateMusic()
     if (ev.kind === 'bigBonus') {
       stage.triggerHitVisual(ev.color || colorHint, 'bigBonus', true)
@@ -201,7 +204,7 @@
     if (ev.kind === 'great' || ev.kind === 'good') {
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
-      stage.triggerHitVisual(col, ev.kind, big)
+      stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads)
       if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       return
@@ -219,7 +222,9 @@
     const songMs=Audio.getSongTimeMs(stamp)
     const ev=save.autoPlay?null:session.hit(color,songMs)
     const isBigHit = ev && ev.note && isBig(ev.note.type)
-    if (ev && ev.kind === 'roll') Audio.playHit(color)
+    if(ev?.note?.pads) Audio.strike(color,ev.note.pads.length)
+    else if(color==='ding') Audio.playHit('ding')
+    else if (ev && ev.kind === 'roll') Audio.playHit(color)
     else if (isBigHit || ev?.kind==='bigBonus') Audio.playHit(color === 'ka' ? 'bigKa' : 'bigDon')
     else Audio.playHit(color)
 
@@ -309,8 +314,8 @@
       if(save.autoPlay){
         const col=ev.color||window.BunsEngine.noteColor(ev.note.type)
         const side=(session.state.combo+session.state.rollHits)%2?'L':'R'
-        tapPad(col,side)
-        stage.strike(side,isBig(ev.note.type))
+        for(const pad of ev.note.pads||[col])tapPad(pad,side)
+        stage.strike(side,isBig(ev.note.type)||Boolean(ev.note.pads))
       }
       handleJudgmentEvent(ev, ev.color)
 
@@ -402,7 +407,7 @@
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
-      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 音符</small>`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 拍 · ${d.id==='hard'?'三鼓':'双鼓'}</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
 
@@ -681,7 +686,7 @@
     }
   })
 
-  // Keyboard support: D/K = ka, F/J = don, Esc = pause
+  // Physical drum order: red, gold, blue.
   window.addEventListener('keydown', e => {
     if (e.repeat) return
     const k = e.key.toLowerCase()
@@ -695,10 +700,12 @@
       return
     }
     if (phase !== 'playing') return
-    if (k === 'd' || k === 'arrowleft') { e.preventDefault(); performStrike('ka', 'L',e.timeStamp) }
-    else if (k === 'f' || k === 'arrowdown') { e.preventDefault(); performStrike('don', 'L',e.timeStamp) }
-    else if (k === 'j' || k === 'arrowup') { e.preventDefault(); performStrike('don', 'R',e.timeStamp) }
+    if (k === ' ' || k === 'g' || k === 'h') { e.preventDefault(); performStrike('ding','C',e.timeStamp) }
+    else if (k === 'd' || k === 'arrowup') { e.preventDefault(); performStrike('ka', 'L',e.timeStamp) }
+    else if (k === 'f' || k === 'arrowleft') { e.preventDefault(); performStrike('don', 'L',e.timeStamp) }
+    else if (k === 'j') { e.preventDefault(); performStrike('don', 'R',e.timeStamp) }
     else if (k === 'k' || k === 'arrowright') { e.preventDefault(); performStrike('ka', 'R',e.timeStamp) }
+    else if (k === 'arrowdown') { e.preventDefault(); performStrike('ding','C',e.timeStamp) }
   })
 
   window.addEventListener('resize', () => {

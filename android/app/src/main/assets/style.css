@@ -166,7 +166,7 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 @media(max-width:365px),(max-height:375px){.menu-header button span{display:none}.menu-header button{min-width:30px;justify-content:center}.song-meta{font-size:10px}.record{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .reduce *,.reduce *:after{animation:none!important;transition:none!important}
-/* A pair of large drumheads. The whole surface accepts simultaneous fingers. */
+/* Independent finger targets with a recessed metal drum in the middle. */
 .drum-shell{gap:clamp(12px,2.35vw,36px);max-width:min(884px,125vh)}
 .pad-btn{border-radius:34% / 50%;gap:6%;border-color:#ffeabc}
 .pad-btn:before{content:"";position:absolute;inset:6px;border-radius:inherit;border:2px dashed #fff4c778;pointer-events:none}
@@ -250,3 +250,11 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .collection[aria-pressed=true]::after{content:"✓";font-size:20px;margin-left:auto}
 .library .collection[aria-pressed=true]{background:var(--gold)}
 @media(max-width:390px),(max-height:400px){#btn-library svg{display:none}.library .collection{padding:9px}.library .audition-end{margin-top:8px}.library h2{margin-bottom:8px;font-size:20px}}
+.drum-shell{gap:clamp(6px,1.7vw,20px);max-width:min(1050px,146vh)}
+.drum-shell .pad-btn{min-width:0;padding:0;touch-action:none;user-select:none}
+.pad-btn.ding{background:radial-gradient(ellipse at 50% 40%,#ffe876,#ffa817 86%);box-shadow:inset 0 -8px #c56913,inset 0 5px #fff4ae,0 7px #a6441a,0 10px #0c1025;color:#5b2b15;text-shadow:0 2px #fff4af}
+.pad-btn.ding:before{border-color:#fffbeeaa}
+.pad-btn.ding.pressed{transform:translateY(4px) scale(.95);filter:brightness(1.24)}
+.pad-btn.ding.pressed:after{animation-duration:.12s}
+@media(max-aspect-ratio:1/1){.drum-shell .pad-label{font-size:min(12vw,9vh)}.drum-dock{padding-inline:max(2.5vw,env(safe-area-inset-left)) max(2.5vw,env(safe-area-inset-right))}}
+@media(max-height:450px) and (orientation:landscape){.pad-btn .pad-key{display:none}.drum-shell .pad-name{font-size:clamp(12px,3.6vh,17px)}}

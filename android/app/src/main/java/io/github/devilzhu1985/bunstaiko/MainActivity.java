@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private long lastPulse;
 
     private void drumPulse(String key) {
-        if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key))) return;
+        if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key) || "ding".equals(key))) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastPulse < 35) return;
         lastPulse = now;
@@ -59,8 +59,9 @@ public class MainActivity extends Activity {
                 motor.vibrate(VibrationEffect.createWaveform(
                     new long[]{8, 13, 18}, new int[]{229, 152, 63}, -1));
             } else {
-                motor.vibrate(VibrationEffect.createOneShot("don".equals(key) ? 32 : 8,
-                    motor.hasAmplitudeControl() ? 208 : VibrationEffect.DEFAULT_AMPLITUDE));
+                boolean bell = "ding".equals(key);
+                motor.vibrate(VibrationEffect.createOneShot("don".equals(key) ? 32 : bell ? 13 : 8,
+                    motor.hasAmplitudeControl() ? (bell ? 128 : 208) : VibrationEffect.DEFAULT_AMPLITUDE));
             }
         } catch (RuntimeException ignored) { /* Haptics may be disabled by the system. */ }
     }

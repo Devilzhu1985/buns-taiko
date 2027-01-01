@@ -6,7 +6,8 @@
   const PALETTES = {
     don: ['#ff7d7b', '#fff2d4', '#ff364c', '#b60636', '#ffba8c'],
     ka: ['#61e8ff', '#e4ffff', '#22b0ff', '#2749bf', '#86fcff'],
-    roll: ['#ffdc3a', '#fffed1', '#ffa408', '#da5307', '#fff96a']
+    ding: ['#ffe561','#fffde9','#ffc12b','#e98808','#fffba0'],
+    roll: ['#dca9ff','#fff1ff','#bd79ff','#793fc2','#eed8ff']
   }
 
   function stops(g, ...colors) {
@@ -167,6 +168,7 @@
   const bunSprites = {
     don: { smile: bakeBun('don', 'smile'), happy: bakeBun('don', 'happy') },
     ka: { smile: bakeBun('ka', 'smile'), happy: bakeBun('ka', 'happy') },
+    ding: { smile: bakeBun('ding', 'smile'), happy:bakeBun('ding', 'happy') },
     roll: { smile: bakeBun('roll', 'smile'), happy: bakeBun('roll', 'happy') }
   }
 
@@ -237,13 +239,16 @@
       sparkle(W*.13,top*.36,35,1.2,undefined,true)
       sparkle(W*.87,top*.36,35,1.2,undefined,true)
     }
-    function triggerHitVisual(color,kind,big){
-      last={color,kind,big,age:0}
+    function triggerHitVisual(color,kind,big,pads){
+      last={color,kind,big,age:0,count:pads?.length||1}
       if(kind==='miss')return
       both=both||big
-      const tone=color==='ka'?'#39deff':'#ff5327'
+      const tone=color==='ding'?gold:color==='ka'?'#39deff':'#ff5327'
       sparkle(X,Y,kind==='roll'?6:Math.round((big?25:kind==='great'?12:7)*(1+showLevel*.67)),big?1.26:.82,[tone,gold,cream,cream])
-      if(!reduced && kind!=='roll')fly.push({color,age:0})
+      if(!reduced && kind!=='roll'){
+        const voices=pads||[color]
+        voices.forEach((key,i)=>fly.push({color:key,age:0,fan:i-(voices.length-1)/2}))
+      }
     }
     function sprite(col,row,x,y,size,mirror=false){
       if(!cast.naturalWidth)return
@@ -358,7 +363,7 @@
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
-        label('准备',mid,cy+comboSize*.83,comboSize*.32,cream)
+        label('叠在一起就齐敲',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.033),cream)
       }else if(s.combo>0 || s.autoPlay){
         const scale=reduced?1:1+.19*Math.pow(hit,3)
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
@@ -394,7 +399,7 @@
       }
       const ok=last && last.kind!=='miss'
       const glow=ok?clamp(1-last.age/.21,0,1):0
-      const color=last?.color==='ka'?'#29cfff':'#ff5644'
+      const color=last?.color==='ding'?gold:last?.color==='ka'?'#29cfff':'#ff5644'
       circle(c,X,Y,R*1.18,'#0d0e23',ok&&glow?color:frame,Math.max(2,R*.12))
       circle(c,X,Y,R*.91,glow>0?color+'84':'#353453',cream,2)
       circle(c,X,Y,R*.22,cream)
@@ -416,6 +421,27 @@
         if(x>W+R*2)break
         const roll=n.type==='roll',big=window.BunsEngine.isBig(n.type)
         const col=window.BunsEngine.noteColor(n.type)
+        if(n.pads){
+          // The whole stack has one time coordinate. Pressed voices light up immediately.
+          const count=n.pads.length
+          const gap=Math.min(L*.185,R*(count===2?1.45:1.28))
+          const h=gap*(count-1)+gap*1.3, w=gap*1.58
+          const y=Y-L*.032
+          roundRectPath(c,x-w/2,y-h/2,w,h,w/2)
+          c.fillStyle='#171830';c.fill()
+          c.lineWidth=clamp(gap*.076,1.5,3)
+          c.strokeStyle=n.pressed.length?'#9bffe2':'#ffecba';c.stroke()
+          for(let i=0;i<count;i++){
+            const key=n.pads[i],cy=y+(i-(count-1)/2)*gap
+            const tapped=n.pressed.includes(key)
+            if(tapped)circle(c,x,cy,.59*gap,'#72ffd1')
+            const size=gap*(tapped?.89:1.29)
+            c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
+          }
+          const names={don:'咚',ding:'叮',ka:'咔'}
+          label(n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,null)
+          continue
+        }
         let pos=x
         if(roll){
           const end=xAt(n.endTime)
@@ -430,8 +456,8 @@
         if(big)circle(c,pos,Y,R*1.25,'#fffbd4',gold,4)
         c.drawImage(bunSprites[col][gogo?'happy':'smile'],pos-sz/2,Y-sz/2,sz,sz)
         if(pos<X-R)continue
-        const wording=roll?'连打':(col==='don'?'咚':'咔')+(big?'！':'')
-        label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?gold:col==='don'?'#ff9c89':'#74dbff',null)
+        const wording=roll?'连打':(col==='don'?'咚':col==='ding'?'叮':'咔')+(big?'！':'')
+        label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff',null)
       }
       if(last&&last.age<.42){
         const j=last.kind
@@ -440,9 +466,11 @@
         c.save();c.globalAlpha=clamp((.42-last.age)/.12,0,1)
         const large=j==='great'||j==='bigBonus'
         const size=Math.min(L*.29,W*.077)*(1+Math.exp(-k*7)*.36)
-        label(words[j],X,top-size*(.55+k*.5),size,large?gold:j==='miss'?'#ffa296':cream)
+        const stack=last.count>1
+        const verdict=stack?(last.count===3?'三鼓':'双鼓')+' · '+words[j]:words[j]
+        label(verdict,X,top-size*(.55+k*.5),stack?Math.min(size*.72,X*.42):size,large?gold:j==='miss'?'#ffa296':cream)
         const d=s.lastJudge?.deltaMs||0
-        if(!s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
+        if(!stack && !s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
           label(d>0?'慢':'快',X+size*.94,top-size*.6,size*.48,d>0?'#ffab70':'#74e9ff')
         c.restore()
       }
@@ -465,7 +493,7 @@
       trackView(song,s,t,pulse)
       for(const f of fly){
         const u=clamp(f.age/.48,0,1),sz=R*1.7*(1-.72*u)
-        c.drawImage(bunSprites[f.color].happy,X+(W*.5-X)*u-sz/2,Y*(1-u)**2-sz/2,sz,sz)
+        c.drawImage(bunSprites[f.color].happy,X+(W*.5-X)*u+f.fan*W*.18*Math.sin(u*Math.PI)-sz/2,Y*(1-u)**2-sz/2,sz,sz)
         f.age+=dt
       }
       fly=fly.filter(f=>f.age<.48)

@@ -28,7 +28,7 @@
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.5.0</span><span class="desk-keys">D / K 鼓边　 F / J 鼓心　 Esc 暂停</span><span class="touch-keys">左咚 · 右咔</span></div>
+      <div class="foot"><span>v1.6.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">咚 · 叮 · 咔　叠在一起就齐敲</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -73,6 +73,10 @@
           <span class="pad-label">咚</span><span class="pad-name">鼓心</span>
           <span class="pad-key">F / J</span>
         </button>
+        <button class="pad-btn ding" data-color="ding" data-side="C" type="button" aria-label="叮，金鼓">
+          <span class="pad-label">叮</span><span class="pad-name">金鼓</span>
+          <span class="pad-key">空格</span>
+        </button>
         <button class="pad-btn ka" data-color="ka" data-side="R" type="button" aria-label="咔，鼓边">
           <span class="pad-label">咔</span><span class="pad-name">鼓边</span>
           <span class="pad-key">D / K</span>
@@ -85,7 +89,7 @@
   <div id="library-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="切换曲库">
     <div class="modal-card library">
       <h2>我的曲库</h2>
-      <button id="use-festival" class="collection"><b>新曲特辑</b><small>5 首完整录音 · 15 张谱面</small></button>
+      <button id="use-festival" class="collection"><b>新曲特辑</b><small>5 首短曲 · 15 张谱面</small></button>
       <button id="use-original" class="collection"><b>经典曲库</b><small>5 首分层配乐 · 15 张谱面</small></button>
       <p>两套曲库独立保存成绩和选曲进度。<br>新曲由 Suno 生成，仅供个人非商业使用。</p>
       <div class="modal-actions">
@@ -110,7 +114,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.5.0</h2>
+      <h2>游戏设置 · v1.6.0</h2>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -145,7 +149,7 @@
       <div class="setting-row">
         <label for="opt-haptic">敲鼓震动</label>
         <input id="opt-haptic" type="checkbox">
-        <span class="setting-val" id="haptic-state">咚沉 · 咔脆</span>
+        <span class="setting-val" id="haptic-state">咚沉 · 叮轻 · 咔脆</span>
       </div>
       <div class="setting-row">
         <label for="opt-reduced">减弱动效</label>
