@@ -30,6 +30,17 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .song-main{height:100%;display:flex;align-items:center;text-align:left;flex:1;min-width:0;gap:clamp(12px,1.25vw,27px);overflow:hidden;border-radius:inherit}
 .artwork{height:100%;flex:0 0 30%;background:url('./assets/stages.webp') center/202% 204%;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);position:relative;overflow:hidden}
 .artwork.odaiko{background-image:url('./assets/odaiko.webp');background-size:cover}
+.artwork.sidestep{background-image:url('./assets/sidestep.svg');background-size:cover}
+.artwork.bell{background-image:url('./assets/bell.svg');background-size:cover}
+.artwork.sidestep b,.artwork.bell b{background:#ec3b32;color:white}
+.song-grid.expanded{grid-template-rows:none;grid-auto-rows:max(47px,calc(22.8% - var(--gap)));overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5562d #ebd6af;padding:6px 7px;overflow-anchor:none}
+.song-grid.expanded .song-card{transform:none}
+.song-grid.expanded .song-main:focus-visible{outline-offset:-3px}
+@media (orientation:landscape) and (max-height:400px){.song-grid.expanded{grid-auto-rows:max(50px,25%)}}
+@media (orientation:portrait) and (max-height:680px){.song-grid.expanded{grid-auto-rows:max(47px,calc(22.8% - 6px))}}
+.song-grid.expanded::-webkit-scrollbar{width:5px}
+.song-grid.expanded::-webkit-scrollbar-thumb{background:#c5562d;border-radius:4px}
+.song-grid.expanded::-webkit-scrollbar-track{background:#ebd6af;border-radius:4px}
 .artwork:after{content:"";position:absolute;inset:0;background:var(--ink);clip-path:polygon(97% 0,100% 0,89% 100%,85% 100%)}
 .artwork b{position:absolute;left:0;top:0;background:var(--ink);color:#fff3cf;font:bold italic clamp(12px,1.65vh,20px)/1 system-ui;padding:.32em .8em .4em .55em;border-radius:0 0 1em 0}
 .song-info{display:flex;flex-direction:column;gap:clamp(2px,.42vh,7px);min-width:0}

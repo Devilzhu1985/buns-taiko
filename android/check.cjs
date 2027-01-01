@@ -12,7 +12,9 @@ assert.equal(Songs.SONGS.length,5)
 const window={}
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/charts.js'),'utf8'),{window})
 const festival=window.BunsFestival
-assert.equal(festival.length,5)
+assert.equal(festival.length,7)
+assert.equal(new Set(festival.map(s=>s.id)).size,7)
+assert.ok(page.includes("7 首短曲 · 28 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
 assert.deepEqual(Songs.DIFFS.map(d=>d.id),['easy','light','normal','hard'])
@@ -21,7 +23,20 @@ for(const s of Songs.SONGS.concat(festival)){
  assert.ok(easy.length<light.length && light.length<normal.length && normal.length<hard.length)
  assert.ok(easy.every(n=>light.some(m=>m.time===n.time)))
  let lastStars=0
- assert.equal(s.id,Songs.SONGS[s.index].id)
+ if(s.index<5)assert.equal(s.id,Songs.SONGS[s.index].id)
+ else{
+   assert.equal(s.id,['sidestep','bell'][s.index-5])
+   assert.equal(s.audioUrl,'./suno/'+s.id+'.mp3')
+   assert.ok(fs.statSync(path.join(assets,'assets',s.id+'.svg')).size>1000)
+ }
+ if(s.edition===18){
+   assert.ok(s.reprises.length>=2 && s.gogoRanges.length===3)
+   assert.ok(s.sections.every((p,i)=>p.time>=0 && (!i||p.time>s.sections[i-1].time) && p.time<s.durationMs))
+   for(const notes of Object.values(s.charts)){
+     assert.ok(notes[0].time>=0 && notes.at(-1).time<=s.durationMs-700)
+     assert.ok(notes.every(n=>n.type!=='roll'||n.endTime>n.time))
+   }
+ }
  assert.ok(s.grid.every((t,i)=>!i||t>s.grid[i-1]))
  assert.ok(s.gogoRanges.every(([start,end])=>start<end && end<=s.durationMs))
  const layers=festival.includes(s)?[s.audioUrl]:[s.audioUrl,s.coreUrl]
@@ -34,7 +49,8 @@ for(const s of Songs.SONGS.concat(festival)){
   assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
   lastStars=stars
   if(festival.includes(s)){
-    assert.ok(s.durationMs>=75000 && s.durationMs<=95000)
+    assert.ok(s.durationMs>=(s.id==='matsuri'?60000:75000) && s.durationMs<=95000)
+    assert.equal(s.edition===18,['matsuri','odaiko','sidestep','bell'].includes(s.id))
     assert.ok(a.some(n=>n.pads?.length===2))
   }
   for(const n of a){

@@ -179,6 +179,7 @@
   }
 
   const thunder=loadImg('./assets/odaiko.webp'), scene=loadImg('./assets/stages.webp'), cast=loadImg('./assets/cast.webp')
+  const stages={odaiko:thunder,sidestep:loadImg('./assets/sidestep.svg'),bell:loadImg('./assets/bell.svg')}
   const ink='#14152d', cream='#fff3cd', gold='#ffd047'
   function createStage(canvas){
     const c=canvas.getContext('2d',{alpha:false})
@@ -205,7 +206,7 @@
       c.fillStyle=fill;c.fillText(txt,x,y)
     }
     function scenery(song){
-      const solo=song.id==='odaiko', backdrop=solo?thunder:scene
+      const solo=!!stages[song.id],backdrop=stages[song.id]||scene
       if(cached!==song.index&&backdrop.naturalWidth){
         const b=bg.getContext('2d')
         b.setTransform(D,0,0,D,0,0)

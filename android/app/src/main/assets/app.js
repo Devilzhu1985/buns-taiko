@@ -2,7 +2,8 @@
 ;(() => {
   const SAVE_KEY = 'bunstaiko-save-1'
   const { DIFFS, SONGS:originals } = window.BunsSongs
-  const festival=window.BunsFestival
+  // Show the two additions and the two new arrangements before the returning tracks.
+  const festival=window.BunsFestival.slice().sort((a,b)=>Number(b.index>=originals.length)-Number(a.index>=originals.length)||Number(!!b.edition)-Number(!!a.edition))
   let SONGS=originals
   const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
@@ -123,6 +124,7 @@
   }
 
   function recKey(songId, diffId) {
+    if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
     const changed=diffId==='hard'||(diffId==='normal'&&SONGS===festival)
     const collection=SONGS===originals?'classic':'short'
     return collection+(changed?'4:':'3:')+songId+':'+diffId
@@ -137,33 +139,47 @@
     </span>`
   }
 
+  function revealSong(){
+    if(!songGrid.classList.contains('expanded')||!songGrid.clientHeight)return
+    const card=songGrid.querySelector('.selected')
+    if(!card)return
+    const box=songGrid.getBoundingClientRect(), row=card.getBoundingClientRect()
+    if(row.top<box.top+5)songGrid.scrollTop+=row.top-box.top-5
+    else if(row.bottom>box.bottom-5)songGrid.scrollTop+=row.bottom-box.bottom+5
+  }
+
   function renderMenu() {
     const activeSong = getSong(save.selectedSong)
     btnAuto.classList.toggle('active', save.autoPlay)
     btnAuto.setAttribute('aria-pressed',String(save.autoPlay))
     btnPlay.textContent=save.autoPlay?'开始观摩':'开始敲鼓'
+    const scroll=songGrid.scrollTop
+    songGrid.classList.toggle('expanded',SONGS.length>5)
     songGrid.innerHTML=''
     for (const s of SONGS) {
       const current=save.records[recKey(s.id,save.selectedDiff)]
       const legacyKey=(SONGS===originals?'':'suno01:')+s.id+':'+save.selectedDiff
       const prior=(SONGS===originals?'classic3:':'short3:')+s.id+':'+save.selectedDiff
-      const rec=current||save.records[prior]||save.records[legacyKey]
+      const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
+      const rec=current||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
-      const pos=s.id==='odaiko'?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
+      const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>0${s.index+1}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.index>=originals.length?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
-        </span></button><button class="preview${previewing===s.id?' on':''}" title="试听纯伴奏 / 停止" aria-label="试听纯伴奏 ${s.title}"><i></i></button>`
+        </span></button><button class="preview${previewing===s.id?' on':''}" title="试听 / 停止" aria-label="试听 ${s.title}"><i></i></button>`
       card.querySelector('.song-main').onclick=()=>preview(s)
       card.querySelector('.preview').onclick=()=>preview(s)
       songGrid.appendChild(card)
     }
 
+    songGrid.scrollTop=scroll
+    revealSong()
     diffGroup.innerHTML = ''
     for (const d of DIFFS) {
       const btn = document.createElement('button')
@@ -474,7 +490,7 @@
       save[SONGS===festival?'festivalSelection':'originalSelection']=save.selectedSong
       SONGS=useFestival?festival:originals
       const selection=useFestival?save.festivalSelection:save.originalSelection
-      save.selectedSong=getSong(selection||(useFestival?'matsuri':'odaiko')).id
+      save.selectedSong=getSong(selection||(useFestival?festival[0].id:'odaiko')).id
     }
     save.festival=useFestival
     $('btn-library').classList.toggle('festival',useFestival)
@@ -546,7 +562,7 @@
       if(save.festival && part.name==='break' && $('chapters').querySelector('[data-name="break"]'))continue
       if(!label)continue
       const b=document.createElement('button')
-      b.dataset.name=part.name;b.textContent=save.festival&&part.name==='break'?'间奏':label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
+      b.dataset.name=part.name;b.textContent=song.edition===18?part.label:save.festival&&part.name==='break'?'间奏':label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
       $('chapters').appendChild(b)
     }
     seeking=false
@@ -557,8 +573,8 @@
   listenBtn.onclick=()=>{stopPreview();audition(getSong(save.selectedSong))}
   $('exit-listen').onclick=closeListen
   $('start-listen').onclick=()=>{closeListen();startGame()}
-  $('prev-song').onclick=()=>audition(SONGS[(listener.index+SONGS.length-1)%SONGS.length])
-  $('next-song').onclick=()=>audition(SONGS[(listener.index+1)%SONGS.length])
+  $('prev-song').onclick=()=>audition(SONGS[(SONGS.indexOf(listener)+SONGS.length-1)%SONGS.length])
+  $('next-song').onclick=()=>audition(SONGS[(SONGS.indexOf(listener)+1)%SONGS.length])
   toggle.onclick=()=>{if(playing)halt();else playFrom(position)}
   scrub.oninput=()=>{seeking=true;meter(+scrub.value)}
   scrub.onchange=()=>{seeking=false;if(playing)playFrom(position)}
@@ -720,6 +736,7 @@
   })
 
   window.addEventListener('resize', () => {
+    if(phase==='menu')revealSong()
     if (phase === 'playing' || phase === 'paused') stage.resize()
   })
   window.addEventListener('orientationchange', () => {
