@@ -2,8 +2,8 @@
 ;(() => {
   const SAVE_KEY = 'bunstaiko-save-1'
   const { DIFFS, SONGS:originals } = window.BunsSongs
-  // Show the two additions and the two new arrangements before the returning tracks.
-  const festival=window.BunsFestival.slice().sort((a,b)=>Number(b.index>=originals.length)-Number(a.index>=originals.length)||Number(!!b.edition)-Number(!!a.edition))
+  // Feature the two latest songs first, retaining the player's library and score history.
+  const festival=window.BunsFestival.slice().sort((a,b)=>Number(b.edition===110)-Number(a.edition===110)||Number(b.index>=originals.length)-Number(a.index>=originals.length)||Number(!!b.edition)-Number(!!a.edition))
   let SONGS=originals
   const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
@@ -37,6 +37,8 @@
   const listenModal=$('listen-modal')
   const resultModal = $('result-modal')
 
+  const touchMode=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+  gameScreen.classList.toggle('touch-mode',touchMode)
   const stage = window.BunsArt.createStage($('stage'))
 
   const defaultSave = {
@@ -171,7 +173,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.index>=originals.length?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.edition===110?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -221,16 +223,17 @@
 
   let holdingPad=null
   function markHold(color){
-    if(holdingPad)holdingPad.classList.remove('charging')
+    if(holdingPad)holdingPad.classList.remove('charging','sliding')
     holdingPad=color?document.querySelector('.pad-btn[data-color="'+color+'"]'):null
     if(holdingPad)holdingPad.classList.add('charging')
+    if(holdingPad&&session?.state.hold?.flick)holdingPad.classList.add('sliding')
   }
   function handleJudgmentEvent(ev, colorHint) {
     if(!ev || ev.kind==='partial' || ev.kind==='empty')return
     if(ev.kind==='hold'){markHold(ev.color);return}
-    if(ev.note?.holdMs)markHold(null)
+    if(ev.note?.holdMs&&!session.state.hold)markHold(null)
     if(ev.bigBonus){
-      Audio.pop()
+      if(session.state.song.id!=='river')Audio.pop()
       if(!save.autoPlay)pulse('burst')
       stage.strike(ev.color==='ka'?'R':'L',true)
     }
@@ -242,7 +245,7 @@
     if (ev.kind === 'great' || ev.kind === 'good') {
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
-      stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads)
+      stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads,ev.angle)
       if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       return
@@ -252,12 +255,12 @@
     }
   }
 
-  function performStrike(color, side, stamp, input) {
+  function performStrike(color, side, stamp, input, contact=null) {
     if(phase!=='playing'||!session)return
     Audio.unlock()
     const songMs=Audio.getSongTimeMs(stamp)
     if(!save.autoPlay)handleJudgmentEvent(session.pollHold(songMs))
-    const ev=save.autoPlay?null:session.hit(color,songMs,input)
+    const ev=save.autoPlay?null:session.hit(color,songMs,input,contact)
     tapPad(color,side)
     stage.strike(side,ev?.kind==='hold')
     if(ev?.note?.pads)Audio.strike(color,ev.note.pads.length)
@@ -276,7 +279,8 @@
     phase = 'result'
     Audio.stopSong()
     const sum = session.getSummary()
-    Audio.playCue(sum.passed ? 'clear' : 'fail')
+    stage.pauseFilm()
+    Audio.playCue(sum.passed ? 'clear' : 'fail',session.state.song)
 
     // Save record only when not in auto-play mode
     let isNew = false
@@ -399,9 +403,21 @@
     timings=[]
     const song = getSong(save.selectedSong)
     const speed = Number(speedSelect.value) || 1.0
+    const river=song.id==='river'
+    gameScreen.classList.toggle('river',river)
+    const voices=river?{don:['鼓','大鼓'],ka:['拍','闷拍'],ding:['弦','泛音']}:
+                       {don:['咚','鼓心'],ka:['咔','鼓边'],ding:['叮','金鼓']}
+    for(const btn of gameScreen.querySelectorAll('.pad-btn')){
+      const [name,detail]=voices[btn.dataset.color]
+      btn.querySelector('.pad-label').textContent=name
+      btn.querySelector('.pad-name').textContent=detail
+      btn.setAttribute('aria-label',name+'，'+detail)
+    }
+    stage.startFilm(river,speed)
     session = createSession(song, save.selectedDiff, {
       offsetMs: save.autoPlay?0:save.offsetMs*speed,
       autoPlay: save.autoPlay,
+      touchMode,
       judgeMode: save.judgeMode
     })
     try{
@@ -464,6 +480,7 @@
     phase = 'paused'
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.pauseSong()
+    stage.pauseFilm()
     renderPauseDiffs()
     pauseModal.classList.remove('hidden')
   }
@@ -473,11 +490,13 @@
     pauseModal.classList.add('hidden')
     phase = 'playing'
     Audio.resumeSong()
+    stage.resumeFilm()
     lastFrameMs = performance.now()
     rafId = requestAnimationFrame(loop)
   }
 
   function backToMenu() {
+    stage.stopFilm()
     request++
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.stopSong()
@@ -576,7 +595,7 @@
       if(save.festival && part.name==='break' && $('chapters').querySelector('[data-name="break"]'))continue
       if(!label)continue
       const b=document.createElement('button')
-      b.dataset.name=part.name;b.textContent=song.edition===18?part.label:save.festival&&part.name==='break'?'间奏':label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
+      b.dataset.name=part.name;b.textContent=song.edition>=18?part.label:save.festival&&part.name==='break'?'间奏':label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
       $('chapters').appendChild(b)
     }
     seeking=false
@@ -705,34 +724,53 @@
     document.body.classList.toggle('reduce',save.reducedMotion)
   })
 
-  // Each hold belongs to one contact. Lifting the other thumb cannot release it.
+  // A brief swipe can be coalesced into pointerup. Read its final position
+  // before releasing, but never accept a cancellation as a completed swipe.
+  function moveContact(id,stamp,point){
+    if(phase!=='playing'||!session?.state.hold?.flick)return
+    const ev=session.slide(id,Audio.getSongTimeMs(stamp),point.clientX,point.clientY)
+    if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
+  }
   const pads=document.querySelectorAll('.pad-btn')
   for(const btn of pads){
-    const press=(e,id)=>{
+    const press=(e,id,point)=>{
       e.preventDefault()
-      performStrike(btn.dataset.color,btn.dataset.side,e.timeStamp,id)
+      const threshold=Math.max(12,Math.min(18,Math.min(innerWidth,innerHeight)*.034))
+      const contact=point?{x:point.clientX,y:point.clientY,threshold}:null
+      performStrike(btn.dataset.color,btn.dataset.side,e.timeStamp,id,contact)
     }
     if(window.PointerEvent){
       btn.addEventListener('pointerdown',e=>{
         if(e.button!==0)return
         try{btn.setPointerCapture(e.pointerId)}catch{}
-        press(e,'p'+e.pointerId)
+        press(e,'p'+e.pointerId,e.pointerType==='mouse'?null:e)
       })
       btn.addEventListener('lostpointercapture',e=>releaseInput('p'+e.pointerId,e.timeStamp))
     }else{
       btn.addEventListener('touchstart',e=>{
-        for(const t of e.changedTouches)press(e,'t'+t.identifier)
+        for(const t of e.changedTouches)press(e,'t'+t.identifier,t)
       },{passive:false})
       btn.addEventListener('mousedown',e=>press(e,'mouse'))
     }
     btn.addEventListener('contextmenu',e=>e.preventDefault())
   }
   if(window.PointerEvent){
-    for(const name of ['pointerup','pointercancel'])
-      window.addEventListener(name,e=>releaseInput('p'+e.pointerId,e.timeStamp),true)
+    window.addEventListener('pointermove',e=>moveContact('p'+e.pointerId,e.timeStamp,e),true)
+    window.addEventListener('pointerup',e=>{
+      const id='p'+e.pointerId
+      moveContact(id,e.timeStamp,e)
+      releaseInput(id,e.timeStamp)
+    },true)
+    window.addEventListener('pointercancel',e=>releaseInput('p'+e.pointerId,e.timeStamp),true)
   }else{
+    window.addEventListener('touchmove',e=>{
+      for(const t of e.changedTouches)moveContact('t'+t.identifier,e.timeStamp,t)
+    },{capture:true,passive:true})
     for(const name of ['touchend','touchcancel'])window.addEventListener(name,e=>{
-      for(const t of e.changedTouches)releaseInput('t'+t.identifier,e.timeStamp)
+      for(const t of e.changedTouches){
+        if(name==='touchend')moveContact('t'+t.identifier,e.timeStamp,t)
+        releaseInput('t'+t.identifier,e.timeStamp)
+      }
     },true)
     window.addEventListener('mouseup',e=>releaseInput('mouse',e.timeStamp))
   }
@@ -782,7 +820,11 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.handleBackground()})
 
   syncSettingsUI()
-  // Existing installations have no collection preference yet. Preserve the old selection.
+  if(save.festival!==false && save.lastPremiere!==110){
+    save.selectedSong=festival[0].id
+    save.festivalSelection=festival[0].id
+    save.lastPremiere=110
+  }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)
 })()

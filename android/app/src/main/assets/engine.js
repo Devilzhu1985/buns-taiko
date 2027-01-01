@@ -110,6 +110,7 @@
       totalNotes,
       offsetMs,
       autoPlay,
+      touchMode: Boolean(options.touchMode),
       score: 0,
       combo: 0,
       maxCombo: 0,
@@ -124,6 +125,8 @@
       peakEnergy: 0,
       cleanRun: 0,
       slips: 0,
+      sunshine: 0,
+      recovery: 0,
       caution: '',
       cautionUntil: -1,
       flourish: 0,
@@ -139,12 +142,26 @@
     }
 
     function react(note, kind, delta, time, wrong) {
+      // River weather tracks recent hits even when the player fixes the music mix.
+      if(song.id==='river'){
+        if(kind==='miss'){
+          state.recovery=state.slips||state.recovery?3:0
+          state.sunshine=state.recovery?0:Math.max(0,state.sunshine-.54)
+        }else if(wrong){
+          state.sunshine=Math.max(0,state.sunshine-.14)
+        }else if(state.recovery){
+          if(!--state.recovery)state.sunshine=.28
+        }else{
+          state.sunshine=Math.min(1,state.sunshine+(kind==='great'?.115:.05))
+        }
+      }
       if(kind==='miss'){
         state.cleanRun=0
         state.slips++
         state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
         const color=noteColor(note.type)
-        state.caution=note.releasedEarly?'按住到圈满':note.pads?'同拍一起敲':wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
+        state.caution=note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色闷拍'})[color]:
+          wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
           delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
         state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)
       }else{
@@ -204,28 +221,39 @@
       return null
     }
 
-    // Timing is judged on the attack. Only the original finger can finish
-    // the hold, and no points are awarded until the bar fills.
-    function resolveHold(time, released=false){
+    // Judge on contact. A touch must move, whereas a physical key uses the
+    // original hold. Only the contact that started this note can finish it.
+    function resolveHold(time, released=false, swiped=false){
       const h=state.hold
       if(!h)return null
-      const full=time>=h.until
-      if(!released&&!full)return null
+      const full=h.flick?swiped && time<=h.until:time>=h.until
+      if(!released&&!full&&time<h.until)return null
       state.hold=null
       h.note.releasedEarly=!full
-      const result=applyJudge(h.note,full?h.grade:'miss',h.delta,full?h.until:time,full)
+      const result=applyJudge(h.note,full?h.grade:'miss',h.delta,full&&!h.flick?h.until:time,full)
       result.color=h.color
+      if(full&&h.note.flick)result.angle=h.angle??-Math.PI*.32
       return result
+    }
+    function slide(input,time,x,y){
+      const h=state.hold
+      if(!h?.flick||input!==h.input||state.autoPlay||time<h.start)return null
+      const dx=x-h.flick.x,dy=y-h.flick.y
+      const distance=Math.hypot(dx,dy)
+      if(!Number.isFinite(distance))return null
+      h.progress=Math.min(1,distance/h.flick.threshold)
+      h.angle=Math.atan2(dy,dx)
+      return resolveHold(time,false,h.progress>=1)
     }
     function release(input,time){
       if(!state.hold||state.hold.input!==input||state.autoPlay)return null
       return resolveHold(time,true)
     }
-    function hit(color, rawSongMs, input=color) {
+    function hit(color, rawSongMs, input=color, contact=null) {
       if (state.finished) return null
       const adjMs = rawSongMs - state.offsetMs
       const gogo = isGogo(song, rawSongMs)
-      if(state.hold)return {kind:'empty',color,points:0,combo:state.combo,gogo}
+      if(state.hold && (!state.hold.flick || state.hold.input===input))return {kind:'empty',color,points:0,combo:state.combo,gogo}
 
       // 2. Check active golden roll
       const roll = getActiveRoll(adjMs)
@@ -243,7 +271,7 @@
       let candidate = null
       let bestDelta = Infinity
       for (const note of notes) {
-        if (note.type === 'roll' || note.hit || note.missed) continue
+        if (note.type === 'roll' || note.hit || note.missed || note===state.hold?.note) continue
         const d = adjMs - note.time
         if (d < -missMs) break
         if (Math.abs(d) <= missMs) {
@@ -253,7 +281,7 @@
           }
         }
       }
-      if (!candidate) return { kind: 'empty', color, points: 0, combo: state.combo, gogo }
+      if (!candidate || (state.hold && (candidate.holdMs || Math.abs(bestDelta)>goodMs))) return { kind: 'empty', color, points: 0, combo: state.combo, gogo }
 
       const absD = Math.abs(bestDelta)
       // A stacked symbol is one judgment. Distinct drums can arrive in any order.
@@ -282,7 +310,14 @@
       if(absD>goodMs)return applyJudge(candidate,'miss',bestDelta,rawSongMs)
       const grade=absD<=greatMs?'great':'good'
       if(candidate.holdMs){
-        state.hold={note:candidate,color,input,grade,delta:bestDelta,start:rawSongMs,until:rawSongMs+candidate.holdMs}
+        const flick=contact && !autoPlay?contact:null
+        // Reserve the following beat, even on a late attack. A quick flick
+        // commits immediately and never waits for pointerup.
+        const next=notes[notes.indexOf(candidate)+1]
+        const deadline=next?next.time+state.offsetMs-(isBig(next.type)?goodMs+1:35):song.durationMs-1
+        const until=flick?Math.min(rawSongMs+320,deadline):rawSongMs+(state.touchMode&&autoPlay?95:candidate.holdMs)
+        candidate.flick=!!flick||state.touchMode&&autoPlay
+        state.hold={note:candidate,color,input,grade,delta:bestDelta,start:rawSongMs,until,flick,progress:0}
         return {kind:'hold',note:candidate,color,points:0,combo:state.combo}
       }
       return applyJudge(candidate,grade,bestDelta,rawSongMs)
@@ -361,7 +396,7 @@
       }
     }
 
-    return { state, hit, release, pollHold:time=>resolveHold(time), update, getSummary }
+    return { state, hit, slide, release, pollHold:time=>resolveHold(time), update, getSummary }
   }
 
   return {

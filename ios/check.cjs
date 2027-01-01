@@ -1,7 +1,7 @@
 const path=require('node:path'),fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict')
 const {chromium,webkit}=require('playwright')
 const repo=path.resolve(__dirname,'..')
-const types={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.mp3':'audio/mpeg','.wav':'audio/wav','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'}
+const types={'.js':'text/javascript','.html':'text/html; charset=utf-8','.css':'text/css','.svg':'image/svg+xml','.mp4':'video/mp4','.mp3':'audio/mpeg','.wav':'audio/wav','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp'}
 let offline=false
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost')
@@ -52,7 +52,7 @@ const family=process.argv[2]||'webkit'
  await p.goto(start+'index.html')
  await p.waitForSelector('.song-card.selected')
  assert.equal(p.url(),start+'ios/')
- assert.equal(await p.locator('.song-card').count(),7)
+ assert.equal(await p.locator('.song-card').count(),9)
  await ready()
  await tap('btn-android')
  assert.match(await p.innerText('#offline-title'),/离线就绪/)
@@ -66,6 +66,13 @@ const family=process.argv[2]||'webkit'
  await tap('btn-share')
  assert(await p.locator('#apple-qr').evaluate(el=>el.naturalWidth>0))
  await tap('close-apple')
+ assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'渡江令')
+ await play()
+ assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','拍'])
+ assert.equal(await p.locator('.river-film').count(),0)
+ await p.locator('.song-main').nth(1).tap()
+ await play()
+ assert.deepEqual(await p.locator('.pad-label').allTextContents(),['咚','叮','咔'])
  await tap('btn-library')
  await tap('use-original')
  assert.equal(await p.locator('.song-card').count(),5)
@@ -79,7 +86,7 @@ const family=process.argv[2]||'webkit'
   }
   return list
  })
- assert.equal(loaded.length,12)
- console.log('Cold reload, offline QR, classic audio and all 12 offline decodes passed.')
+ assert.equal(loaded.length,14)
+ console.log('Cold reload, offline QR, classic audio and all 14 offline decodes passed.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

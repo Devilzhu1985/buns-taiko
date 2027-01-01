@@ -37,7 +37,7 @@
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.9.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包点一下 · 大包按住到圈满</span></div>
+      <div class="foot"><span>v1.10.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -98,7 +98,7 @@
   <div id="library-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="切换曲库">
     <div class="modal-card library">
       <h2>我的曲库</h2>
-      <button id="use-festival" class="collection"><b>新曲特辑</b><small>7 首短曲 · 28 张谱面</small></button>
+      <button id="use-festival" class="collection"><b>新曲特辑</b><small>9 首短曲 · 36 张谱面</small></button>
       <button id="use-original" class="collection"><b>经典曲库</b><small>5 首分层配乐 · 20 张谱面</small></button>
       <p>两套曲库独立保存成绩和选曲进度。<br>新曲由 Suno 生成，仅供个人非商业使用。</p>
       <div class="modal-actions">
@@ -110,7 +110,7 @@
   <div id="pause-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2>已暂停</h2>
-      <p id="pause-info" style="color: var(--muted); margin-top: 0;">小包轻点，金圈大包按住同色鼓直到爆开。<br>上下叠在一起的两个包子要双手齐敲。</p>
+      <p id="pause-info" style="color: var(--muted); margin-top: 0;">小包轻点。金圈大包按下同色鼓，往任意方向短划。<br>按下时判节奏，划出就能松手。键盘仍按住。<br>上下叠在一起的两个包子要双手齐敲。</p>
       <div id="pause-diff-group" class="pause-diff-group"></div>
       <div class="modal-actions">
         <button id="btn-resume" class="play-btn" type="button">继续演奏</button>
@@ -123,7 +123,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.9.0</h2>
+      <h2>游戏设置 · v1.10.0</h2>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -190,7 +190,7 @@
         <div class="result-stat"><span>良 / 可 / 不可</span><strong id="res-judges">0 / 0 / 0</strong></div>
         <div class="result-stat"><span>最大连击</span><strong id="res-combo">0</strong></div>
         <div class="result-stat"><span>魂槽</span><strong id="res-soul">0%</strong></div>
-        <div class="result-stat"><span>连打 / 蓄力爆开</span><strong id="res-roll">0</strong></div>
+        <div class="result-stat"><span>连打 / 大包爆开</span><strong id="res-roll">0</strong></div>
       </div>
       <div class="modal-actions">
         <button id="btn-res-retry" class="play-btn" type="button">再来一局</button>
@@ -230,7 +230,7 @@
         </ol>
         <div class="offline-box">
           <strong id="offline-title" role="status">正在检查离线曲库</strong>
-          <progress id="offline-meter" max="17" value="0" aria-label="离线曲库进度"></progress>
+          <progress id="offline-meter" max="20" value="0" aria-label="离线曲库进度"></progress>
           <span id="offline-detail">可边下载边玩</span>
         </div>
         <button type="button" class="btn-secondary" id="retry-offline" hidden>重试下载</button>
@@ -249,8 +249,10 @@
   </div>
   <script src="./songs.js"></script>
   <script src="./suno/charts.js"></script>
+  <script src="./suno/encore.js"></script>
   <script src="./engine.js"></script>
   <script src="./audio.js"></script>
+  <script src="./river.js"></script>
   <script src="./art.js"></script>
   <script src="./app.js"></script>
   <script src="../../../../../ios/apple.js"></script>

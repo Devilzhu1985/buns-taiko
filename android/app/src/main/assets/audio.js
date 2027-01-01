@@ -94,7 +94,18 @@
     if(!arr)throw new Error('drum samples')
     hits.forEach((id,i)=>samples[id]=arr[i])
   }
+  let riverBank
+  async function prepareRiver(){
+    const [don,ka,ding]=await Promise.all(['d','w','q'].map(k=>decode('./suno/river-'+k+'.wav')))
+    riverBank={don,ka,ding}
+  }
   function playHit(kind,when=ctx.currentTime,bus=drums,scale=1){
+    if(current?.song.id==='river'&&riverBank){
+      const big=kind.startsWith('big')
+      const key=kind==='ding'?'ding':kind==='ka'||kind==='bigKa'?'ka':'don'
+      one(riverBank[key],when,big?.92:1,scale*(big?1.08:key==='ding'?.88:.97),bus)
+      return
+    }
     if(kind==='ding'){
       if(samples.ding)one(samples.ding,when,1,scale*.59,bus)
       return
@@ -113,9 +124,16 @@
     clear:[['don',0,1,.74],['ka',.124,1.15,.75],['ka',.25,1.5,.74],['don',.49,.84,.9],['ka',.5,1.92,.52]],
     fail:[['don',0,.85,.67],['don',.22,.6,.64]]
   }
-  function playCue(type){
+  function playCue(type,song=current?.song){
     if(!ctx)return
     const at=ctx.currentTime
+    if(song?.id==='river'&&riverBank){
+      if(type==='clear'||type==='fail'){
+        one(riverBank.don,at,type==='clear'?1:.76,.8,drums)
+        if(type==='clear')one(riverBank.ding,at+.21,1,.85,drums)
+      }
+      return
+    }
     prepare().then(()=>{
       if(ctx.currentTime-at>.18)return
       for(const [id,delay,p,v] of cues[type]||[])one(samples[id],ctx.currentTime+delay,p,v,drums)
@@ -233,7 +251,7 @@
     for(const path of buffers.keys()){
       if(path.endsWith('.mp3') && path!==song.audioUrl && path!==song.coreUrl)buffers.delete(path)
     }
-    const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),prepare()])
+    const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),song.id==='river'&&!preview?prepareRiver():prepare()])
     if(serial!==take)return false
     // WebKit can decode mono MP3s with their priming and end padding intact.
     // The four 44.1 kHz mono core tracks carry 1105 skip samples. Correct only

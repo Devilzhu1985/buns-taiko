@@ -2,9 +2,11 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
-## 手机版 1.9.0
+## 手机版 1.10.0
 
-iPhone 和 iPad 与 Android 共用 7 首新曲、5 首经典曲和 48 张谱面。左手敲咚，右手敲咔或叮。可在选曲页切换曲库与四档难度。
+iPhone、iPad 与 Android 共用 9 首新曲、5 首经典曲和 56 张谱面。新曲特辑新增《渡江令》和《屋顶闪电》。演奏《渡江令》时，鼓、拍、弦分别对应大鼓、闷拍和古琴泛音。连击让江面迎来晨光，失误时天色转阴。
+
+触屏上遇到金圈大包子，在拍点按下同色鼓，向任意方向短划即可得双倍分。小包子轻点，叠在一起的两个包子用双手同拍敲。键盘继续按住。
 
 [<img src="docs/apple.png" width="176" alt="扫码打开 iPhone 和 iPad 版">](https://devilzhu1985.github.io/buns-taiko/ios/)
 

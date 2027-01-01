@@ -32,7 +32,9 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .artwork.odaiko{background-image:url('./assets/odaiko.webp');background-size:cover}
 .artwork.sidestep{background-image:url('./assets/sidestep.svg');background-size:cover}
 .artwork.bell{background-image:url('./assets/bell.svg');background-size:cover}
-.artwork.sidestep b,.artwork.bell b{background:#ec3b32;color:white}
+.artwork.river{background-image:url('./suno/river.webp');background-size:cover;background-position:38% 7%!important}
+.artwork.rooftop{background-image:url('./assets/rooftop.svg');background-size:cover}
+.artwork.river b,.artwork.rooftop b{background:#ec3b32;color:white}
 .song-grid.expanded{grid-template-rows:none;grid-auto-rows:max(47px,calc(22.8% - var(--gap)));overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c5562d #ebd6af;padding:6px 7px;overflow-anchor:none}
 .song-grid.expanded .song-card{transform:none}
 .song-grid.expanded .song-main:focus-visible{outline-offset:-3px}
@@ -294,6 +296,7 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .drum-shell .charging .pad-label{font-size:0}
 .drum-shell .charging .pad-label:after{content:"按住";font-size:clamp(17px,min(7vw,4.2vh),36px)}
 .drum-shell .charging .pad-name{display:none}
+.drum-shell .charging.sliding .pad-label:after,.touch-mode .drum-shell .charging .pad-label:after{content:"短划"}
 .reduce .drum-shell .pad-btn.charging{transform:none}
 .drum-shell .ding .pad-name{display:none}
 .drum-shell .pad-key{font-size:12px}
@@ -314,3 +317,18 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
  .drum-shell .ding:before{inset:2px}
 }
 @media(max-height:700px) and (orientation:portrait){.drum-shell .pad-name{display:none}}
+
+/* Mist and sunrise. Keep the same hit boxes and red/blue/gold mapping. */
+.river-film{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;opacity:.001}
+.river .hud-bar{background:#142a2b;color:#fff3d7;border-color:#c9a469}
+.river #progress,.river .soul-fill{background:linear-gradient(90deg,#b97c46,#f8d989)}
+.river .soul-fill.cleared{background:linear-gradient(90deg,#57ada2,#fce49c)}
+.river .drum-dock{background:radial-gradient(ellipse at 50% 140%,#34504b,transparent 73%),#102526}
+.river .drum-shell .pad-btn{border-color:#ffe6b3;box-shadow:inset 0 0 0 3px #502c2040,inset 0 -6px #331a164d,0 5px #091619;font-family:"Songti SC","STSong",serif}
+.river .drum-shell .don{background:radial-gradient(ellipse at 46% 34%,#ea7650,#ad3826 82%)}
+.river .drum-shell .ka{background:radial-gradient(ellipse at 48% 30%,#52b5d5,#216487 88%)}
+.river .drum-shell .ding{background:radial-gradient(ellipse at 44% 28%,#ffec98,#dc9527 85%)}
+.river[data-weather=dawn] .drum-dock{background:radial-gradient(ellipse at 50% 130%,#825739,transparent 76%),#1e302f}
+.river[data-weather=dawn] .drum-shell .pad-btn{border-color:#ffefbd;box-shadow:inset 0 -6px #502c2040,0 3px 14px #ffc56066}
+.river[data-weather=mist] .drum-dock{background:#112426}
+.river[data-weather=mist] .drum-shell .pad-btn:not(.pressed):not(.charging){border-color:#b5c7c4;filter:saturate(.78)}

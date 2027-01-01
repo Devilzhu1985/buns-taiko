@@ -179,10 +179,11 @@
   }
 
   const thunder=loadImg('./assets/odaiko.webp'), scene=loadImg('./assets/stages.webp'), cast=loadImg('./assets/cast.webp')
-  const stages={odaiko:thunder,sidestep:loadImg('./assets/sidestep.svg'),bell:loadImg('./assets/bell.svg')}
+  const stages={odaiko:thunder,rooftop:loadImg('./assets/rooftop.svg'),sidestep:loadImg('./assets/sidestep.svg'),bell:loadImg('./assets/bell.svg')}
   const ink='#14152d', cream='#fff3cd', gold='#ffd047'
   function createStage(canvas){
     const c=canvas.getContext('2d',{alpha:false})
+    const river=window.createRiverStage(canvas,c,label)
     const bg=document.createElement('canvas')
     let W=0,H=0,D=1,top=0,L=0,Y=0,X=0,R=0,track=0,cached=-1
     let reduced=false,last=null,hit=0,side='L',both=false,party=0,banner='',dust=[],fly=[],gogo=false
@@ -235,13 +236,15 @@
     }
     function strike(hand,strong){side=hand;hit=1;both=strong}
     function celebrate(n){
+      if(river.active)return
       banner=typeof n==='number'?n+' 连击！':n+'！'
       party=1
       sparkle(W*.13,top*.36,35,1.2,undefined,true)
       sparkle(W*.87,top*.36,35,1.2,undefined,true)
     }
-    function triggerHitVisual(color,kind,big,pads){
-      last={color,kind,big,age:0,count:pads?.length||1}
+    function triggerHitVisual(color,kind,big,pads,angle){
+      last={color,kind,big,angle,age:0,count:pads?.length||1}
+      if(river.active){river.strike(color,kind,big,pads);return}
       if(kind==='miss')return
       both=both||big
       const tone=color==='ding'?gold:color==='ka'?'#39deff':'#ff5327'
@@ -364,7 +367,7 @@
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
-        label('小包轻点 · 大包按住',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.03),cream)
+        label(s.touchMode?'小包轻点 · 大包短划':'小包轻点 · 大包按住',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.03),cream)
       }else if(s.combo>0 || s.autoPlay){
         const scale=reduced?1:1+.19*Math.pow(hit,3)
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
@@ -386,10 +389,11 @@
     function bigBun(n,col,x,s,t){
       const active=s.hold?.note===n
       if(active)x=X
-      const progress=active?clamp((t-s.hold.start)/n.holdMs,0,1):0
+      const progress=!active?0:s.hold.flick?s.hold.progress:
+        clamp((t-s.hold.start)/(s.hold.until-s.hold.start),0,1)
       const r=Math.min(R*1.32,L*.289), cy=Y-L*.032
       const tone=col==='ka'?'#3bcfff':'#ff5038'
-      // A gold rim always means hold. The bun pins to the target and squashes as it fills.
+      // Pin the note while the thumb travels. The ring shows distance on touch screens.
       const line=clamp(r*.16,2.6,6)
       circle(c,x,cy,r,'#372345',active?'#8d6151':gold,line)
       if(active){
@@ -405,9 +409,10 @@
       }
       const squish=reduced?0:progress
       const w=r*(1.98+.29*squish), h=r*(1.98-.54*squish)
-      c.drawImage(bunSprites[col][active?'happy':'smile'],x-w/2,cy-h/2+r*.15*squish,w,h)
+      if(river.active)river.note(col,x,cy,r*.92)
+      else c.drawImage(bunSprites[col][active?'happy':'smile'],x-w/2,cy-h/2+r*.15*squish,w,h)
       const size=clamp(Math.min(L*.13,r*.66),10,20)
-      const text=active?'蓄力':'按住'
+      const text=(active?n.flick:s.touchMode)?'短划':active?'蓄力':'按住'
       const y=Y+L*.35
       roundRectPath(c,x-size*1.26,y-size*.66,size*2.52,size*1.32,size*.5)
       c.fillStyle=active?'#fff28a':gold;c.fill()
@@ -421,11 +426,11 @@
       }
     }
     function trackView(song,s,t,pulse){
-      const frame=t<s.cautionUntil?'#ff9982':gogo||showLevel>=.76?gold:'#ffd691'
+      const frame=t<s.cautionUntil?'#ff9982':river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
       const line=clamp(L*.037,2,7)
-      c.fillStyle=ink;c.fillRect(0,top,W,L)
+      c.fillStyle=river.active?'#102526':ink;c.fillRect(0,top,W,L)
       c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
-      c.fillStyle=gogo?'#47172c':'#21233e'
+      c.fillStyle=river.active?'#213a3c':gogo?'#47172c':'#21233e'
       c.fillRect(0,Y-R*1.16,W,2.32*R)
       const xAt=ms=>X+(ms-t)*track
       c.fillStyle='#fff4df30'
@@ -474,9 +479,10 @@
             const tapped=n.pressed.includes(key)
             if(tapped)circle(c,x,cy,.59*gap,'#72ffd1')
             const size=gap*(tapped?.89:1.29)
-            c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
+            if(river.active)river.note(key,x,cy,size*.4)
+            else c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
           }
-          const names={don:'咚',ding:'叮',ka:'咔'}
+          const names=river.active?river.names:{don:'咚',ding:'叮',ka:'咔'}
           label(n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,null)
           continue
         }
@@ -492,10 +498,23 @@
         }
         if(big){bigBun(n,col,pos,s,t);continue}
         const sz=R*2.13
-        c.drawImage(bunSprites[col][gogo?'happy':'smile'],pos-sz/2,Y-sz/2,sz,sz)
+        if(river.active)river.note(col,pos,Y,R)
+        else c.drawImage(bunSprites[col][gogo?'happy':'smile'],pos-sz/2,Y-sz/2,sz,sz)
         if(pos<X-R)continue
+        if(river.active)continue
         const wording=roll?'连打':col==='don'?'咚':col==='ding'?'叮':'咔'
         label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff',null)
+      }
+      if(!reduced&&last&&last.age<.23&&Number.isFinite(last.angle)){
+        const u=last.age/.23
+        c.save();c.translate(X,Y);c.rotate(last.angle)
+        c.globalAlpha=1-u*u;c.lineCap='round'
+        for(const side of [-1,0,1]){
+          const start=(u-.34)*R,end=(1.6+u*1.25-Math.abs(side)*.6)*R
+          c.beginPath();c.moveTo(start,side*R*.3);c.lineTo(end,side*R*.3)
+          c.strokeStyle=side?'#ffc649':'#fffce3';c.lineWidth=R*(side?.1:.24)*(1-u);c.stroke()
+        }
+        c.restore()
       }
       if(!s.hold&&last&&last.age<.42){
         const j=last.kind
@@ -506,7 +525,7 @@
         const size=Math.min(L*.29,W*.077)*(1+Math.exp(-k*7)*.36)
         const stack=last.count>1
         const burst=last.big&&!stack
-        const verdict=stack?'双鼓 · '+words[j]:burst?'爆开 ×2':words[j]
+        const verdict=stack?(river.active?'双击 · ':'双鼓 · ')+words[j]:burst?(Number.isFinite(last.angle)?'划击 ×2':river.active?'蓄力 ×2':'爆开 ×2'):words[j]
         label(verdict,X,top-size*(.55+k*.5),stack||burst?Math.min(size*.72,X*.42):size,large||burst?gold:j==='miss'?'#ffa296':cream)
         const d=s.lastJudge?.deltaMs||0
         if(!stack && !burst && !s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
@@ -523,12 +542,15 @@
       track=(W-X)/travel
       R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:s.diffId==='light'?.235:.215))
       gogo=s.gogo
-      const target=s.arrangement??s.energy
+      const target=river.active?s.sunshine:(s.arrangement??s.energy)
       showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))
-      scenery(song)
-      lights(song,s,t,pulse)
-      showStage(song,s,t,pulse)
-      if(party<=0||t<s.cautionUntil)mood(s,t,pulse)
+      if(river.active)river.draw(s,t,dt,pulse,W,top)
+      else{
+        scenery(song)
+        lights(song,s,t,pulse)
+        showStage(song,s,t,pulse)
+        if(party<=0||t<s.cautionUntil)mood(s,t,pulse)
+      }
       trackView(song,s,t,pulse)
       for(const f of fly){
         const u=clamp(f.age/.48,0,1),sz=R*1.7*(1-.72*u)
@@ -551,7 +573,8 @@
       hit=Math.max(0,hit-dt*5.6)
       if(last)last.age+=dt
     }
-    return {resize,draw,reset,strike,celebrate,triggerHitVisual,setReducedMotion:v=>{reduced=v;if(v){dust=[];fly=[]}}}
+    return {startFilm:river.start,stopFilm:river.stop,pauseFilm:river.pause,resumeFilm:river.resume,
+      resize,draw,reset,strike,celebrate,triggerHitVisual,setReducedMotion:v=>{reduced=v;river.reduce(v);if(v){dust=[];fly=[]}}}
   }
   window.BunsArt={createStage,bunSprites}
 })()

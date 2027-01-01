@@ -11,10 +11,12 @@ assert.ok(fs.existsSync(path.join(assets,'docs/play.png')))
 assert.equal(Songs.SONGS.length,5)
 const window={}
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/charts.js'),'utf8'),{window})
+assert.ok(page.includes('./suno/encore.js'))
+require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/encore.js'),'utf8'),{window})
 const festival=window.BunsFestival
-assert.equal(festival.length,7)
-assert.equal(new Set(festival.map(s=>s.id)).size,7)
-assert.ok(page.includes("7 首短曲 · 28 张谱面"))
+assert.equal(festival.length,9)
+assert.equal(new Set(festival.map(s=>s.id)).size,9)
+assert.ok(page.includes("9 首短曲 · 36 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
 assert.deepEqual(Songs.DIFFS.map(d=>d.id),['easy','light','normal','hard'])
@@ -25,11 +27,11 @@ for(const s of Songs.SONGS.concat(festival)){
  let lastStars=0
  if(s.index<5)assert.equal(s.id,Songs.SONGS[s.index].id)
  else{
-   assert.equal(s.id,['sidestep','bell'][s.index-5])
+   assert.equal(s.id,['sidestep','bell','river','rooftop'][s.index-5])
    assert.equal(s.audioUrl,'./suno/'+s.id+'.mp3')
-   assert.ok(fs.statSync(path.join(assets,'assets',s.id+'.svg')).size>1000)
+   assert.ok(fs.statSync(path.join(assets,s.id==='river'?'suno/river.webp':'assets/'+s.id+'.svg')).size>1000)
  }
- if(s.edition===18){
+ if(s.edition>=18){
    assert.ok(s.reprises.length>=2 && s.gogoRanges.length===3)
    assert.ok(s.sections.every((p,i)=>p.time>=0 && (!i||p.time>s.sections[i-1].time) && p.time<s.durationMs))
    for(const notes of Object.values(s.charts)){
@@ -49,7 +51,7 @@ for(const s of Songs.SONGS.concat(festival)){
   assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
   lastStars=stars
   if(festival.includes(s)){
-    assert.ok(s.durationMs>=(s.id==='matsuri'?60000:75000) && s.durationMs<=95000)
+    assert.ok(s.durationMs>=(['matsuri','rooftop'].includes(s.id)?60000:75000) && s.durationMs<=95000)
     assert.equal(s.edition===18,['matsuri','odaiko','sidestep','bell'].includes(s.id))
     assert.ok(a.some(n=>n.pads?.length===2))
   }
@@ -151,3 +153,54 @@ for(const [type,color] of [['bigDon','don'],['bigKa','ka']]){
  assert.equal(lateFrame.state.bursts,1)
 }
 console.log('Hold ownership, early release, tap timing, score and delayed frames OK')
+
+const touch={x:40,y:80,threshold:14}
+for(const [type,color] of [['bigDon','don'],['bigKa','ka']]){
+ for(const [x,y] of [[54,80],[40,66],[24,80],[40,94],[50,90]]){
+  const s=big(type,{offsetMs:42,touchMode:true})
+  assert.equal(s.hit(color,542,1,touch).kind,'hold')
+  assert.equal(s.slide(2,543,x,y),null)
+  assert.equal(s.release(2,548),null)
+  assert.equal(s.slide(1,564,48,78),null)
+  const r=s.slide(1,591,x,y)
+  assert.equal(r.kind,'great')
+  assert.equal(r.points,2000)
+  assert.equal(s.state.lastJudge.deltaMs,0)
+  assert.equal(s.state.hold,null)
+  assert.equal(s.slide(1,599,x,y),null)
+  assert.equal(s.hit('don',1002,2,touch).kind,'great')
+  assert.equal(s.release(1,1080),null)
+  assert.equal(s.state.score,3000)
+ }
+ for(const finish of [s=>s.release(8,550),s=>s.update(850)[0],s=>s.slide(8,832,60,80)]){
+  const s=big(type,{touchMode:true})
+  s.hit(color,500,8,touch)
+  assert.equal(finish(s).kind,'miss')
+  assert.equal(s.state.caution,'按下后划一下')
+  assert.equal(s.state.bursts,0)
+  assert.equal(s.hit('don',960,9,touch).kind,'great')
+ }
+ const late=big(type,{touchMode:true})
+ late.hit(color,630,1,touch)
+ assert.equal(late.hit('don',860,2,touch).kind,'good')
+ assert.equal(late.slide(1,878,59,78).kind,'good')
+ assert.equal(late.state.combo,2)
+}
+let count=0
+for(const song of Songs.SONGS.concat(festival))for(const {id} of Songs.DIFFS){
+ const session=Engine.createSession(song,id,{touchMode:true})
+ for(const n of session.state.notes){
+  if(n.type==='roll')continue
+  const attack=n.time
+  session.update(attack)
+  for(const col of n.pads||[Engine.noteColor(n.type)])session.hit(col,attack,col,touch)
+  if(n.holdMs){
+   const key=Engine.noteColor(n.type)
+   assert.equal(session.slide(key,attack+65,55,80)?.kind,'great',song.id+' '+id+' '+attack)
+   count++
+  }
+ }
+ assert.equal(session.getSummary().fullCombo,true,song.id+' '+id)
+ assert.equal(session.state.bursts,session.state.totalBig)
+}
+console.log('Touch timing, overlaps, contact ownership, timeout and',count,'swipes passed.')
