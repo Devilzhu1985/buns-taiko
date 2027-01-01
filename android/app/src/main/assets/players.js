@@ -193,6 +193,7 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
     if(!Array.isArray(data)||data.length!==9)throw Error()
     const [id,name,face,track,d,m,score,accuracy,combo]=data
     if(typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||typeof name!=='string'||!name||name!==clean(name))throw Error()
+    if(typeof track==='string'&&/^(classic|short)6:/.test(track))throw Error('old-score')
     if(!Number.isInteger(face)||!faces[face]||!chart.has(track)||!diffs.some(v=>v.id===d)||!['relaxed','arcade'].includes(m))throw Error()
     const count=chart.get(track).song.charts[d].length
     if(!Number.isInteger(score)||score<=0||score>count*12000+100000)throw Error()
@@ -232,7 +233,7 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
       code.hidden=true
       $('apply-score').textContent='加入好友榜'
       say(item.name+' · '+chart.get(item.track).label+' · '+numbers(item.r))
-    }catch{say('无法识别，请粘贴完整的软糖太鼓成绩链接。')}
+    }catch(e){say(e.message==='old-score'?'这是旧谱成绩。请让好友更新后分享新谱成绩。':'无法识别，请粘贴完整的软糖太鼓成绩链接。')}
   }
   $('apply-score').onclick=()=>{
     if(code.readOnly)return copy()

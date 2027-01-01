@@ -2,7 +2,11 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
-## 手机版 1.11.1
+## 手机版 1.12.0
+
+17 首歌的四档鼓谱全部重编。点「自动观摩」可听整首示范。手打时只响应你的操作。红蓝双击奏双槌重音，红黄双击把原来的叮声叠在低鼓上。大红鼓短划放出低频余韵，大蓝鼓短划带出回弹。《渡江令》保留大鼓、闷拍和古琴。新谱使用独立好友榜，旧谱个人纪录保留。
+
+鼓句写在 `android/score/parts.cjs`，时间细分与低音参考在 `timing.json`，日系摇滚副歌单独记在 `relay.json`。改谱后运行 `node android/score/compose.cjs`，然后用 `node android/score/compose.cjs --check` 和 `node android/check.cjs` 验证。六套击鼓采样由 Sound 生成的单击音色混制，古琴曲使用专属采样。
 
 iPhone、iPad 与 Android 共用 12 首新曲、5 首经典曲和 68 张谱面。新曲特辑新增日系摇滚《黎明接力》、纯口技《气泡快递》和日系城市流行《蓝色车票》。
 

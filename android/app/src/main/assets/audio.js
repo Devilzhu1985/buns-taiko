@@ -18,19 +18,6 @@
     }
     return b
   }
-  // Short upward rubber pop on completion. The main drum stays on the downbeat.
-  function pop(){
-    if(!ctx)return
-    const at=ctx.currentTime, src=ctx.createOscillator(), env=ctx.createGain()
-    src.frequency.setValueAtTime(245,at)
-    src.frequency.exponentialRampToValueAtTime(895,at+.059)
-    src.frequency.exponentialRampToValueAtTime(640,at+.096)
-    env.gain.setValueAtTime(0,at)
-    env.gain.linearRampToValueAtTime(.21,at+.006)
-    env.gain.exponentialRampToValueAtTime(.0001,at+.108)
-    src.connect(env);env.connect(drums)
-    src.start(at);src.stop(at+.11)
-  }
   const appleTouch=/iPad|iPhone|iPod/.test(navigator.userAgent)||
     (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
   // On iOS the default Web Audio session can be classed as ambient.
@@ -145,7 +132,7 @@
     }
     return buffers.get(path)
   }
-  let samples={}, seq=0
+  let samples={}
   function one(buffer,when,rate,volume,bus){
     const node=ctx.createBufferSource(), g=ctx.createGain()
     node.buffer=buffer;node.playbackRate.value=rate
@@ -165,24 +152,102 @@
     const [don,ka,ding]=await Promise.all(['d','w','q'].map(k=>decode('./suno/river-'+k+'.wav')))
     riverBank={don,ka,ding}
   }
-  function playHit(kind,when=ctx.currentTime,bus=drums,scale=1){
-    if(current?.song.id==='river'&&riverBank){
-      const big=kind.startsWith('big')
-      const key=kind==='ding'?'ding':kind==='ka'||kind==='bigKa'?'ka':'don'
-      one(riverBank[key],when,big?.92:1,scale*(big?1.08:key==='ding'?.88:.97),bus)
+  // Each lossless strip has ten one-shots separated by 10 ms of silence.
+  // Slice once after decode (including iOS sample-rate conversion), never on a hit.
+  const slots={d:560,d2:300,w:390,w2:235,X:560,Y:630,D:990,Dt:860,W:520,Wt:580}
+  async function prepareKit(song){
+    if(song.drumKit==='river'){
+      await prepareRiver()
+      return riverBank
+    }
+    const strip=await decode(url('drums-'+song.drumKit))
+    const bank={}
+    let ms=0
+    for(const [key,duration] of Object.entries(slots)){
+      const from=Math.round(ms*strip.sampleRate/1000)
+      const to=Math.round((ms+duration)*strip.sampleRate/1000)
+      if(to>strip.length)throw new Error('Incomplete drum kit')
+      const voice=ctx.createBuffer(strip.numberOfChannels,to-from,strip.sampleRate)
+      for(let ch=0;ch<strip.numberOfChannels;ch++){
+        voice.getChannelData(ch).set(strip.getChannelData(ch).subarray(from,to))
+      }
+      bank[key]=voice
+      ms+=duration+10
+    }
+    return bank
+  }
+  function sound(symbol,n,when,volume=1){
+    const s=current
+    if(!s?.bank||s.paused)return
+    const bank=s.bank, fx=s.fx, river=s.song.drumKit==='river'
+    // Preserve the original yellow pad, even in a chord. Only the river uses guqin.
+    if(symbol==='q'){
+      if(river)one(bank.ding,when,1,.88*volume,fx)
+      else one(samples.ding,when,1,.59*volume,fx)
       return
     }
-    if(kind==='ding'){
-      if(samples.ding)one(samples.ding,when,1,scale*.59,bus)
+    const velocity=(n?.velocity??91)/100
+    const gain=velocity*volume*s.song.drumGain
+    if(river){
+      // Native hide, muted hand and strings, without the festival rim or bell.
+      const voices={
+        d:[['don',1,.97]],w:[['ka',1,.97]],
+        X:[['don',.94,.85],['ka',1.06,.88],['ka',.82,.42,.029]],
+        Y:[['don',.86,.83]],D:[['don',.81,1.02],['ka',.8,.29]],
+        Dt:[['don',.70,.38]],W:[['ka',.85,.95],['don',1.12,.36]],
+        Wt:[['ka',.96,.54],['ka',.71,.43,.064]]
+      }
+      for(const [key,pitch,level,lag=0] of voices[symbol])one(bank[key],when+lag,pitch,level*gain,fx)
       return
     }
-    const rim=kind==='ka'||kind==='bigKa', big=kind.startsWith('big')
-    const key=rim?'ka':'don', v=++seq
-    const sample=samples[key+(v%2?'2':'')]
-    if(!sample)return
-    const rate=(big?.87:rim?1.03:.96)*[1,.992,1.014,1.006][v%4]
-    one(sample,when,rate,scale*(big?.9:kind==='roll'?.55:rim?.71:.65),bus)
-    // A large note is one louder, deeper strike. A second strike needs a second input.
+    const single=symbol==='d'||symbol==='w'
+    const key=single&&velocity<.79?symbol+'2':symbol
+    const shift=(n?.tune||0)*(symbol==='w'?.5:1)
+    const color=single?[1,.987,1.009,.995][(n?.id||0)%4]:1
+    const volumeTrim=single&&velocity<.79?1.10:1
+    one(bank[key],when,2**(shift/12)*color,gain*volumeTrim,fx)
+  }
+  const voiceOf=type=>({don:'d',ka:'w',ding:'q',bigDon:'D',bigKa:'W'})[type]
+  function accent(n,at,first,scale=1){
+    const yellow=n.pads[1]==='ding'
+    sound(yellow?'Y':'X',n,at,scale*(first&&first!=='ding'?.88:1))
+    if(yellow&&first!=='ding')sound('q',n,at,scale)
+  }
+  function finishBig(n,at=ctx.currentTime){
+    sound(voiceOf(n.type)+'t',n,at)
+  }
+  function strike(color,ev){
+    if(!current?.bank)return
+    const at=ctx.currentTime,n=ev?.note
+    if(ev?.kind==='partial'){
+      // A single hand gets only its own pad. The other hand owns the accent.
+      sound(voiceOf(color),n,at,color==='ding'?1:.52)
+    }else if(n?.pads&&['great','good'].includes(ev.kind)){
+      accent(n,at,n.pressed[0])
+    }else if(ev?.kind==='hold'){
+      sound(voiceOf(n.type),n,at)
+    }else{
+      const landed=ev?.kind==='great'||ev?.kind==='good'||ev?.kind==='roll'
+      sound(voiceOf(color),landed?n:null,at,ev?.kind==='roll'?.75:1)
+    }
+  }
+  function demonstrate(s){
+    for(const n of s.chart){
+      if(n.type==='roll'){
+        const step=s.song.beatMs/4
+        for(let j=0;n.time+j*step<=n.endTime+.01;j++){
+          const t=n.time+j*step
+          if(t>=s.at)sound(j%2?'w':'d',n,s.zero+t/1000/s.speed,.75)
+        }
+      }else if(n.time>=s.at){
+        const at=s.zero+n.time/1000/s.speed
+        if(n.pads)accent(n,at,null)
+        else{
+          sound(voiceOf(n.type),n,at)
+          if(n.type.startsWith('big'))finishBig(n,at+.071)
+        }
+      }
+    }
   }
   const cues={
     select:[['ka',0,1.45,.38]],combo:[['ka',0,1.6,.32],['ka',.067,2,.24]],
@@ -297,18 +362,7 @@
     setEnergy(s.energy,true)
     layer(s.buffer,s.rhythm?s.band:s.tone)
     // Only explicit demonstration mode owns a scheduled drum track.
-    if(s.chart)for(const n of s.chart){
-      if(n.type==='roll'){
-        const step=s.song.beatMs/4
-        for(let j=0;n.time+j*step<=n.endTime+.01;j++){
-          const t=n.time+j*step
-          if(t>=s.at)playHit(j%2?'ka':'don',s.zero+t/1000/s.speed,s.fx,.65)
-        }
-      }else if(n.time>=s.at){
-        const pads=n.pads||[n.type]
-        for(const key of pads)playHit(key,s.zero+n.time/1000/s.speed,s.fx,.88/Math.sqrt(pads.length))
-      }
-    }
+    if(s.chart)demonstrate(s)
   }
   async function startSong(song,{speed=1,chart=null,preview=false,from=null}={}){
     stopSong()
@@ -317,8 +371,12 @@
     unlock()
     for(const path of buffers.keys()){
       if(path.endsWith('.mp3') && path!==song.audioUrl && path!==song.coreUrl)buffers.delete(path)
+      if(path.includes('/drums-')&&path!==url('drums-'+song.drumKit))buffers.delete(path)
     }
-    const [buffer,rhythm]=await Promise.all([decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),song.id==='river'&&!preview?prepareRiver():prepare()])
+    const [buffer,rhythm,bank]=await Promise.all([
+      decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),
+      preview?null:prepareKit(song),prepare()
+    ])
     if(serial!==take)return false
     // WebKit can decode mono MP3s with their priming and end padding intact.
     // The four 44.1 kHz mono core tracks carry 1105 skip samples. Correct only
@@ -337,7 +395,7 @@
       if(serial!==take)return false
       if(ctx.state!=='running')throw new Error('suspended')
     }
-    current={song,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
+    current={song,bank,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
     run(current)
     return true
   }
@@ -370,6 +428,5 @@
     for(let i=0;i<16;i++)one(samples.ka,first+i*.5,i%4===0?1.15:1,.83,bus)
     return ()=>1000*(heardTime()-first)
   }
-  function strike(color,count=1){playHit(color,ctx.currentTime,drums,1/Math.sqrt(count))}
-  window.BunsAudio={unlock,testSound,pop,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
+  window.BunsAudio={unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
 })()

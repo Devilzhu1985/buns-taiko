@@ -95,11 +95,52 @@ const family=process.argv[2]||'webkit'
  await play()
  const loaded=await p.evaluate(async()=>{
   const songs=[...BunsSongs.SONGS,...BunsFestival],list=[]
-  for(const song of songs){
-   if(!await BunsAudio.startSong(song))throw Error('Audio failed: '+song.id)
-   list.push(song.id)
-   BunsAudio.stopSong()
+  // Watch real Web Audio sources, including the first hand of a chord.
+  const original=AudioBufferSourceNode.prototype.start
+  const hits=[]
+  AudioBufferSourceNode.prototype.start=function(...args){
+    if(this.buffer?.duration>0.01&&this.buffer.duration<2)hits.push([this.buffer,this.playbackRate.value])
+    return original.apply(this,args)
   }
+  function expect(test,message){if(!test)throw Error(message)}
+  try{
+   let originalBell
+   for(const song of songs){
+    hits.length=0
+    if(!await BunsAudio.startSong(song))throw Error('Audio failed: '+song.id)
+    expect(!hits.length,'Manual mode scheduled a hit')
+    const chart=song.charts.hard
+    const note=chart.find(n=>n.type==='ding')
+    BunsAudio.strike('ding',{kind:'great',note})
+    const bell=hits[0][0]
+    expect(hits.length===1&&hits[0][1]===1,'Yellow must play once at concert pitch')
+    if(song.id!=='river'){
+      originalBell??=bell
+      expect(bell===originalBell&&Math.abs(bell.duration-.21)<.001,'Original bell changed')
+    }
+    for(const right of ['ka','ding']){
+      const pair=chart.find(n=>n.pads?.includes(right))
+      for(const pressed of [pair.pads,pair.pads.slice().reverse()]){
+        hits.length=0
+        const result={note:{...pair,pressed}}
+        BunsAudio.strike(pressed[0],{...result,kind:'partial'})
+        expect(hits.length===1,'Accent before second hand')
+        BunsAudio.strike(pressed[1],{...result,kind:'great'})
+        expect(hits.length>=2&&hits.filter(([v])=>v===bell).length===Number(right==='ding'),'Incorrect chord')
+      }
+    }
+    for(const type of ['bigDon','bigKa']){
+      const n=chart.find(n=>n.type===type)
+      hits.length=0
+      BunsAudio.strike(type==='bigDon'?'don':'ka',{kind:'hold',note:n})
+      const initial=hits.length
+      BunsAudio.finishBig(n)
+      expect(initial>0&&hits.length>initial,'Missing swipe response')
+    }
+    list.push(song.id)
+    BunsAudio.stopSong()
+   }
+  }finally{AudioBufferSourceNode.prototype.start=original}
   return list
  })
  assert.equal(loaded.length,17)

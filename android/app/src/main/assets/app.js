@@ -127,7 +127,7 @@
   }
 
   function recKey(songId,diffId){
-    return (SONGS===originals?'classic6:':'short6:')+songId+':'+diffId
+    return (SONGS===originals?'classic7:':'short7:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
@@ -167,7 +167,8 @@
       const legacyKey=(SONGS===originals?'':'suno01:')+s.id+':'+save.selectedDiff
       const prior=(SONGS===originals?'classic3:':'short3:')+s.id+':'+save.selectedDiff
       const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
-      const rec=current||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
+      const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
+      const rec=current||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
@@ -234,7 +235,7 @@
     if(ev.kind==='hold'){markHold(ev.color);return}
     if(ev.note?.holdMs&&!session.state.hold)markHold(null)
     if(ev.bigBonus){
-      if(session.state.song.id!=='river')Audio.pop()
+      if(!save.autoPlay)Audio.finishBig(ev.note)
       if(!save.autoPlay)pulse('burst')
       stage.strike(ev.color==='ka'?'R':'L',true)
     }
@@ -264,8 +265,7 @@
     const ev=save.autoPlay?null:session.hit(color,songMs,input,contact)
     tapPad(color,side)
     stage.strike(side,ev?.kind==='hold')
-    if(ev?.note?.pads)Audio.strike(color,ev.note.pads.length)
-    else Audio.playHit(ev?.kind==='hold'?ev.note.type:color)
+    if(!save.autoPlay)Audio.strike(color,ev)
     pulse(color)
     handleJudgmentEvent(ev,color)
     updateHUD()
@@ -861,7 +861,7 @@
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
     tracks:[...festival,...originals].map(song=>{
       const classic=originals.includes(song)
-      return {song,id:(classic?'classic6:':'short6:')+song.id,label:song.title+(classic?' · 经典':'')}
+      return {song,id:(classic?'classic7:':'short7:')+song.id,label:song.title+(classic?' · 经典':'')}
     })
   })
   if(save.festival!==false && save.lastPremiere!==112){

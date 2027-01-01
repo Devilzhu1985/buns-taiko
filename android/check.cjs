@@ -48,7 +48,8 @@ for(const s of Songs.SONGS.concat(festival)){
  for(const d of Songs.DIFFS){
   let a=s.charts[d.id],prev=-999
   assert.ok(a.some(n=>n.type==='ding'))
-  assert.ok(a.some(n=>n.pads))
+  for(const right of ['ka','ding'])assert.ok(a.some(n=>n.pads?.[1]===right),s.title+' '+d.id+' '+right)
+  for(const big of ['bigDon','bigKa'])assert.ok(a.some(n=>n.type===big),s.title+' '+d.id+' '+big)
   const stars=s.stars[d.id]
   assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
   lastStars=stars
@@ -64,7 +65,14 @@ for(const s of Songs.SONGS.concat(festival)){
       assert.ok(['ka','ding'].includes(n.pads[1]))
     }
     assert.ok(n.time-prev>=160,s.id+' '+d.id+' '+n.beat)
-    assert.equal(n.time,s.grid[n.beat]);prev=n.endTime||n.time
+    const i=Math.floor(n.beat)
+    if(!Number.isInteger(n.beat)){
+      assert.equal(n.beat-i,.5)
+      assert.ok(Math.abs((s.grid[i]+s.grid[i+1])/2-n.time)<=34)
+      assert.equal(n.time,s.offbeats[n.beat])
+    }else assert.equal(n.time,s.grid[i])
+    assert.ok(n.velocity>=40&&n.velocity<=110&&Math.abs(n.tune)<=4)
+    prev=n.endTime||n.time
   }
   const signatures=s.reprises.map(b=>a.filter(n=>n.beat>=8*b&&n.beat<8*b+16).map(n=>[n.beat-8*b,n.type,n.pads]))
   const variants=new Set(signatures.map(row=>JSON.stringify(row)))
