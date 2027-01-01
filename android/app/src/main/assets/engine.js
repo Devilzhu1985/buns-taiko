@@ -27,7 +27,11 @@
   const GREAT_MS = JUDGMENTS.relaxed.great
   const GOOD_MS = JUDGMENTS.relaxed.good
   const MISS_MS = JUDGMENTS.relaxed.miss
-  const DOUBLE_BIG_MS = 65
+  // Leave a lift and retap window, even if the first strike was slightly late.
+  function holdDuration(song,n,next){
+    const room=(next?.time??song.durationMs)-n.time
+    return Math.round(Math.max(180,Math.min(320,(song.beatMs||500)/2,room-205)))
+  }
   const SOUL_PASS = JUDGMENTS.relaxed.soulPass
 
   function isBig(type) {
@@ -75,13 +79,13 @@
     const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:diffId==='light'?118:105
 
     const rawChart = (song.charts && song.charts[diffId]) || []
-    const notes = rawChart.map(n => ({
+    const notes = rawChart.map((n,i) => ({
       ...n,
       hit: false,
       pressed: n.pads ? [] : null,
       missed: false,
       judgment: null,
-      doubleHit: false,
+      holdMs: isBig(n.type)?holdDuration(song,n,rawChart[i+1]):0,
       hitTime: null,
       rollHits: 0
     }))
@@ -128,7 +132,9 @@
       lastMissMs: -99999,
       lastHitMs: -99999,
       finished: false,
-      _pendingBig: null,
+      hold: null,
+      bursts: 0,
+      totalBig: notes.filter(n=>n.holdMs).length,
       _lastAutoRollMs: -9999
     }
 
@@ -138,7 +144,7 @@
         state.slips++
         state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
         const color=noteColor(note.type)
-        state.caution=note.pads?'同拍一起敲':wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
+        state.caution=note.releasedEarly?'按住到圈满':note.pads?'同拍一起敲':wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
           delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
         state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)
       }else{
@@ -160,7 +166,8 @@
       note.missed = kind === 'miss'
       note.judgment = kind
       note.hitTime = songMs
-      const gogo = isGogo(song, songMs)
+      const gogo = isGogo(song, bigBonus ? note.time : songMs)
+      if(bigBonus)state.bursts++
 
       if (kind === 'miss') {
         state.miss += 1
@@ -182,7 +189,7 @@
       }
 
       const base = kind === 'great' ? 1000 : 500
-      const mult = comboMultiplier(state.combo) * (gogo ? 1.2 : 1) * (note.pads ? 1.75 : isBig(note.type) ? (bigBonus ? 2 : 1.35) : 1)
+      const mult = comboMultiplier(state.combo) * (gogo ? 1.2 : 1) * (note.pads ? 1.75 : bigBonus ? 2 : 1)
       const points = Math.round(base * mult)
       state.score += points
       state.lastHitMs = songMs
@@ -197,27 +204,28 @@
       return null
     }
 
-    function hit(color, rawSongMs) {
+    // Timing is judged on the attack. Only the original finger can finish
+    // the hold, and no points are awarded until the bar fills.
+    function resolveHold(time, released=false){
+      const h=state.hold
+      if(!h)return null
+      const full=time>=h.until
+      if(!released&&!full)return null
+      state.hold=null
+      h.note.releasedEarly=!full
+      const result=applyJudge(h.note,full?h.grade:'miss',h.delta,full?h.until:time,full)
+      result.color=h.color
+      return result
+    }
+    function release(input,time){
+      if(!state.hold||state.hold.input!==input||state.autoPlay)return null
+      return resolveHold(time,true)
+    }
+    function hit(color, rawSongMs, input=color) {
       if (state.finished) return null
       const adjMs = rawSongMs - state.offsetMs
       const gogo = isGogo(song, rawSongMs)
-
-      // 1. Check active double-hit bonus window on a just-hit big note
-      if (
-        state._pendingBig &&
-        state._pendingBig.color === color &&
-        !state._pendingBig.note.doubleHit &&
-        Math.abs(adjMs - state._pendingBig.time) <= DOUBLE_BIG_MS
-      ) {
-        const bn = state._pendingBig.note
-        bn.doubleHit = true
-        const bonus = Math.round(700 * comboMultiplier(state.combo) * (gogo ? 1.2 : 1))
-        state.score += bonus
-        state._pendingBig = null
-        state.lastHitMs = rawSongMs
-        state.lastJudge = { kind: 'great', deltaMs: 0, noteType: bn.type, t: rawSongMs, bigBonus: true }
-        return { kind: 'bigBonus', note: bn, points: bonus, combo: state.combo, gogo, color }
-      }
+      if(state.hold)return {kind:'empty',color,points:0,combo:state.combo,gogo}
 
       // 2. Check active golden roll
       const roll = getActiveRoll(adjMs)
@@ -264,24 +272,20 @@
       }
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
-        if (anyColorEasy || (diffId==='light' && judgeMode==='relaxed' && absD<=greatMs)) {
+        if (!candidate.holdMs && (anyColorEasy || (diffId==='light' && judgeMode==='relaxed' && absD<=greatMs))) {
           // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
           return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
         }
         return applyJudge(candidate, 'miss', bestDelta, rawSongMs, false, true)
       }
 
-      if (absD <= greatMs) {
-        const res = applyJudge(candidate, 'great', bestDelta, rawSongMs)
-        if (isBig(candidate.type)) state._pendingBig = { note: candidate, color, time: adjMs }
-        return res
+      if(absD>goodMs)return applyJudge(candidate,'miss',bestDelta,rawSongMs)
+      const grade=absD<=greatMs?'great':'good'
+      if(candidate.holdMs){
+        state.hold={note:candidate,color,input,grade,delta:bestDelta,start:rawSongMs,until:rawSongMs+candidate.holdMs}
+        return {kind:'hold',note:candidate,color,points:0,combo:state.combo}
       }
-      if (absD <= goodMs) {
-        const res = applyJudge(candidate, 'good', bestDelta, rawSongMs)
-        if (isBig(candidate.type)) state._pendingBig = { note: candidate, color, time: adjMs }
-        return res
-      }
-      return applyJudge(candidate, 'miss', bestDelta, rawSongMs)
+      return applyJudge(candidate,grade,bestDelta,rawSongMs)
     }
 
     function update(rawSongMs) {
@@ -289,9 +293,8 @@
       const adjMs = rawSongMs - state.offsetMs
       state.gogo = isGogo(song, rawSongMs)
 
-      if (state._pendingBig && adjMs - state._pendingBig.time > DOUBLE_BIG_MS + 10) {
-        state._pendingBig = null
-      }
+      const burst=resolveHold(rawSongMs)
+      if(burst)events.push(burst)
 
       if (state.autoPlay) {
         for (const note of notes) {
@@ -304,16 +307,21 @@
             }
             continue
           }
-          if (!note.hit && !note.missed && adjMs >= note.time) {
+          if (!note.hit && !note.missed && note!==state.hold?.note && adjMs >= note.time) {
             for (const col of note.pads || [noteColor(note.type)]) {
               const r = hit(col, note.time + state.offsetMs)
               if (r && r.kind!=='partial') events.push(r)
+              // A delayed frame can span both attack and completion.
+              if(r?.kind==='hold'){
+                const done=resolveHold(rawSongMs)
+                if(done)events.push(done)
+              }
             }
           }
         }
       } else {
         for (const note of notes) {
-          if (note.type === 'roll' || note.hit || note.missed) continue
+          if (note.type === 'roll' || note.hit || note.missed || note===state.hold?.note) continue
           if (adjMs - note.time > missMs || (note.pressed?.length && adjMs-note.firstPad>chordMs)) {
             events.push(applyJudge(note, 'miss', adjMs - note.time, rawSongMs))
           }
@@ -353,7 +361,7 @@
       }
     }
 
-    return { state, hit, update, getSummary }
+    return { state, hit, release, pollHold:time=>resolveHold(time), update, getSummary }
   }
 
   return {
@@ -361,7 +369,7 @@
     GREAT_MS,
     GOOD_MS,
     MISS_MS,
-    DOUBLE_BIG_MS,
+    holdDuration,
     SOUL_PASS,
     isBig,
     noteColor,

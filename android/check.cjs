@@ -66,10 +66,22 @@ for(const s of Songs.SONGS.concat(festival)){
   const variants=new Set(signatures.map(row=>JSON.stringify(row)))
   assert.equal(variants.size,1)
   const session=Engine.createSession(s,d.id,{autoPlay:true})
-  for(let t=-(s.leadMs||0);t<=s.durationMs+50;t+=16.7)session.update(t)
+  for(let t=-(s.leadMs||0);t<=s.durationMs+50;t+=16.7){
+    for(const ev of session.update(t))assert.ok(ev.note && ev.kind!=='empty')
+  }
   const r=session.getSummary()
   console.log(s.id,d.id,a.length,'signature variations',variants.size,r.miss,r.grade)
   assert.equal(r.miss,0);assert.equal(r.grade,'S')
+  const holds=session.state.notes.filter(n=>n.holdMs)
+  assert.ok(holds.length>0)
+  assert.equal(session.state.bursts,holds.length)
+  for(const n of holds){
+    const next=a[a.findIndex(m=>m.beat===n.beat)+1]
+    assert.ok(n.holdMs>=180&&n.holdMs<=320)
+    assert.ok((next?.time||s.durationMs)-n.time-n.holdMs>=200,s.id+' '+d.id+' '+n.time)
+    assert.equal(n.hitTime,n.time+n.holdMs)
+    assert.ok(!n.pads)
+  }
  }
 }
 
@@ -99,3 +111,43 @@ wrong.hit('don',495);assert.equal(wrong.hit('ding',502).kind,'miss')
 const late=chord(['don','ding'])
 late.hit('ding',500);assert.equal(late.hit('don',580).kind,'good')
 console.log('Multi-pad scoring and timeouts OK')
+
+function big(type='bigDon',options={}){
+ return Engine.createSession({charts:{easy:[{id:1,time:500,type},{id:2,time:960,type:'don'}]},beatMs:500,durationMs:1500},'easy',options)
+}
+for(const [type,color] of [['bigDon','don'],['bigKa','ka']]){
+ const play=big(type,{offsetMs:42})
+ assert.equal(play.hit(color,542,'finger-1').kind,'hold')
+ assert.equal(play.hit(color,594,'finger-2').kind,'empty')
+ assert.equal(play.release('finger-2',602),null)
+ assert.equal(play.state.combo,0)
+ assert.equal(play.state.score,0)
+ assert.deepEqual(play.update(791),[])
+ assert.equal(play.update(792)[0].points,2000)
+ assert.equal(play.state.lastJudge.deltaMs,0)
+ assert.equal(play.state.combo,1)
+ assert.equal(play.release('finger-1',869),null)
+ assert.equal(play.hit('don',1002).points,1000)
+ assert.equal(play.getSummary().fullCombo,true)
+ assert.equal(play.state.bursts,1)
+ const tap=big(type)
+ tap.hit(color,500)
+ assert.equal(tap.release(color,564).kind,'miss')
+ assert.equal(tap.state.caution,'按住到圈满')
+ assert.equal(tap.state.score,0)
+ tap.update(853)
+ assert.equal(tap.state.miss,1)
+ assert.equal(tap.hit('don',960).kind,'great')
+ assert.equal(tap.state.combo,1)
+ const boundary=big(type)
+ boundary.hit(color,598)
+ assert.equal(boundary.release(color,848).kind,'good')
+ assert.equal(boundary.state.score,1000)
+ assert.equal(boundary.state.lastJudge.deltaMs,98)
+ assert.equal(big(type).hit('ding',500).kind,'miss')
+ const lateFrame=big(type,{autoPlay:true})
+ lateFrame.update(1250)
+ assert.equal(lateFrame.state.score,3000)
+ assert.equal(lateFrame.state.bursts,1)
+}
+console.log('Hold ownership, early release, tap timing, score and delayed frames OK')

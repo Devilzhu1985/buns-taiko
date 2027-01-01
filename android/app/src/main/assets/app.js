@@ -119,11 +119,14 @@
     if(!save.haptic)return
     try{
       if(window.BunsHaptic?.postMessage)window.BunsHaptic.postMessage(color)
-      else if(navigator.vibrate)navigator.vibrate(color==='don'?33:color==='ding'?13:8)
+      else if(navigator.vibrate)navigator.vibrate(color==='burst'?[15,18,23]:color==='don'?33:color==='ding'?13:8)
     }catch{}
   }
 
-  function recKey(songId, diffId) {
+  function recKey(songId,diffId){
+    return (SONGS===originals?'classic6:':'short6:')+songId+':'+diffId
+  }
+  function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
     const changed=diffId==='hard'||(diffId==='normal'&&SONGS===festival)
     const collection=SONGS===originals?'classic':'short'
@@ -161,7 +164,7 @@
       const legacyKey=(SONGS===originals?'':'suno01:')+s.id+':'+save.selectedDiff
       const prior=(SONGS===originals?'classic3:':'short3:')+s.id+':'+save.selectedDiff
       const previous=s.edition===18&&['normal','hard'].includes(save.selectedDiff)?save.records['short4:'+s.id+':'+save.selectedDiff]:null
-      const rec=current||previous||save.records[prior]||save.records[legacyKey]
+      const rec=current||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
@@ -216,14 +219,22 @@
     soulFill.classList.toggle('cleared', st.soul >= pass)
   }
 
+  let holdingPad=null
+  function markHold(color){
+    if(holdingPad)holdingPad.classList.remove('charging')
+    holdingPad=color?document.querySelector('.pad-btn[data-color="'+color+'"]'):null
+    if(holdingPad)holdingPad.classList.add('charging')
+  }
   function handleJudgmentEvent(ev, colorHint) {
-    if (!ev || ev.kind==='partial') return
-    updateMusic()
-    if (ev.kind === 'bigBonus') {
-      stage.triggerHitVisual(ev.color || colorHint, 'bigBonus', true)
-
-      return
+    if(!ev || ev.kind==='partial' || ev.kind==='empty')return
+    if(ev.kind==='hold'){markHold(ev.color);return}
+    if(ev.note?.holdMs)markHold(null)
+    if(ev.bigBonus){
+      Audio.pop()
+      if(!save.autoPlay)pulse('burst')
+      stage.strike(ev.color==='ka'?'R':'L',true)
     }
+    updateMusic()
     if (ev.kind === 'roll') {
       stage.triggerHitVisual(ev.color || colorHint, 'roll', false)
       return
@@ -241,23 +252,24 @@
     }
   }
 
-  function performStrike(color, side, stamp) {
-    if (phase !== 'playing' || !session) return
+  function performStrike(color, side, stamp, input) {
+    if(phase!=='playing'||!session)return
     Audio.unlock()
-    tapPad(color,side)
-    stage.strike(side,false)
     const songMs=Audio.getSongTimeMs(stamp)
-    const ev=save.autoPlay?null:session.hit(color,songMs)
-    const isBigHit = ev && ev.note && isBig(ev.note.type)
-    if(ev?.note?.pads) Audio.strike(color,ev.note.pads.length)
-    else if(color==='ding') Audio.playHit('ding')
-    else if (ev && ev.kind === 'roll') Audio.playHit(color)
-    else if (isBigHit || ev?.kind==='bigBonus') Audio.playHit(color === 'ka' ? 'bigKa' : 'bigDon')
-    else Audio.playHit(color)
-
+    if(!save.autoPlay)handleJudgmentEvent(session.pollHold(songMs))
+    const ev=save.autoPlay?null:session.hit(color,songMs,input)
+    tapPad(color,side)
+    stage.strike(side,ev?.kind==='hold')
+    if(ev?.note?.pads)Audio.strike(color,ev.note.pads.length)
+    else Audio.playHit(ev?.kind==='hold'?ev.note.type:color)
     pulse(color)
-    handleJudgmentEvent(ev, color)
+    handleJudgmentEvent(ev,color)
     updateHUD()
+  }
+  function releaseInput(input,stamp){
+    if(!session?.state.hold || save.autoPlay || (phase!=='playing'&&phase!=='paused'))return
+    const ev=session.release(input,Audio.getSongTimeMs(stamp))
+    if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
   }
 
   function finishSong() {
@@ -296,7 +308,7 @@
     $('res-judges').textContent = `${sum.great} / ${sum.good} / ${sum.miss}`
     $('res-combo').textContent = sum.maxCombo
     $('res-soul').textContent = `${sum.soul.toFixed(1)}%`
-    $('res-roll').textContent = sum.rollHits
+    $('res-roll').textContent = sum.rollHits+' / '+session.state.bursts+'次'
 
     const crown = $('res-crown')
     if (sum.allGreat) {
@@ -377,6 +389,7 @@
     const id=++request
     if(rafId)cancelAnimationFrame(rafId)
     phase='loading'
+    markHold(null)
     menuScreen.inert=true
     pauseModal.inert=true
     resultModal.inert=true
@@ -469,6 +482,7 @@
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.stopSong()
     phase = 'menu'
+    markHold(null)
     pauseModal.classList.add('hidden')
     resultModal.classList.add('hidden')
     gameScreen.classList.add('hidden')
@@ -691,27 +705,42 @@
     document.body.classList.toggle('reduce',save.reducedMotion)
   })
 
-  // Multi-touch zero-latency drum pads (pointerdown + touchstart fallback for older WebViews)
-  document.querySelectorAll('.pad-btn').forEach(btn => {
-    if (window.PointerEvent) {
-      btn.addEventListener('pointerdown', e => {
-        e.preventDefault()
-        Audio.unlock()
-        performStrike(btn.dataset.color, btn.dataset.side,e.timeStamp)
-      })
-    } else {
-      btn.addEventListener('touchstart', e => {
-        e.preventDefault()
-        Audio.unlock()
-        performStrike(btn.dataset.color, btn.dataset.side,e.timeStamp)
-      }, { passive: false })
-      btn.addEventListener('mousedown', e => {
-        e.preventDefault()
-        Audio.unlock()
-        performStrike(btn.dataset.color, btn.dataset.side,e.timeStamp)
-      })
+  // Each hold belongs to one contact. Lifting the other thumb cannot release it.
+  const pads=document.querySelectorAll('.pad-btn')
+  for(const btn of pads){
+    const press=(e,id)=>{
+      e.preventDefault()
+      performStrike(btn.dataset.color,btn.dataset.side,e.timeStamp,id)
     }
-  })
+    if(window.PointerEvent){
+      btn.addEventListener('pointerdown',e=>{
+        if(e.button!==0)return
+        try{btn.setPointerCapture(e.pointerId)}catch{}
+        press(e,'p'+e.pointerId)
+      })
+      btn.addEventListener('lostpointercapture',e=>releaseInput('p'+e.pointerId,e.timeStamp))
+    }else{
+      btn.addEventListener('touchstart',e=>{
+        for(const t of e.changedTouches)press(e,'t'+t.identifier)
+      },{passive:false})
+      btn.addEventListener('mousedown',e=>press(e,'mouse'))
+    }
+    btn.addEventListener('contextmenu',e=>e.preventDefault())
+  }
+  if(window.PointerEvent){
+    for(const name of ['pointerup','pointercancel'])
+      window.addEventListener(name,e=>releaseInput('p'+e.pointerId,e.timeStamp),true)
+  }else{
+    for(const name of ['touchend','touchcancel'])window.addEventListener(name,e=>{
+      for(const t of e.changedTouches)releaseInput('t'+t.identifier,e.timeStamp)
+    },true)
+    window.addEventListener('mouseup',e=>releaseInput('mouse',e.timeStamp))
+  }
+  window.addEventListener('keyup',e=>releaseInput('key:'+(e.code||e.key),e.timeStamp))
+  function releaseLostContact(){
+    if(session?.state.hold)releaseInput(session.state.hold.input)
+  }
+  window.addEventListener('blur',releaseLostContact)
 
   // Physical drum order: red, gold, blue.
   window.addEventListener('keydown', e => {
@@ -727,12 +756,13 @@
       return
     }
     if (phase !== 'playing') return
-    if (k === ' ' || k === 'g' || k === 'h') { e.preventDefault(); performStrike('ding','R',e.timeStamp) }
-    else if (k === 'd' || k === 'arrowup') { e.preventDefault(); performStrike('ka', 'L',e.timeStamp) }
-    else if (k === 'f' || k === 'arrowleft') { e.preventDefault(); performStrike('don', 'L',e.timeStamp) }
-    else if (k === 'j') { e.preventDefault(); performStrike('don', 'R',e.timeStamp) }
-    else if (k === 'k' || k === 'arrowright') { e.preventDefault(); performStrike('ka', 'R',e.timeStamp) }
-    else if (k === 'arrowdown') { e.preventDefault(); performStrike('ding','R',e.timeStamp) }
+    const input='key:'+(e.code||e.key)
+    if (k === ' ' || k === 'g' || k === 'h') { e.preventDefault(); performStrike('ding','R',e.timeStamp,input) }
+    else if (k === 'd' || k === 'arrowup') { e.preventDefault(); performStrike('ka', 'L',e.timeStamp,input) }
+    else if (k === 'f' || k === 'arrowleft') { e.preventDefault(); performStrike('don', 'L',e.timeStamp,input) }
+    else if (k === 'j') { e.preventDefault(); performStrike('don', 'R',e.timeStamp,input) }
+    else if (k === 'k' || k === 'arrowright') { e.preventDefault(); performStrike('ka', 'R',e.timeStamp,input) }
+    else if (k === 'arrowdown') { e.preventDefault(); performStrike('ding','R',e.timeStamp,input) }
   })
 
   window.addEventListener('resize', () => {
@@ -745,6 +775,7 @@
     }, 120)
   })
   window.handleBackground=()=>{
+    releaseLostContact()
     if(phase==='playing')pauseGame()
     if(phase==='menu'){if(listener)halt();stopPreview();stopCalibration()}
   }

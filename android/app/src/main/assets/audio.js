@@ -18,6 +18,19 @@
     }
     return b
   }
+  // Short upward rubber pop on completion. The main drum stays on the downbeat.
+  function pop(){
+    if(!ctx)return
+    const at=ctx.currentTime, src=ctx.createOscillator(), env=ctx.createGain()
+    src.frequency.setValueAtTime(245,at)
+    src.frequency.exponentialRampToValueAtTime(895,at+.059)
+    src.frequency.exponentialRampToValueAtTime(640,at+.096)
+    env.gain.setValueAtTime(0,at)
+    env.gain.linearRampToValueAtTime(.21,at+.006)
+    env.gain.exponentialRampToValueAtTime(.0001,at+.108)
+    src.connect(env);env.connect(drums)
+    src.start(at);src.stop(at+.11)
+  }
   function unlock(){
     if(!ctx){
       const AC=window.AudioContext||window.webkitAudioContext
@@ -252,5 +265,5 @@
     return ()=>1000*(heardTime()-first)
   }
   function strike(color,count=1){playHit(color,ctx.currentTime,drums,1/Math.sqrt(count))}
-  window.BunsAudio={unlock,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
+  window.BunsAudio={unlock,pop,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playHit,playCue,setVolumes,calibration,endCalibration}
 })()

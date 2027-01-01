@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private long lastPulse;
 
     private void drumPulse(String key) {
-        if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key) || "ding".equals(key))) return;
+        if (!game.hasWindowFocus() || !("don".equals(key) || "ka".equals(key) || "ding".equals(key) || "burst".equals(key))) return;
         long now = SystemClock.uptimeMillis();
         if (now - lastPulse < 35) return;
         lastPulse = now;
@@ -55,7 +55,14 @@ public class MainActivity extends Activity {
             Vibrator motor = getSystemService(Vibrator.class);
             if (motor == null || !motor.hasVibrator()) return;
             // The skin has a short attack with a rumbling decay. The rim stops immediately.
-            if ("don".equals(key) && motor.hasAmplitudeControl()) {
+            if ("burst".equals(key)) {
+                if (motor.hasAmplitudeControl()) {
+                    motor.vibrate(VibrationEffect.createWaveform(
+                        new long[]{12, 16, 16, 21}, new int[]{126, 0, 255, 96}, -1));
+                } else {
+                    motor.vibrate(VibrationEffect.createWaveform(new long[]{0, 12, 16, 21}, -1));
+                }
+            } else if ("don".equals(key) && motor.hasAmplitudeControl()) {
                 motor.vibrate(VibrationEffect.createWaveform(
                     new long[]{8, 13, 18}, new int[]{229, 152, 63}, -1));
             } else {

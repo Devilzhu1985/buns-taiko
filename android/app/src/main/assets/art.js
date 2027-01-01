@@ -364,7 +364,7 @@
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
-        label('左咚 · 右叮咔',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.033),cream)
+        label('小包轻点 · 大包按住',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.03),cream)
       }else if(s.combo>0 || s.autoPlay){
         const scale=reduced?1:1+.19*Math.pow(hit,3)
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
@@ -381,6 +381,43 @@
         c.translate(left+(both?0:side==='L'?-1:1)*heroSize*.073,top-heroSize*.29)
         star(c,0,0,heroSize*.21*(1-hit*.53),10,.35)
         c.fillStyle='#fff4ac';c.fill();c.restore()
+      }
+    }
+    function bigBun(n,col,x,s,t){
+      const active=s.hold?.note===n
+      if(active)x=X
+      const progress=active?clamp((t-s.hold.start)/n.holdMs,0,1):0
+      const r=Math.min(R*1.32,L*.289), cy=Y-L*.032
+      const tone=col==='ka'?'#3bcfff':'#ff5038'
+      // A gold rim always means hold. The bun pins to the target and squashes as it fills.
+      const line=clamp(r*.16,2.6,6)
+      circle(c,x,cy,r,'#372345',active?'#8d6151':gold,line)
+      if(active){
+        c.beginPath()
+        c.arc(x,cy,r,-Math.PI/2,-Math.PI/2+progress*TAU)
+        c.lineWidth=line*1.55;c.strokeStyle='#fff26c';c.stroke()
+        circle(c,x+Math.sin(progress*TAU)*r,cy-Math.cos(progress*TAU)*r,line*.94,'white')
+      }else{
+        for(const sign of [-1,1]){
+          const px=x+sign*r*.75,py=cy-r*.75
+          star(c,px,py,r*.26,4,.42);c.fillStyle='#fff6ac';c.fill()
+        }
+      }
+      const squish=reduced?0:progress
+      const w=r*(1.98+.29*squish), h=r*(1.98-.54*squish)
+      c.drawImage(bunSprites[col][active?'happy':'smile'],x-w/2,cy-h/2+r*.15*squish,w,h)
+      const size=clamp(Math.min(L*.13,r*.66),10,20)
+      const text=active?'蓄力':'按住'
+      const y=Y+L*.35
+      roundRectPath(c,x-size*1.26,y-size*.66,size*2.52,size*1.32,size*.5)
+      c.fillStyle=active?'#fff28a':gold;c.fill()
+      label(text,x,y,size,ink,null)
+      if(active){
+        const width=Math.min(W*.24,116), height=clamp(L*.06,5,9)
+        const left=clamp(X-width/2,5,W-width),py=top-height*2.2
+        roundRectPath(c,left,py,width,height,height/2)
+        c.fillStyle='#20172e';c.fill();c.strokeStyle=cream;c.lineWidth=2;c.stroke()
+        c.save();c.clip();c.fillStyle=progress>.78?gold:tone;c.fillRect(left,py,width*progress,height);c.restore()
       }
     }
     function trackView(song,s,t,pulse){
@@ -453,25 +490,26 @@
           c.fillStyle=gold;c.fill();c.strokeStyle=cream;c.lineWidth=3;c.stroke()
           if(x<=X && end-X>R*1.8)label(n.rollHits+' 连打',Math.min(W-R*1.3,(X+end)/2+R*.5),Y,Math.min(R*.62,18),ink,null)
         }
-        const sz=R*(big?2.93:2.13)
-        if(big)circle(c,pos,Y,R*1.25,'#fffbd4',gold,4)
+        if(big){bigBun(n,col,pos,s,t);continue}
+        const sz=R*2.13
         c.drawImage(bunSprites[col][gogo?'happy':'smile'],pos-sz/2,Y-sz/2,sz,sz)
         if(pos<X-R)continue
-        const wording=roll?'连打':(col==='don'?'咚':col==='ding'?'叮':'咔')+(big?'！':'')
+        const wording=roll?'连打':col==='don'?'咚':col==='ding'?'叮':'咔'
         label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff',null)
       }
-      if(last&&last.age<.42){
+      if(!s.hold&&last&&last.age<.42){
         const j=last.kind
-        const words={great:'良',good:'可',miss:'不可',bigBonus:'双击',roll:'连打'}
+        const words={great:'良',good:'可',miss:'不可',roll:'连打'}
         const k=reduced?0:last.age/.42
         c.save();c.globalAlpha=clamp((.42-last.age)/.12,0,1)
-        const large=j==='great'||j==='bigBonus'
+        const large=j==='great'
         const size=Math.min(L*.29,W*.077)*(1+Math.exp(-k*7)*.36)
         const stack=last.count>1
-        const verdict=stack?'双鼓 · '+words[j]:words[j]
-        label(verdict,X,top-size*(.55+k*.5),stack?Math.min(size*.72,X*.42):size,large?gold:j==='miss'?'#ffa296':cream)
+        const burst=last.big&&!stack
+        const verdict=stack?'双鼓 · '+words[j]:burst?'爆开 ×2':words[j]
+        label(verdict,X,top-size*(.55+k*.5),stack||burst?Math.min(size*.72,X*.42):size,large||burst?gold:j==='miss'?'#ffa296':cream)
         const d=s.lastJudge?.deltaMs||0
-        if(!stack && !s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
+        if(!stack && !burst && !s.autoPlay && (j==='good'||j==='great') && Math.abs(d)>32)
           label(d>0?'慢':'快',X+size*.94,top-size*.6,size*.48,d>0?'#ffab70':'#74e9ff')
         c.restore()
       }
