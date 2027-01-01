@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.devilzhu1985.bunstaiko.audition" android:versionName="1.4.0-beta.1" android:versionCode="10401">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <uses-permission android:name="android.permission.VIBRATE"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <application android:label="软糖太鼓·试听" android:icon="@drawable/app_icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false" android:hardwareAccelerated="true" android:usesCleartextTraffic="false">
+    <activity android:name=".MainActivity" android:screenOrientation="fullUser" android:exported="true" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|uiMode">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
