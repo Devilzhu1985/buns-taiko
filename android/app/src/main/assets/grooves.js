@@ -1,0 +1,75 @@
+'use strict'
+// One position per eighth on each song's measured grid. Use the same hand
+// sequence for the pickup wherever it returns. A dot is a rest.
+;(()=>{
+  const notes={d:'don',w:'ka',q:'ding',X:'don',Y:'don',D:'bigDon',W:'bigKa'}
+  const walk=['d.w.d.w.','d.w.d.w.','d.w.d.w.','d.w.d.w.']
+  const turn=['d.w.d.ww','d.w.d.ww','d.w.X.ww','X.w.d.ww']
+  const lift=['d...d.w.','d.w.d.w.','D.w.d.w.','D.wdd.w.']
+  function side(put){
+    // Show the cadence twice before asking the player to move. Leave the
+    // opening of each dance and the direction prompts free of extra hits.
+    put([7,15],lift)
+    put([8,16,20,24,31],turn)
+    put([17,21,28],walk)
+    put([4,12],['d...w...','d.w.d.ww','d.w.d.ww','d.w.X.ww'])
+    put([6,10,14],['d...d...','d.w.d...','d.w.d.dw','D.w.d.dw'])
+    put([18,22,29],['d.w.d.q.','d.w.d.q.','d.w.Y.q.','D.w.Y.q.'])
+    put([19,23,30],['d.w.d.w.','d.w.d.w.','D.w.d.w.','X.w.d.w.'])
+  }
+  function ticket(put){
+    // Leave the two repeated sung lines space, then answer the sax with
+    // the same two rim hits. Let the bell ring out before the turnaround.
+    put([1],['......q.','......q.','.....dq.','.....dq.'])
+    put([7,11],lift)
+    put([8,12],['d.w.d.w.','d.w.d.ww','d.w.X.ww','X.w.d.ww'])
+    put([14,16],['w...q...','w.d.q...','W.d.q.d.','W.d.q.dw'])
+    put([17,21,25,28,37],turn)
+    put([18,20],['d...w.q.','d.w...q.','D.w...q.','D.w.d.q.'])
+    put([19],['d.w.d.w.','d.w.d.w.','d.w.d.dw','d.w.X.dw'])
+    put([22,26,34],walk)
+    put([23,27,35],['q.w.d.q.','q.w.d.q.','Y.w.d.dq','Y.wdd.dq'])
+    put([24,36],['d.w.d.q.','d.w.d.dq','D.w.d.dq','D.wdX.dq'])
+    put([38],['d.w.d.q.','d.w.d.q.','D.w.d.q.','X.w.d.dq'])
+  }
+  function bell(put){
+    // Bass question, bright answer. Use the low hit and the chime for
+    // the two syllables of the title. Resolve on the familiar pickup.
+    put([5,9],['d...w...','d.w.d...','d.w.d..w','d.wdd..w'])
+    put([6,10],['w...q...','w.d.q...','w.d.q..d','w.ddq..d'])
+    put([7,11],lift)
+    put([8,12],['d.w.d.w.','d.w.d.ww','d.w.X.ww','X.w.d.ww'])
+    put([13,27],['d...w...','d.w.w...','d.w.d.q.','d.wdd.q.'])
+    put([15],walk)
+    put([16,20,28,32],turn)
+    put([17,19,24,26,29,31],['d.q.d.w.','d.q.d.ww','D.q.X.dw','D.qdX.dw'])
+    put([18,25,30],['w.d.w.q.','w.d.w.dq','w.d.w.dq','w.ddX.dq'])
+  }
+  const arrange={sidestep:side,ticket,bell}
+  function score(song){
+    const charts={}
+    for(const [level,[id,original]] of Object.entries(song.charts).entries()){
+      const bars=new Map()
+      arrange[song.id]((numbers,lines)=>{
+        for(const number of numbers)bars.set(number,lines[level])
+      })
+      const result=original.filter(n=>!bars.has(Math.floor(n.beat/8)))
+      for(const [bar,line] of bars){
+        const anchors=original.filter(n=>Math.floor(n.beat/8)===bar)
+        for(let j=0;j<8;j++){
+          const symbol=line[j]
+          if(symbol==='.')continue
+          const beat=bar*8+j,time=song.grid[beat]
+          const ref=anchors.reduce((a,b)=>Math.abs(a.beat-beat)<=Math.abs(b.beat-beat)?a:b)
+          const velocity=/[XYDW]/.test(symbol)?101:[100,69,85,72,95,73,87,74][j]
+          const note={beat,time,type:notes[symbol],phrase:ref.phrase,tune:ref.tune,velocity}
+          if(symbol==='X'||symbol==='Y')note.pads=['don',symbol==='X'?'ka':'ding']
+          result.push(note)
+        }
+      }
+      charts[id]=result.sort((a,b)=>a.time-b.time).map((n,i)=>({...n,id:i+1}))
+    }
+    return {...song,charts,groove:true}
+  }
+  window.BunsGrooves=new Map(window.BunsFestival.filter(s=>arrange[s.id]).map(s=>[s.id,score(s)]))
+})()

@@ -351,3 +351,11 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 @media(max-width:460px){.options:has(#btn-duel:not([hidden])){gap:4px}.options button,.options select{font-size:clamp(11px,3.35vw,14px);padding-inline:5px}}
 /* The visible dance marquee is painted inside the stage, above the lane. */
 #lean-prompt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);pointer-events:none}
+/* Bring the cue to the player's thumbs. The pad hit zones stay exactly the same. */
+.game-screen[data-sway="ready"] .drum-dock{background:radial-gradient(ellipse at 50% 0%,#ffc638 0,#ab4a35 22%,#231438 74%)}
+.game-screen[data-sway="left"] .drum-dock{background:linear-gradient(115deg,#ffac1c,#bf286b 17%,#241644 56%,#163261)}
+.game-screen[data-sway="right"] .drum-dock{background:linear-gradient(245deg,#6fffee,#1464d5 17%,#241644 56%,#483260)}
+.game-screen[data-sway="win"] .drum-dock{background:radial-gradient(ellipse at 50% 0%,#9ffff2,#137e86 30%,#102947 82%)}
+@media(prefers-reduced-motion:reduce){
+  .game-screen[data-sway="left"] .drum-dock,.game-screen[data-sway="right"] .drum-dock{background:linear-gradient(90deg,#762450,#201b43,#165095)}
+}

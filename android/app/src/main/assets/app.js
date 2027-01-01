@@ -6,7 +6,9 @@
   const festival=window.BunsFestival.slice().sort((a,b)=>
     (b.edition||0)-(a.edition||0)||Number(b.index>=originals.length)-Number(a.index>=originals.length))
   let SONGS=originals
-  const getSong=id=>SONGS.find(s=>s.id===id)||SONGS[0]
+  const grooves=window.BunsGrooves
+  const useGroove=id=>SONGS===festival&&save.groove&&grooves.has(id)
+  const getSong=id=>useGroove(id)?grooves.get(id):SONGS.find(s=>s.id===id)||SONGS[0]
   const { createSession, isBig } = window.BunsEngine
   const Audio = window.BunsAudio
 
@@ -50,7 +52,7 @@
     mix: 'auto',haptic:true,
     bgmVol: 78,
     sfxVol: 92,
-    offsetMs: 0, output:'auto', btMs:0, btHits:'soft', sway:true,
+    offsetMs: 0, output:'auto', btMs:0, btHits:'soft', sway:true,groove:true,coach:true,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     records: {}
   }
@@ -134,6 +136,7 @@
   }
 
   function recKey(songId,diffId){
+    if(useGroove(songId))return 'groove1:'+songId+':'+diffId
     return (SONGS===originals?'classic8:':songId==='sidestep'?'short11:':'short8:')+songId+':'+diffId
   }
   function priorKey(songId, diffId) {
@@ -183,14 +186,14 @@
       const v7=save.records[(SONGS===originals?'classic7:':'short7:')+s.id+':'+save.selectedDiff]
       const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
       const v8=s.id==='sidestep'&&(save.records['short10:sidestep:'+save.selectedDiff]||save.records['short9:sidestep:'+save.selectedDiff]||save.records['short8:sidestep:'+save.selectedDiff])
-      const rec=current||v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
+      const rec=useGroove(s.id)?current:current||v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${s.id==='sidestep'?'体感':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useGroove(s.id)?'律动':s.id==='sidestep'?'体感':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(s.stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -437,7 +440,8 @@
     btnPlay.disabled=true
     $('notice').hidden=true
     timings=[]
-    const song = getSong(save.selectedSong)
+    // Both phones use the same chart regardless of their solo settings.
+    const song = match?.duel?grooves.get('sidestep'):getSong(save.selectedSong)
     const speed = match?.duel?1:Number(speedSelect.value)||1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
@@ -458,9 +462,10 @@
     })
     try{
       beginPose(match?.permission)
+      session.state.coach=save.coach
       session.state.duel=!!match
       session.state.speed=speed
-      const started=await Audio.startSong(song,{speed,target:match?.target,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      const started=await Audio.startSong(song,{coach:save.coach&&save.sway&&song.id==='sidestep'&&!duel.guest,speed,target:match?.target,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
       if(id===request){backToMenu();message('音乐未就绪，请再点一次开始。')}
@@ -475,7 +480,7 @@
     partIndex = -1
     updateMusic()
 
-    const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label
+    const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label+(song.groove?' · 律动':'')
     hudTitle.innerHTML = `${song.title}${save.autoPlay ? '<span class="auto-pill">自动观摩</span>' : ''}`
     hudSub.textContent = `${diffLabel} · ${song.bpm} BPM${speed < 1 ? ` · ${speed}×` : ''}`
 
@@ -733,6 +738,8 @@
   function syncSettingsUI() {
     syncRouteUI()
     $('opt-mix').value=save.mix
+    $('opt-groove').value=save.groove?'on':'off'
+    $('opt-coach').checked=save.coach
     $('opt-haptic').checked=save.haptic
     if(!navigator.vibrate&&!window.BunsHaptic) $('haptic-state').textContent='此设备无震动接口'
     optBgm.value = save.bgmVol; $('opt-bgm-val').textContent = `${save.bgmVol}%`
@@ -808,6 +815,8 @@
     settingsModal.classList.add('hidden')
     persist()
   })
+  $('opt-groove').onchange=e=>{save.groove=e.target.value==='on';persist();renderMenu()}
+  $('opt-coach').onchange=e=>{save.coach=e.target.checked;persist()}
   $('opt-mix').onchange=e=>{save.mix=e.target.value;persist()}
   $('opt-haptic').onchange=e=>{save.haptic=e.target.checked;if(save.haptic)pulse('don');persist()}
   optBgm.addEventListener('input', () => {
@@ -957,6 +966,7 @@
   const club=createPlayers({
     save,persist,stopPreview,renderMenu,diffs:DIFFS,
     challenge(track,difficulty,mode){
+      if(grooves.has(track.id))save.groove=!!track.groove
       selectLibrary(!originals.includes(track))
       save.selectedSong=track.id
       save.selectedDiff=difficulty
@@ -966,9 +976,10 @@
       persist();renderMenu();startGame()
     },
     selected:()=>recKey(save.selectedSong,'').slice(0,-1),
-    tracks:[...festival,...originals].map(song=>{
+    tracks:[...grooves.values(),...festival,...originals].map(song=>{
+      if(song.groove)return {song,id:'groove1:'+song.id,label:song.title+' · 律动'}
       const classic=originals.includes(song)
-      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':'')}
+      return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':grooves.has(song.id)?' · 原谱':'')}
     })
   })
   if(save.festival!==false && save.lastPremiere!==113){

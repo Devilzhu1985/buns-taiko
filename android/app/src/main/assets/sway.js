@@ -5,6 +5,34 @@ window.createSideStep=function(){
   const amount=document.getElementById('swing-total')
   let token=0,active=false,lastSample=0,angle=null,neutral=0,tilt=0,acc=0,lastAcc=0
   let round=null,section=-1,previous=0,side=0,streak=0,axis='',flash=0
+  const dock=document.getElementById('game-screen')
+  let nextCall=0,call='',until=0,lighting=''
+  function glow(mode){
+    if(lighting===mode)return
+    lighting=mode
+    if(dock?.dataset)dock.dataset.sway=mode
+  }
+  function announce(d,id,now){
+    if(d.spoken.has(id)||now<nextCall)return
+    d.spoken.add(id)
+    nextCall=now+1910
+    call=id;until=now+1500
+    window.BunsAudio?.cheer?.(id)
+  }
+  // Offer a direction first. Praise responds to actual movement, never to drum hits.
+  function coach(d,t,now){
+    const elapsed=t-d.start, left=d.end-t
+    if(elapsed< -1050)announce(d,'ready',now)
+    else if(elapsed>=-160 && elapsed<1460)announce(d,'side',now)
+    else if(d.count===12&&left> -500)announce(d,'win',now)
+    else if(elapsed>2050 && left>1350){
+      const moving=previous&&now-previous<1650
+      if(d.count>=6&&moving)announce(d,'great',now)
+      else if(d.count>=3&&moving)announce(d,'keep',now)
+      else if(!d.count)announce(d,'lr',now)
+      else if(!moving)announce(d,'move',now)
+    }
+  }
   function reset(){
     previous=side=streak=0
     axis=''
@@ -13,10 +41,11 @@ window.createSideStep=function(){
     if(!round||round.count>=12)return
     // A held tilt, single flick, tapping vibration or a stream of tiny shakes earns nothing.
     if(!value||Math.abs(value)<1)return
-    if(previous&&now-previous>1450)reset()
+    if(previous&&now-previous>2120)reset()
     const dir=Math.sign(value)
-    if(axis&&axis!==source||dir===side||previous&&now-previous<260)return
-    if(!axis)axis=source
+    if(axis&&axis!==source&&now-previous<1150)return
+    if(axis!==source){axis=source;side=0}
+    if(dir===side||previous&&now-previous<220)return
     side=dir;previous=now
     streak++
     if(streak<3)return
@@ -34,7 +63,12 @@ window.createSideStep=function(){
     tilt+=.38*(value-tilt)
     const d=tilt-neutral
     neutral+=Math.min(.025,dt/3800)*d
-    if(round)movement(d/.174,'tilt',now)
+    // ~4.5 degrees is enough. Track the low and high of an off-centre sway.
+    if(round){
+      const reach=.078
+      if(axis==='tilt'&&side)neutral=side>0?Math.max(neutral,tilt-reach):Math.min(neutral,tilt+reach)
+      movement((tilt-neutral)/reach,'tilt',now)
+    }
   }
   function linear(value){
     if(!active||!Number.isFinite(value))return
@@ -43,7 +77,7 @@ window.createSideStep=function(){
     const dt=Math.min(40,now-lastAcc)
     lastAcc=now
     acc+=(1-Math.exp(-dt/95))*(Math.max(-5,Math.min(5,value))-acc)
-    if(round)movement(acc/1.42,'move',now)
+    if(round)movement(acc/.77,'move',now)
   }
   const rad=()=> (window.screen?.orientation?.angle??window.orientation??0)*Math.PI/180
   function rotate(e){
@@ -60,7 +94,8 @@ window.createSideStep=function(){
     token++
     if(active&&window.BunsPose)window.BunsPose.postMessage('stop')
     active=false;round=null;section=-1;angle=null;lastSample=lastAcc=flash=0;acc=0
-    el.hidden=true;reset()
+    el.hidden=true;reset();glow('')
+    nextCall=until=0;call=''
     window.removeEventListener('deviceorientation',rotate)
     window.removeEventListener('devicemotion',translate)
   }
@@ -77,7 +112,7 @@ window.createSideStep=function(){
     if(!await allowed||token!==id)return
     if(!s.dances)s.dances=[0,2].map(i=>{
       const [start,end]=s.song.gogoRanges[i]
-      return {start,end,count:0}
+      return {start,end,count:0,spoken:new Set()}
     })
     active=true
     if(window.BunsPose)window.BunsPose.postMessage('start')
@@ -92,6 +127,7 @@ window.createSideStep=function(){
     const i=s.dances.findIndex(d=>t>=d.start-3000&&t<d.end+1350)
     const d=s.dances[i]
     const live=d&&t>=d.start&&t<d.end
+    if(i!==section){call='';until=nextCall=0}
     if(i!==section||!!round!==!!live){reset();section=i;round=live?d:null}
     // Motion events can stop when the device is still. Once the sensor has
     // responded, keep the invitation visible even before the first movement.
@@ -104,12 +140,16 @@ window.createSideStep=function(){
     const show=d&&(online||d.count)&&(t<d.end||d.count)
     s.dancing=!!show
     el.hidden=!show
-    if(!show){s.danceCue=null;return}
+    if(!show){s.danceCue=null;glow('');return}
+    coach(d,t,now)
     s.danceStart=d.start
     const pre=t<d.start,done=t>=d.end
     const heading=pre?'准备摇摆':done?'摇摆加分':d.count>=12?'全场一起摇':'左右摇摆'
     const seconds=Math.max(0,Math.ceil(((pre?d.start:d.end)-t)/1000))
-    s.danceCue={pre,done,heading,seconds,count:d.count,flash:now<flash}
+    const signal=now<until?call:''
+    const title={ready:'GET READY!',side:'SIDE TO SIDE!',lr:'LEFT!  RIGHT!',keep:'KEEP GOING!',great:"DOING GREAT!",move:'LET’S MOVE!',win:'YOU NAILED IT!'}[signal]
+    glow(done||d.count===12?'win':pre?'ready':Math.sin((t-d.start)*Math.PI/s.song.beatMs)<0?'left':'right')
+    s.danceCue={pre,done,heading,seconds,count:d.count,flash:now<flash,title,signal,steps:live?Math.min(2,streak):0}
     if(caption.textContent!==heading)caption.textContent=heading
     const value=done?'+'+d.count*150:pre?'可选':'+'+d.count*150+'　'+Math.ceil((d.end-t)/1000)+'s'
     if(amount.textContent!==value)amount.textContent=value

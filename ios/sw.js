@@ -1,6 +1,6 @@
 'use strict'
 // One cache per Apple release. A new worker must never evict the desktop web cache.
-const REV='1.15.2-apple1', PREFIX='buns-apple-', CACHE=PREFIX+REV
+const REV='1.16.0-apple1', PREFIX='buns-apple-', CACHE=PREFIX+REV
 const here=self.registration.scope
 const url=p=>new URL(p,here).href
 const base=url('../android/app/src/main/assets/')
@@ -13,10 +13,10 @@ const audio=[
 const shell=[
   ...['index.html','apple.js','apple.css','manifest.webmanifest','../docs/apple.png','../icon-192.png','../icon-512.png'].map(url),
   ...['stage','procession','storm','felt','club','mouth'].map(k=>base+'assets/audio/drums-'+k+'.wav'),
-  ...['app.js','engine.js','audio.js','art.js','songs.js','suno/charts.js','suno/encore.js','suno/voices.js','players.js','players.css','river.js','sway.js','duel.js','duel.css','qr.js','suno/river.webp',
+  ...['app.js','grooves.js','engine.js','audio.js','art.js','songs.js','suno/charts.js','suno/encore.js','suno/voices.js','players.js','players.css','river.js','sway.js','duel.js','duel.css','qr.js','suno/river.webp',
     ...['d','w','q'].map(k=>'suno/river-'+k+'.wav'),'style.css','icon-192.png',
     ...['poster.webp','cast.webp','cherry-q.webp','stages.webp','odaiko.webp','sidestep.svg','bell.svg','rooftop.svg','popbox.svg','ticket.svg','relay.svg','sleeve.svg',
-        'audio/don.wav','audio/don2.wav','audio/ka.wav','audio/ka2.wav'].map(k=>'assets/'+k)].map(k=>base+k)
+        'audio/step-cheers.wav','audio/don.wav','audio/don2.wav','audio/ka.wav','audio/ka2.wav'].map(k=>'assets/'+k)].map(k=>base+k)
 ]
 const allowed=new Set([...audio,...shell])
 self.addEventListener('install',event=>event.waitUntil((async()=>{

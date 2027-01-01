@@ -36,7 +36,7 @@
       </div>
       <div id="diff-group" class="diff-group"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.15.2</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
+      <div class="foot"><span>v1.16.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">小包轻点 · 金圈大包按下短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -175,7 +175,18 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.15.2</h2>
+      <h2>游戏设置 · v1.16.0</h2>
+      <div class="setting-row">
+        <label for="opt-groove">三首试验曲</label>
+        <select id="opt-groove" title="Side Step、蓝色车票、我来撞钟">
+          <option value="on">律动谱 · 句尾连打</option>
+          <option value="off">原谱 · 单人模式</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="opt-coach">Side Step 摇摆助威语音</label>
+        <input type="checkbox" id="opt-coach" checked>
+      </div>
       <div class="setting-row">
         <label for="opt-mix">配乐层次</label>
         <select id="opt-mix">
@@ -320,6 +331,7 @@
   <script src="./suno/charts.js"></script>
   <script src="./suno/encore.js"></script>
   <script src="./suno/voices.js"></script>
+  <script src="./grooves.js"></script>
   <script src="./engine.js"></script>
   <script src="./audio.js"></script>
   <script src="./river.js"></script>

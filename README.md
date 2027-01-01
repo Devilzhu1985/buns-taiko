@@ -2,6 +2,14 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.16.0
+
+《Side Step》《蓝色车票》《我来撞钟》各有四档律动谱。先熟悉「咚 咔 咚 咔」，听到乐句要结束时，第四拍换成「咔咔」，两下都敲蓝鼓。难度升高后，重音上会出现双鼓和大包短划。变奏写在 `android/app/src/main/assets/grooves.js`，沿用每首录音各自的拍点。
+
+- 在「设置 → 三首试验曲」可以切回原谱。两套谱面各自记录成绩和好友排名。线下双人局统一用律动谱。
+- 《Side Step》进入摇摆前有三秒预告。轻轻左右摆，连续交替三次就开始加分，无需对准特定一拍。金色提示紧贴音轨上沿，鼓面两侧跟拍亮起。语音可在设置里单独关闭，关闭体感也会停用语音。
+- 其余曲目沿用原谱。原曲录音、判定时钟和鼓组音色保持不变。
+
 ## 手机版 1.15.1
 
 《Side Step》四档只在正拍出鼓，不用抢半拍。主歌突出一、三拍，副歌维持每拍参与，间奏留出呼吸。高难度在正拍上换手、短划或双鼓齐敲。谱面位于 `android/score/sidestep.cjs`。新旧榜单隔离。单人与临时房间使用同一份新谱，客人重新扫码即可。

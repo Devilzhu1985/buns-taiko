@@ -347,7 +347,7 @@
     }
     function showStage(song,s,t,pulse){
       const bad=last?.kind==='miss' && last.age<.52
-      const heroHeight=s.dancing ? (W>top*2.14 ? .62 : .55) : .87
+      const heroHeight=s.dancing ? (W>top*2.14 ? .56 : .515) : .87
       const heroSize=Math.min(top*heroHeight,W*.49,435)
       const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
       const sway=s.dancing&&!reduced?Math.sin((t-s.danceStart)*Math.PI/song.beatMs):0
@@ -362,12 +362,13 @@
         }c.restore()
       }
       const h=hit>.28
-      const base=top+heroSize*.035-Math.abs(sway)*heroSize*.085
+      const floor=s.dancing?top-Math.min(top*.245,W*.195,110):top
+      const base=floor+heroSize*.035-Math.abs(sway)*heroSize*.085
       sprite(h?(both?2:1):0,0,left,base,heroSize,h&&side==='L')
       const bounce=reduced?0:(pulse*.06+hit*.04)*heroSize
-      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,top-bounce-Math.abs(sway)*heroSize*.085,heroSize*.93)
+      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,floor-bounce-Math.abs(sway)*heroSize*.085,heroSize*.93)
       const comboSize=Math.min(top*.27,W*(s.combo>=100?.096:.132),116)
-      const cy=top*(s.dancing?.63:.51), mid=W/2
+      const cy=top*(s.dancing?.481:.51), mid=W/2
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
@@ -385,7 +386,7 @@
       }
       if(h&&!reduced && !bad){
         c.save();c.globalAlpha=hit
-        c.translate(left+(both?0:side==='L'?-1:1)*heroSize*.073,top-heroSize*.29)
+        c.translate(left+(both?0:side==='L'?-1:1)*heroSize*.073,floor-heroSize*.29)
         star(c,0,0,heroSize*.21*(1-hit*.53),10,.35)
         c.fillStyle='#fff4ac';c.fill();c.restore()
       }
@@ -541,82 +542,68 @@
     function danceMarquee(s,t,pulse){
       const cue=s.danceCue
       if(!cue||!s.dancing||top<50)return
-      const {pre,done,heading,seconds,count,flash}=cue
+      const {pre,done,heading,seconds,count,flash,title,steps}=cue
       const swing=reduced||done?0:Math.sin((t-s.danceStart)*Math.PI/s.song.beatMs)
-      const wide=W>top*2.14
-      const band=Math.min(top*(wide?.285:.225),W*.182,102)
-      const size=Math.min(band*.64,W*(wide?.048:.105))
-      const edgeSize=Math.min(top*(wide?.168:.13),W*.106,66)
-      const accent=done||count>=12?'#65ffd2':'#ffdb31'
-      const dark='#170e38'
-      const middle=W/2,cy=band*.51+2
+      const won=done||count>=12,wide=W>top*2.14
+      const band=Math.min(top*.245,W*.195,110),base=top-band
+      const dark='#170e38',accent=won?'#64ffdf':'#ffdc26'
+      const mid=W*.5
       c.save()
       c.beginPath();c.rect(0,0,W,top);c.clip()
-      // One steady border, two side lights. The direction leads the dancer.
       for(const dir of [-1,1]){
-        const bright=.5+.5*dir*swing
-        c.save()
-        c.translate(dir<0?0:W,0);c.scale(-dir,1)
-        const wash=c.createLinearGradient(0,0,edgeSize*1.65,0)
-        wash.addColorStop(0,dir<0?'#ff396b':'#20fff1')
+        const strength=.5+.5*swing*dir
+        c.save();c.translate(dir<0?0:W,0);c.scale(-dir,1)
+        const width=Math.min(W*.26,top*.54)
+        const wash=c.createLinearGradient(0,0,width,0)
+        wash.addColorStop(0,dir<0?'#ff2862':'#12fff1')
         wash.addColorStop(1,dir<0?'#ff496200':'#50f6ff00')
-        c.globalAlpha=.35+.49*bright
-        c.fillStyle=wash;c.fillRect(0,band,edgeSize*1.65,top)
-        c.globalAlpha=1;c.fillStyle=accent;c.fillRect(0,band,Math.max(4,band*.085),top)
+        c.globalAlpha=.38+.62*strength
+        c.fillStyle=wash;c.fillRect(0,0,width,top)
+        c.fillStyle=accent;c.fillRect(0,0,band*.125,top)
         c.restore()
       }
-      c.fillStyle=dark;c.fillRect(0,0,W,band+6)
-      const yellow=c.createLinearGradient(0,0,0,band)
-      yellow.addColorStop(0,done?'#e6fff9':'#fff89d')
-      yellow.addColorStop(.48,accent)
-      yellow.addColorStop(1,done||count>=12?'#32eebd':'#ffad12')
-      c.fillStyle=yellow;c.fillRect(0,3,W,band-1)
+      // Put the active call at the same eye level as the approach to the target.
+      const bar=Math.min(10,Math.max(4,top*.025))
+      c.fillStyle=dark;c.fillRect(0,base-5,W,band+5)
+      const fill=c.createLinearGradient(0,base,0,top)
+      fill.addColorStop(0,won?'#dbfffc':'#fffaba')
+      fill.addColorStop(.45,accent)
+      fill.addColorStop(1,won?'#20dfc9':'#ff9312')
+      c.fillStyle=fill;c.fillRect(0,base,W,band-bar-2)
+      const cy=base+(band-bar)*.49
+      const r=Math.min((band-bar)*.56,W*.101)
+      const caption=pre?'准备摇摆 '+seconds:heading
+      const f=Math.min((band-bar)*.66,W*(pre?.089:caption.length>4?.091:.115))
+      label(caption,mid,cy+f*.035,f*(1+.044*pulse),dark,'#ffffe2',950)
       for(const dir of [-1,1]){
-        c.save();c.translate(middle,cy);c.scale(dir,1)
-        const count=wide?4:3
-        const dx=Math.min((W*.5-size*2.35)/count,band*.55,wide?W*.036:W)
-        for(let i=0;i<count;i++){
-          const x=middle-dx*(i+.89)+swing*dir*dx*.23
-          c.beginPath()
-          c.moveTo(x-dx*.45,-band*.35);c.lineTo(x+dx*.25,-band*.35)
-          c.lineTo(x+dx*.98,0);c.lineTo(x+dx*.25,band*.35)
-          c.lineTo(x-dx*.45,band*.35);c.lineTo(x+dx*.23,0)
-          c.closePath()
-          c.fillStyle=dir<0?'#bd123f':'#123494'
-          c.globalAlpha=.58+swing*dir*.28-i*.044;c.fill()
+        const lit=.5+.5*swing*dir
+        const x=mid+dir*(wide?Math.min(mid-r*1.48,f*3.6+r*1.1):W*.36)+swing*r*.15
+        const z=r*(.89+.13*lit)
+        c.save();c.translate(x,cy);c.scale(dir*z,z)
+        c.beginPath()
+        c.moveTo(-1,-.28);c.lineTo(-.04,-.28);c.lineTo(-.04,-.68);c.lineTo(.93,0)
+        c.lineTo(-.04,.68);c.lineTo(-.04,.28);c.lineTo(-1,.28);c.closePath()
+        c.lineWidth=.21;c.strokeStyle=dark;c.stroke()
+        c.lineWidth=.08;c.strokeStyle='#fffce7';c.stroke()
+        c.fillStyle=dir<0?'#ef2153':'#0068eb';c.fill()
+        if(lit>.52||won){
+          c.fillStyle='#fff9cf'
+          star(c,-.48,0,.24,4,.36);c.fill()
         }
         c.restore()
       }
-      const font=size*(heading.length>4?.84:1)*(1+pulse*.035)
-      label(heading,middle,cy+size*.045,font,dark,'#fff9b5',1000)
-      const f=Math.min(top*(wide?.142:.081),W*(wide?.031:.06),32)
-      const boxW=f*7.35, y=wide?cy:band+f*.98+6
-      // A pair of oversized moving arrows at eye level, including in landscape.
-      if(!done){
-        for(const dir of [-1,1]){
-          const bright=.5+.5*dir*swing
-          const r=edgeSize*(.9+.2*bright)
-          c.save();c.translate(middle+dir*(middle-r*1.22)+swing*r*.15,wide?top*.59:y)
-          c.scale(dir,1);c.beginPath()
-          c.moveTo(-r*.94,-r*.26);c.lineTo(-r*.05,-r*.26)
-          c.lineTo(-r*.05,-r*.66);c.lineTo(r*.86,0)
-          c.lineTo(-r*.05,r*.66);c.lineTo(-r*.05,r*.26);c.lineTo(-r*.94,r*.26)
-          c.closePath();c.lineWidth=r*.235;c.strokeStyle=dark;c.stroke()
-          c.lineWidth=r*.097;c.strokeStyle='#fffce7';c.stroke()
-          c.fillStyle=bright>.5?'#ffdd27':dir<0?'#ff4265':'#25e6ff';c.fill()
-          c.restore()
-        }
-      }
-      const info=pre?seconds+' 秒后开始':done?'奖励  +'+count*150:'+'+count*150+'   '+seconds+' 秒'
-      const x=wide?W*.732:middle
-      roundRectPath(c,x-boxW/2,y-f*.82,boxW,f*1.64,f*.52)
-      c.fillStyle=dark;c.fill();c.strokeStyle=flash?'#55ffda':cream;c.lineWidth=2;c.stroke()
-      label(info,x,y,f*(flash&&!reduced?1.08:1),flash?'#67ffdd':'#fff7c1',null)
-      const gap=2,piece=(W-gap*11)/12,bar=Math.min(9,Math.max(4,top*.02))
+      const piece=W/12
       for(let i=0;i<12;i++){
-        c.fillStyle=i<count?'#70ffdf':'#241835'
-        c.fillRect(i*(piece+gap),top-bar,piece,bar)
+        c.fillStyle=i<count?'#62ffcf':i<steps?'#ffe47e':'#4d3e63'
+        c.fillRect(i*piece+1,top-bar,piece-2,bar)
       }
+      const cheer=title||(done?'NICE MOVES!':pre?'GET READY!':'SIDE TO SIDE!')
+      const pts=pre?'左右轻摆就加分':done?'+'+count*150:'+'+count*150+'   '+seconds+' 秒'
+      const big=Math.min(top*.131,W*(cheer.length>15?.068:.088),62)
+      const small=Math.min(top*.082,W*.057,34)
+      const timeY=wide?top*.14:big*1.33+small*.38
+      label(cheer,wide?W*.31:mid,big*.68+3,big*(reduced?1:1+pulse*.06),title?accent:cream,dark,950)
+      label(pts,wide?W*.72:mid,timeY,small,flash?'#69ffda':cream,dark)
       c.restore()
     }
     function draw(song,s,t,dt){

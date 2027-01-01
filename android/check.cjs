@@ -236,8 +236,31 @@ for(const [type,color] of [['bigDon','don'],['bigKa','ka']]){
  assert.equal(late.slide(1,878,59,78).kind,'good')
  assert.equal(late.state.combo,2)
 }
+require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'grooves.js'),'utf8'),{window})
+const extra=Array.from(window.BunsGrooves.values())
+assert.deepEqual(extra.map(s=>s.id).sort(),['bell','sidestep','ticket'])
+for(const song of extra){
+ const old=festival.find(s=>s.id===song.id)
+ assert.notEqual(song.charts,old.charts)
+ assert.equal(song.audioUrl,old.audioUrl)
+ for(const [diff,notes] of Object.entries(song.charts)){
+   const turns={sidestep:[8,16,20,24,31],bell:[16,20,28,32],ticket:[17,21,25,28,37]}[song.id]
+   for(const bar of turns){
+     const last=notes.filter(n=>n.beat>=bar*8+6&&n.beat<bar*8+8)
+     assert.equal(last.map(n=>n.type).join(','),'ka,ka')
+   }
+   if(song.id==='sidestep'&&diff==='easy')assert.equal(notes.filter(n=>n.beat%2).length,5)
+   for(const [i,n] of notes.entries()){
+     assert.equal(n.id,i+1)
+     assert.equal(n.time,song.grid[n.beat])
+     assert.ok(i===0||n.time-notes[i-1].time>=205)
+     assert.ok(!(n.pads?.includes('ka')&&n.pads?.includes('ding')))
+   }
+ }
+}
+console.log('Twelve groove charts share the two-hit cadence. Original and alternate charts independent.')
 let count=0
-for(const song of Songs.SONGS.concat(festival))for(const {id} of Songs.DIFFS){
+for(const song of Songs.SONGS.concat(festival,extra))for(const {id} of Songs.DIFFS){
  const session=Engine.createSession(song,id,{touchMode:true})
  for(const n of session.state.notes){
   if(n.type==='roll')continue
@@ -277,9 +300,9 @@ async function danceCheck(){
        time+=30;t+=30
      }
    }
-   swing(0);swing(-.35);swing(-.35);swing(.35)
+   swing(0);swing(-.10);swing(-.10);swing(.10)
    assert.equal(s.score,0)
-   swing(-.35)
+   swing(-.10)
    assert.equal(s.danceBonus,450)
    assert.equal(s.score,duel?0:450)
    assert.equal(s.great+s.good+s.miss+s.combo,0)

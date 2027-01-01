@@ -347,10 +347,32 @@
     s.last=Math.max(s.last,t)
     return s.last-late*s.speed
   }
+  // The short, dry calls share one predecoded bank. Keep the drum mix and clock intact.
+  const calls={ready:0,side:1,keep:2,great:3,move:4,lr:5,win:6}
+  function cheer(id){
+    const s=current
+    if(!s?.cheers||!s.group||s.paused||sfx<=0||!Object.prototype.hasOwnProperty.call(calls,id))return
+    const now=ctx.currentTime
+    if(s.callEnd>now)return
+    const voice=ctx.createBufferSource(),level=ctx.createGain()
+    voice.buffer=s.cheers
+    level.gain.value=.88
+    voice.connect(level);level.connect(drums)
+    voice.onended=()=>{level.disconnect();if(s.voice===voice)s.voice=null}
+    s.voice=voice
+    const mix=s.group.gain
+    mix.cancelScheduledValues(now)
+    mix.setTargetAtTime(.69,now,.014)
+    mix.setTargetAtTime(1,now+1.14,.11)
+    voice.start(now,calls[id]*1.5,1.5)
+    s.callEnd=now+1.5
+  }
   function silence(s){
     if(!s || !s.group)return
     const now=ctx.currentTime
     s.group.gain.cancelScheduledValues(now);s.group.gain.setTargetAtTime(0,now,.004)
+    if(s.voice){s.voice.stop(now);s.voice=null}
+    s.callEnd=0
     for(const src of s.sources)src.stop(now+.02)
     const group=s.group, fx=s.fx
     fx.disconnect()
@@ -428,7 +450,7 @@
     // Only explicit demonstration mode owns a scheduled drum track.
     if(s.chart)demonstrate(s)
   }
-  async function startSong(song,{speed=1,chart=null,preview=false,from=null,target=null}={}){
+  async function startSong(song,{coach=false,speed=1,chart=null,preview=false,from=null,target=null}={}){
     stopSong()
     const serial=take
     activateOutput()
@@ -460,6 +482,10 @@
       if(ctx.state!=='running')throw new Error('suspended')
     }
     current={song,bank,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
+    if(coach&&song.id==='sidestep'&&!preview&&!chart){
+      const owner=current
+      decode(url('step-cheers')).then(b=>{if(current===owner)owner.cheers=b}).catch(()=>{})
+    }
     run(current,target)
     return true
   }
@@ -493,5 +519,5 @@
     for(let i=0;i<16;i++)one(samples.ka,first+i*(wireless?.72:.5),i%4===0?1.15:1,.83,bus)
     return ()=>1000*((wireless?ctx.currentTime:heardTime())-first)
   }
-  window.BunsAudio={warmDuel,configureOutput,routeInfo,detectRoute,eventAge,unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
+  window.BunsAudio={cheer,warmDuel,configureOutput,routeInfo,detectRoute,eventAge,unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
 })()
