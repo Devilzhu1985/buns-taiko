@@ -218,6 +218,11 @@
     }
     const single=symbol==='d'||symbol==='w'
     if(s.song.drumKit==='step'){
+      // A quick swipe earns a separate second stick, one sixteenth after
+      // the attack. Keep the first strike immediate even on Bluetooth.
+      if(symbol==='D'||symbol==='W'){
+        s.doubleHit={note:n,when:when+s.song.beatMs/(4000*s.speed)}
+      }
       let key=symbol
       if(n?.sway)key=n.sway<0?'L':'R'
       else if(single){
@@ -242,6 +247,12 @@
     if(yellow&&first!=='ding')sound('q',n,at,scale)
   }
   function finishBig(n,at=ctx.currentTime){
+    if(current?.song.id==='sidestep'){
+      const pair=current.doubleHit
+      if(!pair||pair.note!==n)return
+      current.doubleHit=null
+      at=Math.max(at,pair.when)
+    }
     sound(voiceOf(n.type)+'t',n,at)
   }
   function strike(color,ev){
@@ -272,7 +283,7 @@
         if(n.pads)accent(n,at,null)
         else{
           sound(voiceOf(n.type),n,at)
-          if(n.type.startsWith('big'))finishBig(n,at+.071)
+          if(n.type.startsWith('big'))finishBig(n,s.song.id==='sidestep'?at:at+.071)
         }
       }
     }

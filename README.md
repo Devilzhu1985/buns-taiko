@@ -2,6 +2,10 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.14.1
+
+《Side Step》的金圈大包按下即响，短划成功再落一槌。大红鼓为「咚咚」，大蓝鼓为「咔咔」。正常速度下两槌至少相隔约 132 毫秒。操作、谱面与分数不变，其他歌曲的鼓声不变。
+
 ## 手机版 1.14.0
 
 - 《Side Step》四档副歌加入五组侧步。箭头到判定圈时轻倾手机，放平后再倾，或向另一侧倾。也可以按左红、右蓝。平放平板时可在选曲页关掉体感。手机只在演奏时读取朝向，数据留在本机。新谱独立计分，其余 17 首谱面不变。
