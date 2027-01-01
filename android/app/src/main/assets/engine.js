@@ -70,13 +70,13 @@
   function createSession(song, diffId = 'easy', options = {}) {
     const judgeMode = options.judgeMode === 'arcade' ? 'arcade' : 'relaxed'
     const preset = JUDGMENTS[judgeMode]
-    const easyBoost = judgeMode==='arcade'?0:diffId==='easy'?15:diffId==='light'?8:0
+    const easyBoost = judgeMode!=='arcade'&&diffId==='easy'?15:0
     const greatMs = preset.great + easyBoost
     const goodMs = preset.good + easyBoost
     const missMs = preset.miss + easyBoost
     const soulPass = preset.soulPass
     const anyColorEasy = judgeMode === 'relaxed' && diffId === 'easy'
-    const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:diffId==='light'?118:105
+    const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:105
 
     const rawChart = (song.charts && song.charts[diffId]) || []
     const notes = rawChart.map((n,i) => ({
@@ -170,7 +170,7 @@
         state.slips=0
         if(great)state.cautionUntil=-1
         // Compensate for the number of taps per phrase on each difficulty.
-        const step={easy:.051,light:.044,normal:.037,hard:.027}[diffId]
+        const step={easy:.051,normal:.037,hard:.027,master:.023}[diffId]
         const change=great ? 1+Math.min(6,state.cleanRun)*.045 : wrong?-.14:.32
         state.energy=Math.max(0,Math.min(1,state.energy+step*change))
         state.peakEnergy=Math.max(state.energy,state.peakEnergy)
@@ -300,7 +300,7 @@
       }
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
-        if (!candidate.holdMs && (anyColorEasy || (diffId==='light' && judgeMode==='relaxed' && absD<=greatMs))) {
+        if (!candidate.holdMs && anyColorEasy) {
           // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
           return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
         }

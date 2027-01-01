@@ -74,6 +74,8 @@
   }
 
   const save = loadSave()
+  // Keep past scores under their original difficulty. Only migrate the menu.
+  if(!DIFFS.some(d=>d.id===save.selectedDiff))save.selectedDiff=save.selectedDiff==='light'?'normal':'easy'
   // A stale forced Bluetooth profile must not survive unplugging the headset.
   if(save.output==='bt')save.output='auto'
   Audio.configureOutput(save.output,save.btMs,save.btHits)
@@ -147,6 +149,9 @@
     return collection+(changed?'4:':'3:')+songId+':'+diffId
   }
 
+  function strikeCount(notes){
+    return notes.reduce((n,note)=>n+(note.pads?.length||1),0)
+  }
   function rating(stars){
     const points='10 0 13 6.4 20 7.4 15 12.5 16.4 20 10 16.4 3.6 20 5 12.5 0 7.4 7 6.4'
     const icons=Array.from({length:5},(_,i)=>'<polygon transform="translate('+(i*23)+' 0)" points="'+points+'"/>').join('')
@@ -212,7 +217,7 @@
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
       btn.setAttribute('aria-pressed',String(save.selectedDiff===d.id))
-      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${activeSong.charts[d.id].length} 拍</small>`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${strikeCount(activeSong.charts[d.id])} 击</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
 
@@ -513,7 +518,7 @@
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = `diff-btn ${d.id}${save.selectedDiff === d.id ? ' active' : ''}`
-      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${song.charts[d.id].length} 拍</small>`
+      btn.innerHTML = `<span>${d.label} · ${d.name}</span><small>${strikeCount(song.charts[d.id])} 击</small>`
       btn.addEventListener('click', () => {
         Audio.unlock()
 

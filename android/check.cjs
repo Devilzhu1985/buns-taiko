@@ -19,7 +19,7 @@ const festival=window.BunsFestival
 assert.equal(festival.length,13)
 const side=festival.find(s=>s.id==='sidestep')
 assert.equal(side.drumKit,'club')
-assert.deepEqual(Object.values(side.charts).map(notes=>notes.length),[98,114,129,138])
+assert.deepEqual(Object.values(side.charts).map(notes=>notes.length),[98,129,138,138])
 for(const notes of Object.values(side.charts)){
  assert.ok(notes.every(n=>!n.sway&&n.beat%2===0&&n.time===side.grid[n.beat]))
  assert.ok(notes.every((n,i)=>!i||n.time-notes[i-1].time>470))
@@ -33,11 +33,19 @@ assert.equal(new Set(festival.map(s=>s.id)).size,13)
 assert.ok(page.includes("13 首歌曲 · 52 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
-assert.deepEqual(Songs.DIFFS.map(d=>d.id),['easy','light','normal','hard'])
+const levels=['easy','normal','hard','master']
+assert.deepEqual(Songs.DIFFS.map(d=>d.id),levels)
+function checkLadder(s){
+ assert.deepEqual(Object.keys(s.charts),levels)
+ const {easy,normal,hard,master}=s.charts
+ const inputs=ns=>ns.reduce((n,v)=>n+(v.pads?.length||1),0)
+ assert.ok(inputs(easy)<inputs(normal)&&inputs(normal)<inputs(hard)&&inputs(master)>=1.1*inputs(hard),s.title)
+ const times=new Set(master.map(n=>n.time))
+ assert.ok(hard.every(n=>times.has(n.time)),s.title+' lost a challenge beat')
+}
 for(const s of Songs.SONGS.concat(festival)){
- const {easy,light,normal,hard}=s.charts
- assert.ok(easy.length<light.length && light.length<normal.length && normal.length<hard.length)
- assert.ok(easy.every(n=>light.some(m=>m.time===n.time)))
+ checkLadder(s)
+ const {easy}=s.charts
  // Easy climaxes give beginners an uninterrupted, repeatable pulse.
  const patterns=new Set()
  let prevEnd=-1
@@ -240,6 +248,7 @@ require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'grooves.js'
 const extra=Array.from(window.BunsGrooves.values())
 assert.deepEqual(extra.map(s=>s.id).sort(),['bell','sidestep','ticket'])
 for(const song of extra){
+ checkLadder(song)
  const old=festival.find(s=>s.id===song.id)
  assert.notEqual(song.charts,old.charts)
  assert.equal(song.audioUrl,old.audioUrl)
@@ -283,7 +292,8 @@ const dance=window.BunsDance
 const {ready,moves,countIn,returnAt}=dance.dance
 assert.equal(dance.board,'dance2:sidestep')
 assert.equal(window.BunsGrooves.get('sidestep').board,'groove2:sidestep')
-const oldHits={easy:103,light:122,normal:142,hard:162}
+checkLadder(dance)
+const oldHits={easy:103,normal:142,hard:162,master:201}
 let previousHits=0
 assert.equal(moves.length,8)
 assert.equal(countIn.length,4)

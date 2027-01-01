@@ -2,6 +2,12 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.19.0 · 极档
+
+经典 5 首与新曲 13 首都可选「松 · 轻松」「竹 · 标准」「梅 · 挑战」「极 · 大师」。极档保留挑战谱的拍点，按每首歌的主歌和副歌加入不同的双鼓与接句。难度按钮显示敲击数，双鼓计两击。上次选择「兰 · 轻快」的玩家会从标准档开始，原成绩留在本机。
+
+用 `node tools/arrange-master.cjs` 从挑战谱重新编译极档，用 `node tools/arrange-master.cjs --check` 检查谱面是否同步。三首律动谱的变奏在手机版的 `grooves.js` 里单独编排。
+
 ## 手机版 1.18.0 · Side Step 加强谱
 
 《Side Step》的律动谱和齐舞谱保留上一版的拍点与「咔咔」收尾。简单档多了几个正拍和红黄双鼓。往上逐档加入短划、红蓝合击和重复出现的半拍接句。两种新谱各自记分，旧成绩保留在本机。其他歌曲和原谱不变。

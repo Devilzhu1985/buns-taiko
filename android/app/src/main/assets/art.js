@@ -640,9 +640,9 @@
       if(!W||!H)return
       const fraction=(beatAt(song,t)%1+1)%1
       const pulse=reduced?0:(1-fraction)**4
-      const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:s.diffId==='light'?2180:2010)
+      const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:2010)
       track=(W-X)/travel
-      R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:s.diffId==='light'?.235:.215))
+      R=Math.min(L*.246,X*.61,track*song.beatMs*(s.diffId==='easy'?.295:.215))
       gogo=s.gogo
       const target=river.active?s.sunshine:(s.arrangement??s.energy)
       showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))
