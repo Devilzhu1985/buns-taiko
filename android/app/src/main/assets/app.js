@@ -532,6 +532,9 @@
       btn.querySelector('.pad-name').textContent=detail
       btn.setAttribute('aria-label',name+'，'+detail)
     }
+    const lineup=$('pause-voices')
+    lineup.hidden=!['blink','train','river'].includes(song.id)||!!song.partRole
+    lineup.textContent='红 · '+voices.don[1]+'　蓝 · '+voices.ka[1]+'　金 · '+voices.ding[1]
     gameScreen.classList.toggle('blink',song.id==='blink'||song.id==='train')
     glideContacts.clear()
     stage.startFilm(song.id,speed,autoPlay)
@@ -546,6 +549,7 @@
       if(practice){
         session.state.round=match.round||1
       }
+      session.state.labels={don:voices.don[0],ka:voices.ka[0],ding:voices.ding[0]}
       session.state.duel=!!match?.duel
       session.state.speed=speed
       const started=await Audio.startSong(song,{speed,target:match?.target,chart:autoPlay?song.charts[save.selectedDiff]:null})

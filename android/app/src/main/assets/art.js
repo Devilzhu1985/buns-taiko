@@ -627,7 +627,7 @@
             if(river.active)river.note(key,x,cy,size*.4)
             else c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
           }
-          const names={don:'咚',ding:'叮',ka:'咔'}
+          const names=s.labels
           noteCaption(river.active?'合击':names.don+names[n.pads[1]],x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream)
           continue
         }
@@ -647,7 +647,7 @@
         else c.drawImage(bunSprites[col][gogo?'happy':'smile'],pos-sz/2,Y-sz/2,sz,sz)
         if(pos<X-R)continue
         if(river.active)continue
-        const wording=roll?'连打':col==='don'?'咚':col==='ding'?'叮':'咔'
+        const wording=roll?'连打':s.labels[col]
         noteCaption(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff')
       }
       if(!reduced&&last&&last.age<.23&&Number.isFinite(last.angle)){
