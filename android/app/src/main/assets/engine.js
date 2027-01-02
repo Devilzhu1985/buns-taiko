@@ -67,6 +67,28 @@
     return 'D'
   }
 
+  // The audio clock can advance in blocks while Android draws at 60/90/120 Hz.
+  // Project a frame from vsync, slowly trim its phase against the heard sample.
+  // This clock is strictly visual: inputs, scoring, interruptions and MV seeks
+  // always use the original audio timestamps.
+  function createLaneClock(){
+    let lastFrame=NaN,position=0
+    return function advance(frame,sampledAt,audio,speed=1){
+      const dt=frame-lastFrame
+      lastFrame=frame
+      const target=audio-speed*Math.max(0,Math.min(32,sampledAt-frame))
+      const step=dt*speed
+      const error=target-(position+step)
+      // Re-anchor on start, large jumps and after a long frame, not on a single
+      // repeated timestamp. Bound free-running if audio stalls in the foreground.
+      if(!Number.isFinite(dt)||dt<0||dt>150||Math.abs(error)>150*speed)return position=target
+      const trim=error*(1-Math.exp(-dt/170))
+      const limit=step*.055
+      const next=position+step+Math.max(-limit,Math.min(limit,trim))
+      return position=Math.max(position,Math.min(next,audio+32*speed))
+    }
+  }
+
   function createSession(song, diffId = 'easy', options = {}) {
     const judgeMode = options.judgeMode === 'arcade' ? 'arcade' : 'relaxed'
     const preset = JUDGMENTS[judgeMode]
@@ -265,7 +287,7 @@
     // Only a physical crossing into the other right pad can call this.
     // Ignore stray travel between notes, with the same timing as a tap.
     function canGlide(color,rawSongMs){
-      if(song.id!=='river'||state.finished||state.autoPlay||!['ka','ding'].includes(color))return false
+      if(state.finished||state.autoPlay||(color!=='ka'&&color!=='ding'))return false
       const t=rawSongMs-state.offsetMs
       const {candidate:n,bestDelta}=closest(t)
       if(!n||Math.abs(bestDelta)>goodMs||getActiveRoll(t))return false
@@ -431,6 +453,7 @@
     noteColor,
     isGogo,
     calcGrade,
+    createLaneClock,
     createSession
   }
 })

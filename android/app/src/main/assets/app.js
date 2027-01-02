@@ -10,7 +10,7 @@
   const useGroove=id=>SONGS===festival&&save.groove&&grooves.has(id)
   const useDance=id=>id==='sidestep'&&useGroove(id)&&save.sway
   const getSong=id=>useDance(id)?window.BunsDance:useGroove(id)?grooves.get(id):SONGS.find(s=>s.id===id)||SONGS[0]
-  const { createSession, isBig } = window.BunsEngine
+  const { createSession, createLaneClock, isBig } = window.BunsEngine
   const Audio = window.BunsAudio
 
   const $ = id => document.getElementById(id)
@@ -104,19 +104,11 @@
       if(await Audio.startSong(s,{preview:true})) previewTimer=setTimeout(stopPreview,11100)
     }catch{if(phase==='menu'){stopPreview();message('试听加载失败，请重新打开游戏。')}}
   }
-  const padTimers=new WeakMap()
-  function tapPad(color,side){
-    const pad=document.querySelector('.pad-btn[data-color="'+color+'"]')
-    if(!pad)return
-    clearTimeout(padTimers.get(pad))
-    pad.classList.add('pressed')
-    padTimers.set(pad,setTimeout(()=>pad.classList.remove('pressed'),color==='don'?122:74))
-  }
-
   let phase = 'menu' // menu | playing | paused | result
   let session = null
   let rafId = null
   let lastFrameMs = 0
+  let laneClock
   let partIndex = -1
   const pinned={simple:0,ensemble:.54,grand:1}
   const mixLevel=()=>pinned[save.mix]??session.state.energy
@@ -232,8 +224,9 @@
   function updateHUD() {
     if (!session) return
     const st = session.state
-    if(st.lastHUD===st.score+'-'+st.miss)return
-    st.lastHUD=st.score+'-'+st.miss
+    if(st.hudScore===st.score&&st.hudMiss===st.miss)return
+    st.hudScore=st.score
+    st.hudMiss=st.miss
     const done = st.great + st.good + st.miss
     const acc = done > 0 ? ((st.great + st.good * 0.5) / done) * 100 : 100
     hudScore.textContent = st.score.toLocaleString()
@@ -250,7 +243,7 @@
   let holdingPad=null
   function markHold(color){
     if(holdingPad)holdingPad.classList.remove('charging','sliding')
-    holdingPad=color?document.querySelector('.pad-btn[data-color="'+color+'"]'):null
+    holdingPad=color?padByColor[color]:null
     if(holdingPad)holdingPad.classList.add('charging')
     if(holdingPad&&session?.state.hold?.flick)holdingPad.classList.add('sliding')
   }
@@ -281,14 +274,14 @@
     }
   }
 
-  const riverContacts=new Map()
-  function performStrike(color, side, stamp, input, contact=null) {
+  const glideContacts=new Map()
+  function performStrike(color, side, stamp, input, contact=null, at=null) {
     if(phase!=='playing'||!session)return
     Audio.unlock()
-    const songMs=Audio.getSongTimeMs(stamp)
+    const songMs=at??Audio.getSongTimeMs(stamp)
     if(!save.autoPlay)handleJudgmentEvent(session.pollHold(songMs))
     const ev=save.autoPlay?null:session.hit(color,songMs,input,contact)
-    tapPad(color,side)
+    stage.impact(color)
     stage.strike(side,ev?.kind==='hold')
     if(!save.autoPlay)Audio.strike(color,ev)
     if(!save.autoPlay)pulse(color,ev?.kind==='empty'?0:session.state.combo)
@@ -296,7 +289,7 @@
     updateHUD()
   }
   function releaseInput(input,stamp){
-    riverContacts.delete(input)
+    glideContacts.delete(input)
     if(!session?.state.hold || save.autoPlay || (phase!=='playing'&&phase!=='paused'))return
     const ev=session.release(input,Audio.getSongTimeMs(stamp))
     if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
@@ -321,7 +314,7 @@
     phase = 'result'
     Audio.stopSong()
     const sum = session.getSummary()
-    riverContacts.clear()
+    glideContacts.clear()
     stage.pauseFilm()
     Audio.playCue(sum.passed ? 'clear' : 'fail',session.state.song)
 
@@ -390,6 +383,7 @@
     lastFrameMs = now
 
     const songMs = Audio.getSongTimeMs()
+    const laneMs=laneClock(now,performance.now(),songMs,session.state.speed)
     const events = session.update(songMs)
     pose.tick(session.state,songMs)
     duel.update(session.state)
@@ -406,7 +400,7 @@
       if(save.autoPlay){
         const col=ev.color||window.BunsEngine.noteColor(ev.note.type)
         const side=col==='don'?'L':'R'
-        for(const pad of ev.note.pads||[col])tapPad(pad,side)
+        for(const pad of ev.note.pads||[col])stage.impact(pad)
         stage.strike(side,isBig(ev.note.type)||Boolean(ev.note.pads))
       }
       handleJudgmentEvent(ev, ev.color)
@@ -418,7 +412,7 @@
       session.state.progress=progress
       $('progress').style.transform='scaleX('+progress/2000+')'
     }
-    stage.draw(session.state.song, session.state, songMs, dt, 'playing')
+    stage.draw(session.state.song, session.state, songMs, dt, laneMs)
 
     if (session.state.finished) {
       const result=session.getSummary()
@@ -470,7 +464,7 @@
       btn.setAttribute('aria-label',name+'，'+detail)
     }
     gameScreen.classList.toggle('blink',song.id==='blink')
-    riverContacts.clear()
+    glideContacts.clear()
     stage.startFilm(song.id,speed,save.autoPlay)
     session = createSession(song, save.selectedDiff, {
       offsetMs: save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
@@ -505,16 +499,17 @@
     pauseModal.classList.add('hidden')
     resultModal.classList.add('hidden')
     gameScreen.classList.remove('hidden')
-    stage.resize()
+    resizePlayfield()
     updateHUD()
 
     btnPause.textContent=duel.playing()?'×':'Ⅱ'
     btnPause.setAttribute('aria-label',duel.playing()?'退出对战':'暂停')
     phase = 'playing'
     lastFrameMs = performance.now()
+    laneClock=createLaneClock()
     if (rafId) cancelAnimationFrame(rafId)
     rafId = requestAnimationFrame(now => {
-      stage.resize()
+      resizePlayfield()
       loop(now)
     })
   }
@@ -551,7 +546,7 @@
     pose.stop()
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.pauseSong()
-    riverContacts.clear()
+    glideContacts.clear()
     stage.pauseFilm()
     $('resume-note').hidden=true
     renderPauseDiffs()
@@ -577,6 +572,7 @@
     pauseModal.classList.add('hidden')
     phase='playing'
     session.state.offsetMs=save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*session.state.speed
+    laneClock=createLaneClock()
     stage.resumeFilm()
     lastFrameMs=performance.now()
     rafId=requestAnimationFrame(loop)
@@ -584,7 +580,7 @@
 
   function backToMenu() {
     pose.stop()
-    riverContacts.clear()
+    glideContacts.clear()
     stage.stopFilm()
     request++
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
@@ -864,33 +860,49 @@
   // before releasing, but never accept a cancellation as a completed swipe.
   function moveContact(id,stamp,point){
     if(phase!=='playing'||!session)return
+    const from=glideContacts.get(id)
+    const x=point.clientX,y=point.clientY
+    const to=from==='ka'?'ding':'ka'
+    const r=from&&glideZones[to]
+    // Ignore visual transforms while a big note is charging.
+    const entered=r&&((x-r.cx)*r.sx)**2+((y-r.cy)*r.sy)**2<=1
+    if(entered)glideContacts.set(id,to)
     const h=session.state.hold
+    // A swipe ending inside the other pad consumes that crossing, including
+    // a pointerup with the same end coordinates. It cannot also play a note.
     if(h?.flick&&h.input===id){
       const ev=session.slide(id,Audio.getSongTimeMs(stamp),point.clientX,point.clientY)
       if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
       return
     }
-    const from=riverContacts.get(id)
-    if(!from)return
-    const to=from==='ka'?'ding':'ka'
-    const btn=rightPads[to],r=btn.getBoundingClientRect()
-    const x=point.clientX,y=point.clientY
-    if(!r.width||!r.height||Math.hypot((x-r.left)/r.width-.5,(y-r.top)/r.height-.5)>.46)return
-    // Consume the crossing even in a rest. Holding still cannot play a second note.
-    riverContacts.set(id,to)
-    if(session.canGlide(to,Audio.getSongTimeMs(stamp)))
-      performStrike(to,btn.dataset.side,stamp,id,{x,y,threshold:swipeDistance()})
+    if(!entered)return
+    const at=Audio.getSongTimeMs(stamp)
+    if(session.canGlide(to,at))performStrike(to,'R',stamp,id,{x,y,threshold:swipeThreshold},at)
   }
-  function swipeDistance(){return Math.max(12,Math.min(18,Math.min(innerWidth,innerHeight)*.034))}
   const pads=document.querySelectorAll('.pad-btn')
-  const rightPads=Object.fromEntries(Array.from(pads,b=>[b.dataset.color,b]))
+  const padByColor=Object.fromEntries(Array.from(pads,b=>[b.dataset.color,b]))
+  const glideZones={}
+  let swipeThreshold=14
+  function resizePlayfield(){
+    stage.resize()
+    swipeThreshold=Math.max(12,Math.min(18,Math.min(innerWidth,innerHeight)*.034))
+    // Both pads are positioned within the same shell, including iPad table
+    // mode. Cache untransformed geometry outside the pointermove hot path.
+    const shell=padByColor.ka.offsetParent
+    if(!shell)return
+    const box=shell.getBoundingClientRect()
+    for(const key of ['ka','ding']){
+      const btn=padByColor[key],w=btn.offsetWidth,h=btn.offsetHeight
+      glideZones[key]=w&&h?{cx:box.left+btn.offsetLeft+w/2,cy:box.top+btn.offsetTop+h/2,
+        sx:1/(w*.46),sy:1/(h*.46)}:null
+    }
+  }
   for(const btn of pads){
     const press=(e,id,point)=>{
       e.preventDefault()
-      if(point&&phase==='playing'&&session?.state.song.id==='river'&&!save.autoPlay&&btn.dataset.color!=='don')
-        riverContacts.set(id,btn.dataset.color)
-      const threshold=swipeDistance()
-      const contact=point?{x:point.clientX,y:point.clientY,threshold}:null
+      if(point&&phase==='playing'&&!save.autoPlay&&btn.dataset.color!=='don')
+        glideContacts.set(id,btn.dataset.color)
+      const contact=point?{x:point.clientX,y:point.clientY,threshold:swipeThreshold}:null
       performStrike(btn.dataset.color,btn.dataset.side,e.timeStamp,id,contact)
     }
     if(window.PointerEvent){
@@ -930,7 +942,7 @@
   }
   window.addEventListener('keyup',e=>releaseInput('key:'+(e.code||e.key),e.timeStamp))
   function releaseLostContact(){
-    riverContacts.clear()
+    glideContacts.clear()
     if(session?.state.hold)releaseInput(session.state.hold.input)
   }
   window.addEventListener('blur',releaseLostContact)
@@ -965,11 +977,11 @@
 
   window.addEventListener('resize', () => {
     if(phase==='menu')revealSong()
-    if (phase === 'playing' || phase === 'paused') stage.resize()
+    if (phase === 'playing' || phase === 'paused') resizePlayfield()
   })
   window.addEventListener('orientationchange', () => {
     setTimeout(() => {
-      if (phase === 'playing' || phase === 'paused') stage.resize()
+      if (phase === 'playing' || phase === 'paused') resizePlayfield()
     }, 120)
   })
   window.handleBackground=()=>{

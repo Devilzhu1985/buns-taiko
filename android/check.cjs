@@ -36,6 +36,33 @@ assert.ok(page.includes("14 首歌曲 · 56 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
 const levels=['easy','normal','hard','master']
+// Android may expose a block-based currentTime with uneven callback latency.
+// Compare projected lane travel with the raw clock across refresh rates and speeds.
+for(const hz of [60,90,120])for(const speed of [.75,1])for(const quantum of [10,24,32]){
+ const advance=Engine.createLaneClock(),step=1000/hz
+ let last,raw,stalls=0,largest=0
+ for(let i=0;i<8*hz;i++){
+   const frame=i*step,now=frame+[1,4,2,7][i%4]
+   const audio=(Math.floor(now/quantum)*quantum-1700)*speed
+   const x=advance(frame,now,audio,speed)
+   if(raw===audio)stalls++
+   if(i>hz){
+     assert.ok(x>last,'lane must not stall or move backward')
+     largest=Math.max(largest,Math.abs((x-last)/speed-step))
+     assert.ok(Math.abs(x/speed-(frame-1700))<quantum*.65+3)
+   }
+   raw=audio;last=x
+ }
+ assert.ok(largest<step*.056)
+ if(quantum>=24)assert.ok(stalls>0)
+ assert.equal(advance(9500,9500,7800*speed,speed),7800*speed)
+}
+{
+ const advance=Engine.createLaneClock()
+ for(let i=0;i<90;i++)assert.ok(advance(i*16,i*16,0)<=32,'stopped output must not free-run')
+ assert.equal(advance(1500,1500,8000),8000)
+}
+console.log('Quantized audio, variable callback delay, stalls and resync at 60/90/120 Hz passed.')
 assert.deepEqual(Songs.DIFFS.map(d=>d.id),levels)
 // Play the real 196/204 ms right-hand return sequence with input calibration.
 const riverSong=festival.find(s=>s.id==='river')
@@ -329,6 +356,40 @@ console.log('Touch timing, overlaps, contact ownership, timeout and',count,'swip
 
 // The break is its own chart even if motion permission is missing.
 const dance=window.BunsDance
+// Traverse every chart with one persistent right thumb. Alternate which hand
+// enters a chord first, include calibrated touch, big swipes and rests.
+let glides=0,runs=0
+for(const song of Songs.SONGS.concat(festival,extra,dance))for(const diff of levels){
+ const offset=diff==='easy'?-38:42
+ const play=Engine.createSession(song,diff,{touchMode:true,offsetMs:offset})
+ let right=null
+ for(const n of play.state.notes){
+   if(n.type==='roll'){right=null;continue}
+   const at=n.time+offset
+   play.update(at)
+   const keys=n.pads?[...n.pads]:[Engine.noteColor(n.type)]
+   if(n.id%2)keys.reverse()
+   for(const key of keys){
+     const hand=key==='don'?'left':'right'
+     if(hand==='right'){
+       const other=key==='ka'?'ding':'ka'
+       assert.equal(play.canGlide(other,at),false)
+       assert.equal(play.canGlide(key,at),true,song.id+' '+diff+' at '+at)
+       if(right===other)glides++
+       right=key
+     }
+     const ev=play.hit(key,at,hand,touch)
+     assert.ok(['partial','great','hold'].includes(ev.kind))
+     assert.equal(play.canGlide(key,at),false)
+     if(ev.kind==='hold')assert.equal(play.slide(hand,at+60,55,80)?.kind,'great')
+   }
+ }
+ assert.equal(play.getSummary().allGreat,true,song.id+' '+diff)
+ runs++
+}
+assert.equal(runs,92)
+assert.ok(glides>0)
+console.log(runs,'charts with',glides,'blue/gold glides, both chord orders and swipes passed.')
 const {ready,moves,countIn,returnAt}=dance.dance
 assert.equal(dance.board,'dance2:sidestep')
 assert.equal(window.BunsGrooves.get('sidestep').board,'groove2:sidestep')
@@ -375,7 +436,8 @@ for(const diff of Object.keys(dance.charts)){
 async function danceCheck(){
  const listeners={}, el={dataset:{},clientWidth:380,addEventListener(k,f){listeners[k]=f}}
  let time=1000
- const win={BunsPose:{postMessage(){}},removeEventListener(){}}
+ const tracking=[]
+ const win={BunsPose:{postMessage(msg){tracking.push(msg)}},removeEventListener(){}}
  require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'sway.js'),'utf8'),{
    window:win,document:{getElementById:()=>el},performance:{now:()=>time}
  })
@@ -385,7 +447,10 @@ async function danceCheck(){
    const s=Engine.createSession(dance,'easy').state
    s.duel=duel
    await pose.start(s,true)
+   pose.tick(s,ready-1500)
+   assert.deepEqual(tracking,[])
    pose.tick(s,ready-1)
+   assert.deepEqual(tracking,['start'])
    assert.equal(el.hidden,true)
    pose.tick(s,ready)
    assert.ok(s.danceCue.pre)
@@ -421,6 +486,7 @@ async function danceCheck(){
      if(i===1){pose.stop();await pose.start(s,true);pose.tick(s,mark+40)}
    }
    assert.deepEqual(ticks.splice(0),[4,3,2,1])
+   assert.deepEqual(tracking.splice(0),['start','stop'])
    pose.tick(s,returnAt)
    assert.equal(s.danceCue,null)
    assert.equal(el.hidden,true)

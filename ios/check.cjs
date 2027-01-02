@@ -40,6 +40,8 @@ const family=process.argv[2]||'webkit'
    await p.waitForTimeout(160)
    const pads=p.locator('.pad-btn')
    assert.equal(await pads.count(),3)
+   assert.equal(await p.locator('.pad-btn .pad-impact:visible').count(),3)
+   assert.ok(await p.locator('.pad-impact').evaluateAll(nodes=>nodes.every(n=>getComputedStyle(n).pointerEvents==='none')))
    if(await p.locator('.game-screen.blink').count()){
      const reel=await p.locator('.mv-reel').boundingBox()
      // WebKit lays out 100dvh in fractional CSS pixels (e.g. 843.984375).

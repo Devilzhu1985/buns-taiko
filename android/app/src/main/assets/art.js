@@ -190,7 +190,50 @@
     let W=0,H=0,D=1,top=0,L=0,Y=0,X=0,R=0,track=0,cached=-1
     let reduced=false,last=null,hit=0,side='L',both=false,party=0,banner='',dust=[],fly=[],gogo=false
     let showLevel=0,previousBar=-1
-    function reset(){showLevel=0;previousBar=-1;last=null;hit=party=0;dust=[];fly=[];banner='';cached=-1}
+    let lightStage=false,slowFrames=0,measured=0
+    // Three small transparent layers keep the drum and the glass behind it
+    // stable. Update only a struck pad, on the same animation frame as the lane.
+    const impacts=new Map()
+    for(const pad of canvas.closest('.game-screen').querySelectorAll('.pad-btn')){
+      const layer=document.createElement('canvas')
+      layer.width=layer.height=256
+      layer.className='pad-impact'
+      layer.setAttribute('aria-hidden','true')
+      pad.append(layer)
+      const key=pad.dataset.color
+      impacts.set(key,{g:layer.getContext('2d'),start:null,
+        duration:key==='don'?184:key==='ka'?136:154,
+        color:key==='don'?'#ff6659':key==='ka'?'#55dfff':'#ffce54'})
+    }
+    function impact(color){
+      const fx=impacts.get(color)
+      if(fx&&!blink.only)fx.start=performance.now()
+    }
+    function drawImpacts(){
+      const now=performance.now()
+      for(const fx of impacts.values()){
+        if(fx.start===null)continue
+        const {g,start,duration,color}=fx
+        g.clearRect(0,0,256,256)
+        const u=(now-start)/duration
+        if(blink.only||u>=1){fx.start=null;continue}
+        const fade=reduced?1:(1-u)**2
+        const radius=reduced?118:78+45*(1-fade)
+        g.beginPath();g.arc(128,128,radius,0,Math.PI*2)
+        g.globalAlpha=.28*fade;g.fillStyle=blink.active?color:cream;g.fill()
+        g.globalAlpha=.74*fade;g.lineWidth=21;g.strokeStyle=color;g.stroke()
+        g.globalAlpha=1-u;g.lineWidth=3+4*fade;g.strokeStyle='#fff';g.stroke()
+      }
+    }
+    const captions=new Map()
+    function reset(){
+      showLevel=0;previousBar=-1;last=null;hit=party=0;dust=[];fly=[];banner='';cached=-1
+      for(const fx of impacts.values()){
+        fx.start=null
+        fx.g.clearRect(0,0,256,256)
+      }
+      lightStage=false;slowFrames=measured=0
+    }
     function resize(){
       const r=canvas.getBoundingClientRect()
       if(!r.width||!r.height)return
@@ -200,8 +243,10 @@
       const width=Math.round(W*D),height=Math.round(H*D)
       if(canvas.width!==width)canvas.width=width
       if(canvas.height!==height)canvas.height=height
-      if(bg.width!==(blink.active?1:width))bg.width=blink.active?1:width
-      if(bg.height!==(blink.active?1:height))bg.height=blink.active?1:height
+      const backdrop=!blink.active&&!river.active
+      if(bg.width!==(backdrop?width:1))bg.width=backdrop?width:1
+      if(bg.height!==(backdrop?height:1))bg.height=backdrop?height:1
+      captions.clear()
       c.setTransform(D,0,0,D,0,0);c.lineJoin='round'
       L=Math.min(H*.43,Math.max(88,Math.min(H*.316,192)))
       if(blink.active){
@@ -216,6 +261,27 @@
       c.textAlign='center';c.textBaseline='middle';c.lineWidth=Math.max(2,size*.16)
       if(outline){c.strokeStyle=outline;c.strokeText(txt,x,y)}
       c.fillStyle=fill;c.fillText(txt,x,y)
+    }
+    // Rasterize each of the fixed lane captions once per layout. Drawing it
+    // with the same fractional translation as the bun avoids glyph snapping.
+    function noteCaption(txt,x,y,size,color,outline=blink.active){
+      let img=captions.get(txt)
+      if(!img){
+        img=document.createElement('canvas')
+        img.width=Math.ceil(size*(txt.length+.65)*D)
+        img.height=Math.ceil(size*1.65*D)
+        const g=img.getContext('2d')
+        g.textAlign='center';g.textBaseline='middle'
+        g.font='900 '+size*D+'px "Microsoft YaHei","PingFang SC",system-ui,sans-serif'
+        if(outline){
+          g.lineWidth=Math.max(2,size*.16)*D;g.strokeStyle='#101929ce'
+          g.strokeText(txt,img.width/2,img.height/2)
+        }
+        g.fillStyle=color;g.fillText(txt,img.width/2,img.height/2)
+        captions.set(txt,img)
+      }
+      const w=img.width/D,h=img.height/D
+      c.drawImage(img,x-w/2,y-h/2,w,h)
     }
     function scenery(song){
       const solo=!!stages[song.id],backdrop=stages[song.id]||scene
@@ -235,6 +301,7 @@
     }
     function sparkle(x,y,n,power=1,colors=[gold,cream,'#ff593b','#56f5fa','#ff82a1'],firework=false){
       if(reduced)return
+      if(lightStage)n=Math.min(n,firework?10:9)
       const unit=clamp(W/800,.64,1.4)
       for(let i=0;i<n;i++){
         const a=i/n*TAU+Math.random()*.2
@@ -311,8 +378,8 @@
       }
       if(glow>.01 && !reduced){
         const time=t/song.beatMs
-        c.globalCompositeOperation='screen'
-        for(let i=0;i<4;i++){
+        if(!lightStage)c.globalCompositeOperation='screen'
+        for(let i=0;i<(lightStage?2:4);i++){
           const left=i%2, sign=left?1:-1
           const x=W*(left?.02:.98)
           const to=x+sign*W*(.24+.14*Math.sin(time*.54+i*1.32)+(i>1?.28:0))
@@ -320,7 +387,7 @@
           c.fillStyle=[song.accent,'#ffcf53','#51bbff','#ff90c6'][i]
           c.beginPath();c.moveTo(x,top);c.lineTo(to-W*.07,0);c.lineTo(to+W*.07,0);c.fill()
         }
-        for(let i=0;i<26*glow;i++){
+        for(let i=0;i<(lightStage?9:26)*glow;i++){
           const y=top*(1-((time*.07+i*.713)%1))
           const x=W*(.5+.48*Math.sin(i*21.6+Math.sin(time*.4+i)*.14))
           c.globalAlpha=glow*(.6+.4*Math.sin(i+time*1.5))
@@ -364,7 +431,7 @@
       const dx=Math.min(W*.265,Math.max(heroSize*.74,Math.min(W*.294,top*.96)))
       const cue=s.danceCue
       const left=W*.5-dx,right=W*.5+dx
-      if(!reduced && (gogo||party>.2)){
+      if(!reduced && !lightStage && (gogo||party>.2)){
         c.save();c.globalAlpha=(.065+.06*pulse)*(party>0?1.55:1)
         c.translate(W*.5,top*.51);c.rotate(t*.00012)
         c.fillStyle=gold
@@ -384,7 +451,7 @@
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
       if(t<song.grid[8]){
         label(Math.min(4,Math.max(1,remain)),mid,cy,comboSize*1.18*(1+pulse*.12),gold)
-        label(s.touchMode?'小包轻点 · 大包短划':'小包轻点 · 大包按住',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.03),cream)
+        label(s.touchMode?'蓝金可来回滑 · 大包短划':'小包轻点 · 大包按住',mid,cy+comboSize*.83,Math.min(comboSize*.29,W*.03),cream)
       }else if(cue?.remain){
         const r=Math.min(top*.201,W*.126)
         circle(c,mid,cy,r,'#120f34',gold,3)
@@ -438,7 +505,7 @@
       const y=Y+L*.35
       roundRectPath(c,x-size*1.26,y-size*.66,size*2.52,size*1.32,size*.5)
       c.fillStyle=active?'#fff28a':gold;c.fill()
-      label(text,x,y,size,ink,null)
+      noteCaption(text,x,y,size,ink,false)
       if(active){
         const width=Math.min(W*.24,116), height=clamp(L*.06,5,9)
         const left=clamp(X-width/2,5,W-width),py=top-height*2.2
@@ -447,7 +514,7 @@
         c.save();c.clip();c.fillStyle=progress>.78?gold:tone;c.fillRect(left,py,width*progress,height);c.restore()
       }
     }
-    function trackView(song,s,t,pulse){
+    function trackView(song,s,t,pulse,laneMs){
       const frame=t<s.cautionUntil?'#ff9982':blink.active?blink.accent:river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
       const line=clamp(L*.037,2,7)
       if(blink.active){
@@ -464,9 +531,9 @@
         c.fillStyle=river.active?'#213a3c':gogo?'#47172c':'#21233e'
         c.fillRect(0,Y-R*1.16,W,2.32*R)
       }
-      const xAt=ms=>X+(ms-t)*track
+      const xAt=ms=>X+(ms-laneMs)*track
       c.fillStyle='#fff4df30'
-      const first=Math.max(0,Math.floor(beatAt(song,t-X/track))-1)
+      const first=Math.max(0,Math.floor(beatAt(song,laneMs-X/track))-1)
       for(let i=first*2;i<song.grid.length;i+=2){
         const x=xAt(song.grid[i]);if(x<0)continue
         if(x>W)break
@@ -517,7 +584,7 @@
             else c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
           }
           const names={don:'咚',ding:'叮',ka:'咔'}
-          label(river.active?'合击':n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,blink.active?'#101929ac':null)
+          noteCaption(river.active?'合击':names.don+names[n.pads[1]],x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream)
           continue
         }
         let pos=x
@@ -537,7 +604,7 @@
         if(pos<X-R)continue
         if(river.active)continue
         const wording=roll?'连打':col==='don'?'咚':col==='ding'?'叮':'咔'
-        label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff',blink.active?'#101929ce':null)
+        noteCaption(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff')
       }
       if(!reduced&&last&&last.age<.23&&Number.isFinite(last.angle)){
         const u=last.age/.23
@@ -659,10 +726,21 @@
       if(remain&&total&&top>235)label('齐舞 +'+total,mid,top*.228,big*.63,'#73ffda',dark)
       c.restore()
     }
-    function draw(song,s,t,dt){
+    function draw(song,s,t,dt,laneMs=t){
       if(!W||!H)resize()
       if(!W||!H)return
-      const fraction=(beatAt(song,t)%1+1)%1
+      // Keep the lane at display refresh. Shed decorative work only under
+      // sustained pressure, once per take. The MV has its own glass fallback.
+      if(!blink.active&&!lightStage&&t>500){
+        measured+=dt
+        if(dt>.024)slowFrames++
+        if(measured>=1){
+          lightStage=slowFrames>=7
+          slowFrames=measured=0
+        }
+      }
+      drawImpacts()
+      const fraction=(beatAt(song,laneMs)%1+1)%1
       const pulse=reduced?0:(1-fraction)**4
       const travel=clamp((W-X)/.43,1300,s.diffId==='easy'?2360:2010)
       track=(W-X)/travel
@@ -687,13 +765,16 @@
         showStage(song,s,t,pulse)
         if(!s.dancing&&(party<=0||t<s.cautionUntil))mood(s,t,pulse)
       }
-      trackView(song,s,t,pulse)
+      trackView(song,s,t,pulse,laneMs)
+      let alive=0
       for(const f of fly){
         const u=clamp(f.age/.48,0,1),sz=R*1.7*(1-.72*u)
         c.drawImage(bunSprites[f.color].happy,X+(W*.5-X)*u+f.fan*W*.18*Math.sin(u*Math.PI)-sz/2,Y*(1-u)**2-sz/2,sz,sz)
         f.age+=dt
+        if(f.age<.48)fly[alive++]=f
       }
-      fly=fly.filter(f=>f.age<.48)
+      fly.length=alive
+      alive=0
       for(const p of dust){
         const u=p.age/p.life
         c.save();c.translate(p.x,p.y);c.rotate(p.rot);c.globalAlpha=1-u*u
@@ -703,14 +784,16 @@
         c.restore()
         p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=dt*(p.firework?350:610)
         p.vx*=Math.exp(-2.1*dt);p.rot+=dt*6;p.age+=dt
+        if(p.age<p.life)dust[alive++]=p
       }
-      dust=dust.filter(p=>p.age<p.life)
+      dust.length=alive
       party=Math.max(0,party-dt*1.08)
       hit=Math.max(0,hit-dt*5.6)
       if(s.dancing)danceMarquee(s)
       if(last)last.age+=dt
     }
     return {
+      impact,
       startFilm(id,speed,auto){river.start(id==='river',speed);blink.start(id==='blink',speed,auto)},
       stopFilm(){river.stop();blink.stop()},
       pauseFilm(){river.pause();blink.pause()},

@@ -52,6 +52,8 @@ public class MainActivity extends Activity {
     private WebView game;
     private AppUpdater updater;
     private long lastPulse;
+    private Vibrator motor;
+    private boolean amplitudeControl;
     private SensorManager sensors;
     private LanRoom room;
     private int roomGeneration;
@@ -133,17 +135,16 @@ public class MainActivity extends Activity {
         if (now - lastPulse < 35) return;
         lastPulse = now;
         try {
-            Vibrator motor = getSystemService(Vibrator.class);
-            if (motor == null || !motor.hasVibrator()) return;
+            if (motor == null) return;
             // The skin has a short attack with a rumbling decay. The rim stops immediately.
             if ("burst".equals(key)) {
-                if (motor.hasAmplitudeControl()) {
+                if (amplitudeControl) {
                     motor.vibrate(VibrationEffect.createWaveform(
                         new long[]{12, 16, 16 + level, 21}, new int[]{126 + 12 * level, 0, 255, 96 + 9 * level}, -1));
                 } else {
                     motor.vibrate(VibrationEffect.createWaveform(new long[]{0, 12, 16, 21 + 2 * level}, -1));
                 }
-            } else if ("don".equals(key) && motor.hasAmplitudeControl()) {
+            } else if ("don".equals(key) && amplitudeControl) {
                 motor.vibrate(VibrationEffect.createWaveform(
                     new long[]{8, 13 + level, 18}, new int[]{229 + 8 * level, 152 + 12 * level, 63 + 8 * level}, -1));
             } else {
@@ -151,7 +152,7 @@ public class MainActivity extends Activity {
                 boolean skin = "don".equals(key);
                 int duration = skin ? 32 : bell ? 13 : 8;
                 int strength = bell ? 128 + 10 * level : 208 + 12 * level;
-                if (!motor.hasAmplitudeControl()) {
+                if (!amplitudeControl) {
                     duration += (skin ? 2 : 1) * level;
                     strength = VibrationEffect.DEFAULT_AMPLITUDE;
                 }
@@ -274,6 +275,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        // Query hardware once on foregrounding, outside the timing-sensitive
+        // WebView callback for each drum strike.
+        try {
+            motor = getSystemService(Vibrator.class);
+            if (motor != null && !motor.hasVibrator()) motor = null;
+            amplitudeControl = motor != null && motor.hasAmplitudeControl();
+        } catch (RuntimeException ignored) { motor = null; }
         updater.resume();
     }
 

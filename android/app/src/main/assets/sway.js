@@ -5,6 +5,12 @@ window.createSideStep=function({countIn,echo}={}){
   const el=document.getElementById('lean-prompt'),caption=document.getElementById('swing-text')
   const amount=document.getElementById('swing-total'),dock=document.getElementById('game-screen')
   let token=0,active=false,lastSample=0,angle=null,neutral=0,tilt=0,acc=0,lastAcc=0
+  let nativeTracking=false
+  function trackNative(on){
+    if(!window.BunsPose||nativeTracking===on)return
+    nativeTracking=on
+    window.BunsPose.postMessage(on?'start':'stop')
+  }
   let session=null,round=null,previous=0,side=0,streak=0,axis='',flash=0,drag=null
   function glow(mode){
     if(dock.dataset.sway!==mode)dock.dataset.sway=mode
@@ -82,7 +88,7 @@ window.createSideStep=function({countIn,echo}={}){
   window.sidePose=(v,a,l)=>{if(v!=null)sample(v,a);if(l!=null)linear(l)}
   function stop(){
     token++
-    if(active&&window.BunsPose)window.BunsPose.postMessage('stop')
+    trackNative(false)
     if(session){session.dancing=false;session.danceCue=null}
     active=false;session=round=null;angle=null;lastSample=lastAcc=acc=0
     el.hidden=true;reset();glow('')
@@ -103,8 +109,7 @@ window.createSideStep=function({countIn,echo}={}){
     const id=token
     if(s.autoPlay||!(await (allowed??permission()))||token!==id)return
     active=true
-    if(window.BunsPose)window.BunsPose.postMessage('start')
-    else{
+    if(!window.BunsPose){
       window.addEventListener('deviceorientation',rotate)
       window.addEventListener('devicemotion',translate)
     }
@@ -112,6 +117,9 @@ window.createSideStep=function({countIn,echo}={}){
   function tick(s,t){
     if(session!==s)return
     const d=s.danceRun, {ready,moves,countIn:beats,returnAt}=s.song.dance
+    // Warm up during the lead-in only. The rotation and acceleration sensors
+    // otherwise send many native-to-WebView messages throughout the drum chart.
+    trackNative(active&&t>=ready-500&&t<beats[0])
     const now=performance.now(),pre=t<moves[0],live=!pre&&t<beats[0]
     const sensing=live&&!s.autoPlay
     if(!!round!==sensing){reset();round=sensing?d:null}
