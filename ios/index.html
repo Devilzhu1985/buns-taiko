@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./duel.css">
   <link rel="stylesheet" href="../../../../../ios/apple.css">
   <link rel="stylesheet" href="./night.css">
+  <link rel="stylesheet" href="./player.css">
 </head>
 <body>
   <section id="menu-screen" class="menu-screen">
@@ -32,7 +33,7 @@
     <main class="deck">
       <header class="menu-header">
         <button id="btn-library" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3" aria-hidden="true"><path d="M8 17V6l13-3v13M8 10l13-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="17" rx="3" ry="2.5"/></svg> <b>曲库</b> ▾</button>
-        <button id="btn-listen" type="button" aria-label="整曲试听"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3 17v-5a9 9 0 0118 0v5M3 13h4v7H5a2 2 0 01-2-2zM21 13h-4v7h2a2 2 0 002-2z"/></svg>整曲试听</button>
+        <button id="btn-listen" type="button" aria-label="听歌模式"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"><path d="M3 17v-5a9 9 0 0118 0v5M3 13h4v7H5a2 2 0 01-2-2zM21 13h-4v7h2a2 2 0 002-2z"/></svg>听歌模式</button>
         <button id="btn-share" aria-label="扫码分享" aria-haspopup="dialog" title="扫码分享"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h2v3h5m-7 4h3m4 0v-1m0-6v.5"/></svg><span>分享</span></button>
         <button id="btn-android" aria-label="安装与离线管理" aria-haspopup="dialog"><i class="offline-dot"></i><b id="install-label">安装</b></button>
         <button id="btn-settings" aria-label="游戏设置" title="声音与判定设置"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h12m4 0h2M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg><span>设置</span></button>
@@ -47,7 +48,7 @@
       <div id="diff-group" class="diff-group"></div>
       <div id="lesson" aria-live="polite"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.24.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">蓝金可来回滑 · 金圈大包短划</span></div>
+      <div class="foot"><span>v1.25.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">蓝金可来回滑 · 金圈大包短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -186,7 +187,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.24.0</h2>
+      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.25.0</h2>
       <div class="setting-row">
         <label for="opt-groove">三首律动曲</label>
         <select id="opt-groove" title="Side Step、蓝色车票、我来撞钟">
@@ -295,23 +296,34 @@
     </div>
   </div>
 
-  <div id="listen-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="整曲试听">
-    <div class="modal-card audition">
-      <div class="album"></div>
-      <h2 id="listen-song"></h2>
-      <p id="listen-section"></p>
-      <input id="scrub" type="range" min="0" step="100" value="0" aria-label="播放进度">
-      <div class="timecodes"><output id="elapsed">0:00</output><output id="total"></output></div>
-      <div id="chapters"></div>
-      <div class="listening">
-        <button id="prev-song" aria-label="上一首">◀◀</button>
-        <button id="toggle-listen" type="button">暂停</button>
-        <button id="next-song" aria-label="下一首">▶▶</button>
+  <div id="listen-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="听歌模式">
+    <div class="player">
+      <header class="player-bar">
+        <button id="exit-listen" aria-label="返回选歌"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+        <strong class="music-title">听歌模式</strong>
+        <button id="start-listen">开打</button>
+      </header>
+      <div class="song-switch"><div class="album"></div><div><strong id="listen-song"></strong><span id="listen-section"></span></div>
+        <select id="listen-pick" aria-label="选择歌曲"></select>
+        <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </div>
-      <div class="audition-end">
-        <button id="exit-listen" class="btn-secondary">返回选曲</button>
-        <button id="start-listen" class="play-btn">开始敲鼓</button>
+      <div id="music-view">
+        <div id="listen-cover"></div>
+        <div id="listen-lyrics" aria-label="同步歌词"></div>
+        <button id="hide-lyrics" aria-label="隐藏歌词">词</button>
       </div>
+      <footer>
+        <div id="chapters"></div>
+        <input id="scrub" type="range" min="0" step="10" value="0" aria-label="播放进度">
+        <div class="timecodes"><output id="elapsed">0:00</output><output id="total"></output></div>
+        <div class="listening">
+          <button id="repeat" aria-label="切换循环"><svg viewBox="0 0 24 24"><path d="m16 2 4 4-4 4M20 6H8q-5 0-5 6m5 10-4-4 4-4m-4 4h12q5 0 5-6"/></svg><small>顺序</small></button>
+          <button id="prev-song" aria-label="上一首"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 4 7 12l12 8z" fill="currentColor"/></svg></button>
+          <button id="toggle-listen" aria-label="播放"><svg viewBox="0 0 24 24"><path class="on" d="M8 5v14M16 5v14" stroke-width="5"/><path class="off" d="M6 4v16l14-8z" fill="currentColor"/></svg></button>
+          <button id="next-song" aria-label="下一首"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 4l12 8-12 8z" fill="currentColor"/></svg></button>
+          <button id="jump-hook"><svg viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/></svg><small>高潮</small></button>
+        </div>
+      </footer>
     </div>
   </div>
 
@@ -395,6 +407,8 @@
   <script src="./jsQR.js"></script>
   <script src="./pair.js"></script>
   <script src="./duel.js"></script>
+  <script src="./lyrics.js"></script>
+  <script src="./player.js"></script>
   <script src="./app.js"></script>
   <script src="../../../../../ios/apple.js"></script>
 </body>

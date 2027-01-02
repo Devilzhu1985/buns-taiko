@@ -683,74 +683,28 @@
   $('use-festival').onclick=()=>{selectLibrary(true);closeLibrary()}
 
   // Controls binding
-  const scrub=$('scrub'), toggle=$('toggle-listen')
-  let listener=null, playing=false, seeking=false, position=0, watch=0, serial=0
   const clockText=time=>Math.floor(time/60000)+':'+String(Math.floor(time/1000)%60).padStart(2,'0')
-  function meter(ms){
-    position=Math.max(0,ms)
-    scrub.value=position
-    $('elapsed').textContent=clockText(position)
-    let part=listener.sections[0]
-    for(const p of listener.sections)if(p.time<=position)part=p
-    $('listen-section').textContent=(!save.festival&&listener.id==='matsuri'?'祭典原曲':'完整录音')+'  ·  '+listener.bpm+' BPM  ·  '+part.label
-    for(const b of $('chapters').children)b.classList.toggle('now',b.dataset.name===part.name)
-  }
-  function halt(){
-    serial++;playing=false;clearInterval(watch);Audio.stopSong()
-    toggle.textContent='播放'
-  }
-  async function playFrom(ms){
-    halt();const id=serial
-    meter(ms);toggle.textContent='准备中'
-    try{
-      if(!await Audio.startSong(listener,{preview:true,from:ms})||id!==serial)return
-      playing=true;toggle.textContent='暂停'
-      watch=setInterval(()=>{
-        if(seeking)return
-        const at=Audio.getSongTimeMs()
-        if(at>=listener.durationMs){halt();meter(0)}
-        else meter(at)
-      },90)
-    }catch{if(id===serial){halt();$('listen-section').textContent='音频加载失败，点播放重试'}}
-  }
-  function audition(song){
-    listener=song
-    save.selectedSong=song.id;persist();renderMenu()
-    $('listen-song').textContent=song.title
-    $('total').textContent=clockText(Math.round(song.durationMs/1000)*1000)
-    $('start-listen').textContent=save.autoPlay?'开始观摩':'开始敲鼓'
-    const art=document.querySelector('.selected .artwork').cloneNode(true)
-    art.querySelector('b').remove()
-    document.querySelector('.album').replaceChildren(art)
-    scrub.max=song.durationMs
-    $('chapters').replaceChildren()
-    for(const part of song.sections){
-      const label={peak:'首段齐奏',peak2:'再燃',break:'独奏',final:'终章'}[part.name]
-      if(save.festival && part.name==='break' && $('chapters').querySelector('[data-name="break"]'))continue
-      if(!label)continue
-      const b=document.createElement('button')
-      b.dataset.name=part.name;b.textContent=song.edition>=18?part.label:save.festival&&part.name==='break'?'间奏':label;b.onclick=()=>playFrom(Math.max(0,part.time-1000))
-      $('chapters').appendChild(b)
+  const player=window.createBunsPlayer({
+    songs:()=>[...festival.map(s=>save.groove&&grooves.has(s.id)?s.id==='sidestep'&&save.sway?window.BunsDance:grooves.get(s.id):s),...originals],
+    current:()=>getSong(save.selectedSong),clockText,
+    launch(song){
+      const fest=!originals.includes(song)
+      if(fest!==(SONGS===festival))selectLibrary(fest)
+      save.selectedSong=song.id
+      persist();renderMenu();startGame()
     }
-    seeking=false
-    listenModal.classList.remove('hidden')
-    playFrom(0)
+  })
+  const closeListen=()=>player.close()
+  listenBtn.onclick=()=>{
+    stopPreview()
+    $('start-listen').textContent=save.autoPlay?'观摩':'开打'
+    player.open()
   }
-  function closeListen(){halt();listenModal.classList.add('hidden');listener=null}
-  listenBtn.onclick=()=>{stopPreview();audition(getSong(save.selectedSong))}
-  $('exit-listen').onclick=closeListen
-  $('start-listen').onclick=()=>{closeListen();startGame()}
-  $('prev-song').onclick=()=>audition(SONGS[(SONGS.indexOf(listener)+SONGS.length-1)%SONGS.length])
-  $('next-song').onclick=()=>audition(SONGS[(SONGS.indexOf(listener)+1)%SONGS.length])
-  toggle.onclick=()=>{if(playing)halt();else playFrom(position)}
-  scrub.oninput=()=>{seeking=true;meter(+scrub.value)}
-  scrub.onchange=()=>{seeking=false;if(playing)playFrom(position)}
-  scrub.onpointercancel=()=>{seeking=false}
   window.onBack=()=>{
     if(duel.visible()){$('room-exit').click();return true}
     if(club.close())return true
     if(!library.classList.contains('hidden')){closeLibrary();return true}
-    if(listener)closeListen()
+    if(player.visible())closeListen()
     else if(!settingsModal.classList.contains('hidden'))$('btn-close-settings').click()
     else if(phase==='playing')pauseGame()
     else if(phase==='paused')resumeGame()
@@ -1050,7 +1004,7 @@
     duel.background()
     releaseLostContact()
     if(phase==='playing')pauseGame()
-    if(phase==='menu'){if(listener)halt();stopPreview();stopCalibration()}
+    if(phase==='menu'){if(player.visible())player.halt();stopPreview();stopCalibration()}
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)window.handleBackground()})
 

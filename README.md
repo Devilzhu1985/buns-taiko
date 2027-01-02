@@ -2,6 +2,12 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.25.0 · 听歌模式
+
+- 在选歌页点「听歌模式」，点顶部歌名可在 19 首歌之间切换。支持拖动进度、跳到歌曲段落、顺序播放和单曲循环。
+- 7 首演唱曲有逐句歌词，《气泡快递》显示口技音节。点「词」可收起字幕。《别眨眼》同步播放竖屏 MV。启用系统减少动态效果时显示静态封面。
+- 本次只更新听歌模式。演奏、谱面、音色、合奏和计分沿用 1.24.0。
+
 ## 手机版 1.24.0 · 你一句，我一句
 
 - 松、竹、梅、极沿用上一档的击打时间和手位。先练短乐句，再加弱拍、双鼓、短划和加花。主歌弱段、间奏和收尾给手指留空。旧成绩保留，新谱单独计分。
