@@ -183,7 +183,7 @@
     popbox:loadImg('./assets/popbox.svg'),ticket:loadImg('./assets/ticket.svg'),relay:loadImg('./assets/relay.svg'),sleeve:loadImg('./assets/sleeve.svg'),sidestep:loadImg('./assets/sidestep.svg'),bell:loadImg('./assets/bell.svg')}
   const ink='#14152d', cream='#fff3cd', gold='#ffd047'
   function createStage(canvas){
-    const c=canvas.getContext('2d',{alpha:false})
+    const c=canvas.getContext('2d')
     const river=window.createRiverStage(canvas,c,label)
     const blink=window.createBlinkStage(canvas,c,label)
     const bg=document.createElement('canvas')
@@ -195,10 +195,19 @@
       const r=canvas.getBoundingClientRect()
       if(!r.width||!r.height)return
       W=Math.round(r.width);H=Math.round(r.height)
-      D=Math.min(2,window.devicePixelRatio||1,Math.sqrt(2400000/(W*H)))
-      canvas.width=bg.width=Math.round(W*D);canvas.height=bg.height=Math.round(H*D)
+      const pixels=blink.active?1400000:2400000
+      D=Math.min(2,window.devicePixelRatio||1,Math.sqrt(pixels/(W*H)))
+      const width=Math.round(W*D),height=Math.round(H*D)
+      if(canvas.width!==width)canvas.width=width
+      if(canvas.height!==height)canvas.height=height
+      if(bg.width!==(blink.active?1:width))bg.width=blink.active?1:width
+      if(bg.height!==(blink.active?1:height))bg.height=blink.active?1:height
       c.setTransform(D,0,0,D,0,0);c.lineJoin='round'
       L=Math.min(H*.43,Math.max(88,Math.min(H*.316,192)))
+      if(blink.active){
+        L=Math.min(H*.43,clamp(H*.228,90,146))
+        canvas.parentElement.style.setProperty('--lane',L+'px')
+      }
       top=H-L;Y=top+L*.48;X=Math.max(51,Math.min(W*.158,L*1.34))
       cached=-1;dust=[];fly=[]
     }
@@ -245,12 +254,14 @@
       sparkle(W*.87,top*.36,35,1.2,undefined,true)
     }
     function triggerHitVisual(color,kind,big,pads,angle){
+      if(blink.only)return
       last={color,kind,big,angle,age:0,count:pads?.length||1}
       if(river.active){river.strike(color,kind,big,pads);return}
       if(kind==='miss')return
       both=both||big
       const tone=color==='ding'?gold:color==='ka'?'#39deff':'#ff5327'
-      sparkle(X,Y,kind==='roll'?6:Math.round((big?25:kind==='great'?12:7)*(1+showLevel*.67)),big?1.26:.82,[tone,gold,cream,cream])
+      const count=kind==='roll'?6:Math.round((big?25:kind==='great'?12:7)*(1+showLevel*.67))
+      sparkle(X,Y,blink.lite?Math.min(9,count):count,big?1.26:.82,[tone,gold,cream,cream])
       if(!reduced && !blink.active && kind!=='roll'){
         const voices=pads||[color]
         voices.forEach((key,i)=>fly.push({color:key,age:0,fan:i-(voices.length-1)/2}))
@@ -439,13 +450,24 @@
     function trackView(song,s,t,pulse){
       const frame=t<s.cautionUntil?'#ff9982':blink.active?blink.accent:river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
       const line=clamp(L*.037,2,7)
-      c.fillStyle=blink.active?'#0b1618':river.active?'#102526':ink;c.fillRect(0,top,W,L)
-      c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
-      c.fillStyle=blink.active?(gogo?'#312028':'#1b272d'):river.active?'#213a3c':gogo?'#47172c':'#21233e'
-      c.fillRect(0,Y-R*1.16,W,2.32*R)
+      if(blink.active){
+        // Glass sits behind the canvas. Keep the beat grid and notes sharp.
+        const beam=c.createLinearGradient(0,top,0,H)
+        beam.addColorStop(0,frame+'24');beam.addColorStop(.55,'#0007151f')
+        beam.addColorStop(1,'#03081657')
+        c.fillStyle=beam;c.fillRect(0,top,W,L)
+        c.fillStyle=frame+'90';c.fillRect(0,top,W,1)
+        c.fillStyle='#ffffff26';c.fillRect(0,Y,W,1)
+      }else{
+        c.fillStyle=river.active?'#102526':ink;c.fillRect(0,top,W,L)
+        c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
+        c.fillStyle=river.active?'#213a3c':gogo?'#47172c':'#21233e'
+        c.fillRect(0,Y-R*1.16,W,2.32*R)
+      }
       const xAt=ms=>X+(ms-t)*track
       c.fillStyle='#fff4df30'
-      for(let i=0;i<song.grid.length;i+=2){
+      const first=Math.max(0,Math.floor(beatAt(song,t-X/track))-1)
+      for(let i=first*2;i<song.grid.length;i+=2){
         const x=xAt(song.grid[i]);if(x<0)continue
         if(x>W)break
         if(i%8===0)c.fillRect(x-1,Y-R*1.21,2,R*2.42)
@@ -454,9 +476,9 @@
       const ok=last && last.kind!=='miss'
       const glow=ok?clamp(1-last.age/.21,0,1):0
       const color=last?.color==='ding'?gold:last?.color==='ka'?'#29cfff':'#ff5644'
-      circle(c,X,Y,R*1.18,'#0d0e23',ok&&glow?color:frame,Math.max(2,R*.12))
-      circle(c,X,Y,R*.91,glow>0?color+'84':'#353453',cream,2)
-      circle(c,X,Y,R*.22,cream)
+      circle(c,X,Y,R*1.18,blink.active?'#06132287':'#0d0e23',ok&&glow?color:frame,Math.max(2,R*.12))
+      circle(c,X,Y,R*.91,glow>0?color+'84':blink.active?'#ffffff20':'#353453',blink.active?'white':cream,2)
+      circle(c,X,Y,R*.22,blink.active?'white':cream)
       if(t<s.cautionUntil && s.slips>1){
         circle(c,X,Y,R*(1.46+.16*pulse),null,'#ffe296',3)
       }
@@ -469,7 +491,8 @@
         circle(c,X,Y,R*glow,'#ffffe8')
         c.globalAlpha=1
       }
-      for(const n of s.notes){
+      for(let i=s.firstPending||0;i<s.notes.length;i++){
+        const n=s.notes[i]
         if(n.hit||n.missed)continue
         const x=xAt(n.time)
         if(x>W+R*2)break
@@ -482,7 +505,7 @@
           const h=gap*(count-1)+gap*1.3, w=gap*1.58
           const y=Y-L*.032
           roundRectPath(c,x-w/2,y-h/2,w,h,w/2)
-          c.fillStyle='#171830';c.fill()
+          c.fillStyle=blink.active?'#061224a8':'#171830';c.fill()
           c.lineWidth=clamp(gap*.076,1.5,3)
           c.strokeStyle=n.pressed.length?'#9bffe2':'#ffecba';c.stroke()
           for(let i=0;i<count;i++){
@@ -494,7 +517,7 @@
             else c.drawImage(bunSprites[key][tapped?'happy':'smile'],x-size/2,cy-size/2,size,size)
           }
           const names={don:'咚',ding:'叮',ka:'咔'}
-          label(river.active?'合击':n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,null)
+          label(river.active?'合击':n.pads.map(v=>names[v]).join(''),x,Y+L*.357,clamp(Math.min(L*.126,R*.73),10,21),cream,blink.active?'#101929ac':null)
           continue
         }
         let pos=x
@@ -514,7 +537,7 @@
         if(pos<X-R)continue
         if(river.active)continue
         const wording=roll?'连打':col==='don'?'咚':col==='ding'?'叮':'咔'
-        label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff',null)
+        label(wording,pos,Y+L*.344,clamp(L*.126,9,21),roll?'#debfff':col==='ding'?gold:col==='don'?'#ff9c89':'#74dbff',blink.active?'#101929ce':null)
       }
       if(!reduced&&last&&last.age<.23&&Number.isFinite(last.angle)){
         const u=last.age/.23
@@ -648,7 +671,16 @@
       const target=river.active?s.sunshine:(s.arrangement??s.energy)
       showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))
       if(river.active)river.draw(s,t,dt,pulse,W,top)
-      else if(blink.active)blink.draw(s,t,dt,pulse,W,top)
+      else if(blink.active){
+        if(blink.only){
+          blink.draw(s,t,dt,pulse,W,top)
+          if(dust.length)dust.length=0
+          last=null
+          return
+        }
+        c.clearRect(0,0,W+1,H+1)
+        blink.draw(s,t,dt,pulse,W,top)
+      }
       else{
         scenery(song)
         lights(song,s,t,pulse)
@@ -679,7 +711,7 @@
       if(last)last.age+=dt
     }
     return {
-      startFilm(id,speed){river.start(id==='river',speed);blink.start(id==='blink',speed)},
+      startFilm(id,speed,auto){river.start(id==='river',speed);blink.start(id==='blink',speed,auto)},
       stopFilm(){river.stop();blink.stop()},
       pauseFilm(){river.pause();blink.pause()},
       resumeFilm(){river.resume();blink.resume()},

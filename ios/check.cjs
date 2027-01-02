@@ -40,6 +40,13 @@ const family=process.argv[2]||'webkit'
    await p.waitForTimeout(160)
    const pads=p.locator('.pad-btn')
    assert.equal(await pads.count(),3)
+   if(await p.locator('.game-screen.blink').count()){
+     const reel=await p.locator('.mv-reel').boundingBox()
+     assert.equal(reel.width,width)
+     assert.equal(reel.height,height)
+     assert.equal(await p.locator('.mv-clean').count(),0)
+     assert.equal(await p.locator('.mv-reel img').evaluate(el=>getComputedStyle(el).objectFit),'contain')
+   }
    if(await p.locator('.game-screen.river').count()){
      assert.equal(await p.locator('.river .pad-btn .river-face:visible').count(),3)
      assert.equal(await p.locator('.river .pad-btn .pad-label:visible').count(),0)
@@ -105,6 +112,7 @@ const family=process.argv[2]||'webkit'
  assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'别眨眼')
  await play()
  assert.equal(await p.locator('.blink-film').count(),0)
+ assert.equal(await p.locator('.mv-reel').count(),0)
  await p.locator('.artwork.river').tap()
  await play()
  assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','清'])

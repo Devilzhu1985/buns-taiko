@@ -90,6 +90,7 @@
       rollHits: 0
     }))
     const singleNotes = notes.filter(n => n.type !== 'roll')
+    const rolls=notes.filter(n=>n.type==='roll')
     const totalNotes = singleNotes.length
     const soulPerGreat = totalNotes > 0 ? 118 / totalNotes : 1
     const soulPerGood = soulPerGreat * 0.68
@@ -107,6 +108,7 @@
       missMs,
       soulPass,
       notes,
+      firstPending:0,
       totalNotes,
       offsetMs,
       autoPlay,
@@ -208,8 +210,8 @@
     }
 
     function getActiveRoll(adjMs) {
-      for (const note of notes) {
-        if (note.type === 'roll' && adjMs >= note.time - 30 && adjMs <= note.endTime + 45) return note
+      for (const note of rolls) {
+        if (adjMs >= note.time - 30 && adjMs <= note.endTime + 45) return note
       }
       return null
     }
@@ -246,7 +248,8 @@
       // 3. Find closest unhit single note inside missMs window
       let candidate = null
       let bestDelta = Infinity
-      for (const note of notes) {
+      for(let i=state.firstPending;i<notes.length;i++){
+        const note=notes[i]
         if (note.type === 'roll' || note.hit || note.missed || note===state.hold?.note) continue
         const d = adjMs - note.time
         if (d < -missMs) break
@@ -339,7 +342,9 @@
       if(burst)events.push(burst)
 
       if (state.autoPlay) {
-        for (const note of notes) {
+        for(let i=state.firstPending;i<notes.length;i++){
+          const note=notes[i]
+          if(note.time>adjMs)break
           if (note.type === 'roll') {
             const spacing=(song.beatMs||480)/4
             while (adjMs >= note.time+note.rollHits*spacing && note.time+note.rollHits*spacing <= note.endTime+.01) {
@@ -362,7 +367,9 @@
           }
         }
       } else {
-        for (const note of notes) {
+        for(let i=state.firstPending;i<notes.length;i++){
+          const note=notes[i]
+          if(note.time>adjMs+goodMs)break
           if (note.type === 'roll' || note.hit || note.missed || note===state.hold?.note) continue
           if (adjMs - note.time > missMs || (note.pressed?.length && adjMs-note.firstPad>chordMs)) {
             events.push(applyJudge(note, 'miss', adjMs - note.time, rawSongMs))
@@ -370,6 +377,13 @@
         }
       }
 
+      // Chart order is chronological. Advance only past resolved notes.
+      // An unfinished swipe or chord must remain eligible on the next frame.
+      while(state.firstPending<notes.length){
+        const n=notes[state.firstPending]
+        if(!n.hit&&!n.missed&&!(n.type==='roll'&&adjMs>n.endTime+45))break
+        state.firstPending++
+      }
       if (rawSongMs >= song.durationMs) state.finished = true
       return events
     }

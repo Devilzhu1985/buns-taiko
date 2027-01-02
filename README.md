@@ -2,6 +2,10 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.22.0 · 全屏 MV
+
+《别眨眼》现在把原比例竖屏 MV 铺在整个游戏界面下方，保留从头到脚的完整构图。三只鼓和谱道使用半透明玻璃效果，音符和判定保持清晰。选「自动观摩」并开始演奏，点右上角「纯享 MV」即可隐藏界面，轻点画面恢复。减少动态效果时仍显示剧照。
+
 ## 手机版 1.21.0 · 别眨眼
 
 《别眨眼》收录完整 3 分 01 秒的 A 版和第五版竖屏 MV。四档谱面共用录音拍点，天台段提前两拍进入副歌。MV 静音，跟随歌曲进度和练习速度。开启减少动态效果时显示剧照。新曲特辑现有 14 首，加上经典曲库共 19 首。

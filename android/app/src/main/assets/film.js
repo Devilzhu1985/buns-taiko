@@ -3,15 +3,32 @@
 // late, be disabled or be interrupted without ever stopping the chart.
 window.createBlinkStage=function(canvas,c,label){
   const screen=canvas.closest('.game-screen')
+  const reel=document.createElement('div')
+  reel.className='mv-reel'
+  reel.setAttribute('aria-hidden','true')
   const poster=new Image()
-  const wash=document.createElement('canvas')
-  wash.width=6;wash.height=10
-  const brush=wash.getContext('2d',{alpha:false})
-  let sampled=-1
+  poster.alt=''
+  reel.append(poster)
+  const clean=document.createElement('button')
+  clean.type='button'
+  clean.className='mv-clean'
+  clean.textContent='纯享 MV'
+  let only=false,visible=false,lite=false,slow=0,elapsed=0
+  function setClean(on){
+    only=on
+    screen.classList.toggle('mv-only',on)
+    clean.setAttribute('aria-pressed',String(on))
+    clean.setAttribute('aria-label',on?'恢复游戏界面':'纯享 MV，轻点画面恢复界面')
+  }
+  clean.onclick=()=>setClean(!only)
   let active=false,reduced=false,paused=false,rate=1,v,url,request
   let attempted=false,resumeAt=0,checkAt=0,accent=''
   function unload(){
     request?.abort()
+    visible=false
+    reel.classList.remove('playing')
+    clean.hidden=true
+    setClean(false)
     if(v){
       v.pause();v.removeAttribute('src');v.load();v.remove();v=null
     }
@@ -26,7 +43,7 @@ window.createBlinkStage=function(canvas,c,label){
     clip.setAttribute('aria-hidden','true')
     clip.className='blink-film'
     clip.preload='auto'
-    canvas.before(clip)
+    reel.append(clip)
     request=new AbortController()
     try{
       // A blob supports precise seeks even when the app asset server or the
@@ -41,9 +58,10 @@ window.createBlinkStage=function(canvas,c,label){
     }catch{if(v===clip)unload()}
   }
   function sync(t){
-    if(!v||!url||paused||t<resumeAt||v.readyState<1||v.ended)return
+    if(!v||!url||paused||t<resumeAt||t<checkAt||v.readyState<1||v.ended)return
+    checkAt=t+200
     const at=Math.min(t/1000,v.duration-.04)
-    if(!v.seeking&&t>=checkAt&&Math.abs(v.currentTime-at)>.115){
+    if(!v.seeking&&Math.abs(v.currentTime-at)>.115){
       v.currentTime=Math.max(0,at)
       checkAt=t+460
     }
@@ -56,13 +74,18 @@ window.createBlinkStage=function(canvas,c,label){
   }
   function stop(){
     active=false;unload()
+    reel.remove();clean.remove()
+    screen.classList.remove('mv-lite')
     screen.style.removeProperty('--neon')
     accent=''
   }
-  function start(on,speed){
+  function start(on,speed,auto){
     stop()
     if(!on)return
-    active=true;sampled=-1;rate=speed;paused=false;resumeAt=0
+    active=true;rate=speed;paused=false;resumeAt=0
+    lite=false;slow=elapsed=0
+    screen.prepend(reel)
+    if(auto)screen.append(clean)
     if(!poster.src)poster.src='./suno/blink.webp'
     load()
   }
@@ -71,61 +94,64 @@ window.createBlinkStage=function(canvas,c,label){
     const color=t<72940?'#72f5cf':t<80938?'#ffd270':t<96936?'#90d4ff':
       t<128936?'#ff756a':t<139936?'#a6ceff':'#ffcb83'
     if(accent!==color){accent=color;screen.style.setProperty('--neon',color)}
-    const frame=t>=0&&v?.readyState>=2?v:poster
-    const sw=frame.videoWidth||frame.naturalWidth,sh=frame.videoHeight||frame.naturalHeight
-    c.save()
-    c.fillStyle='#101717';c.fillRect(0,0,w,h+1)
-    const width=Math.min(w,h*9/16),left=(w-width)/2
-    if(sw&&sh){
-      // Fill the side panels with soft pools of light sampled from the edges.
-      // The complete vertical shot stays visible, including feet and headroom.
-      if(left>0){
-        const tick=frame===poster?-2:Math.floor(t/84)
-        if(tick!==sampled){
-          brush.drawImage(frame,0,0,6,10)
-          sampled=tick
+    // Keep decoding in the video compositor. Never copy a frame to Canvas.
+    // A transient seek retains the previous frame rather than flashing the poster.
+    if(!visible&&t>=0&&v?.readyState>=2){
+      visible=true
+      reel.classList.add('playing')
+      clean.hidden=false
+    }
+    if(only)return
+    // Drop live blur for the rest of this take on sustained frame pressure.
+    // A solitary stall on startup, pause or rotation won't trip the switch.
+    if(!lite&&t>500){
+      elapsed+=dt
+      if(dt>.024)slow++
+      if(elapsed>=1){
+        if(slow>=7){
+          lite=true
+          screen.classList.add('mv-lite')
         }
-        c.globalAlpha=.46
-        c.drawImage(wash,0,0,w,h)
-        c.globalAlpha=1
-        const shade=c.createLinearGradient(0,0,0,h)
-        shade.addColorStop(0,'#00101b55');shade.addColorStop(.55,'#00101b10')
-        shade.addColorStop(1,'#071012b8')
-        c.fillStyle=shade;c.fillRect(0,0,w,h)
+        elapsed=slow=0
       }
-      c.drawImage(frame,left,0,width,h)
     }
-    const size=Math.min(h*.14,Math.max(20,left*.37),58)
-    const wing=left>size*2?left*.5:w*.11
-    const text=(str,x,y,z,col='#fff7e9')=>label(str,x,y,z,col,'#071015bb',800)
-    c.fillStyle=color
-    c.globalAlpha=.5+.45*pulse
-    for(const x of [left,w-left-2]){
-      c.fillRect(x,0,2,h*.08);c.fillRect(x,h*.92,2,h*.08)
-    }
-    c.globalAlpha=1
+    const size=Math.min(w*.099,h*.23,64),wing=Math.max(w*.105,size*1.06)
+    const text=(str,x,y,z,col='#fff')=>label(str,x,y,z,col,'#07101585',800)
+    c.save()
+    if(!lite){c.shadowColor='#041017ae';c.shadowBlur=3;c.shadowOffsetY=1}
     if(t<0){
-      c.fillStyle='#04161670';c.fillRect(0,0,w,h)
-      text(Math.ceil(-t/500),w/2,h*.46,h*.24)
-      text('别 眨 眼',w/2,h*.72,Math.min(w*.055,h*.11),color)
+      const r=Math.min(h*.18,w*.118)
+      c.beginPath();c.arc(w/2,h*.5,r,0,Math.PI*2)
+      c.fillStyle='#0b1c2499';c.fill()
+      c.beginPath();c.arc(w/2,h*.5,r,-Math.PI/2,-Math.PI/2+Math.PI*2*(1+t/2000))
+      c.strokeStyle=color;c.lineWidth=3;c.stroke()
+      text(Math.min(4,Math.ceil(-t/500)),w/2,h*.5,r*1.25)
     }else{
-      if(s.combo){
-        text(s.combo,wing,h*.36,size*(1+pulse*.055))
-        text('COMBO',wing,h*.36+size*.8,size*.32,color)
-      }
-      const x=w-wing,y=h*.5
+      const y=h*(h<210?.41:.64)
       c.fillStyle=color
-      for(let i=-2;i<=2;i++){
-        const len=size*(.24+.12*Math.cos(i*2)+pulse*(s.gogo?.85:.4))
-        c.fillRect(x+i*size*.22,y-len/2,size*.1,len)
+      if(s.combo){
+        c.save()
+        c.translate(wing,y);c.transform(1,0,-.13,1,0,0)
+        text(s.combo,0,0,size*(1+pulse*.065))
+        c.restore()
+        text('C O M B O',wing,y+size*.72,Math.max(9,size*.25),color)
       }
-      if(s.gogo)text('×1.2',x,y+size*.97,size*.46,color)
-      if(t<s.cautionUntil)text(s.caution,w/2,h*.87,Math.min(w*.052,h*.1),'#ffe2bc')
+      const x=w-wing-(h<210&&s.autoPlay?size*2.2:0)
+      if(s.gogo){
+        c.strokeStyle=color;c.lineWidth=Math.max(2,size*.085);c.lineCap='round'
+        for(let i=-3;i<=3;i++){
+          const len=size*(.12+.1*Math.cos(i*2)+pulse*(.6-.12*Math.abs(i))+.15)
+          c.beginPath();c.moveTo(x+i*size*.18,y-len/2);c.lineTo(x+i*size*.18,y+len/2);c.stroke()
+        }
+        text('×1.2',x,y+size*.72,Math.max(11,size*.37),color)
+      }
+      if(t<s.cautionUntil)text(s.caution,w/2,h*.91,Math.min(w*.046,h*.1,24),'#ffe2bc')
     }
     c.restore()
   }
   return {start,stop,draw,get active(){return active},get accent(){return accent},
-    pause(){paused=true;resumeAt=Math.max(0,window.BunsAudio.getSongTimeMs());v?.pause()},
+    get lite(){return lite},get only(){return only},
+    pause(){paused=true;setClean(false);resumeAt=Math.max(0,window.BunsAudio.getSongTimeMs());v?.pause()},
     resume(){paused=false;attempted=false;checkAt=0},
     reduce(value){reduced=value;if(value)unload();else load()}}
 }

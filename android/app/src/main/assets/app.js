@@ -413,7 +413,11 @@
 
     }
     updateHUD()
-    $('progress').style.transform='scaleX('+Math.max(0,songMs/session.state.song.durationMs)+')'
+    const progress=Math.floor(Math.max(0,songMs/session.state.song.durationMs)*2000)
+    if(progress!==session.state.progress){
+      session.state.progress=progress
+      $('progress').style.transform='scaleX('+progress/2000+')'
+    }
     stage.draw(session.state.song, session.state, songMs, dt, 'playing')
 
     if (session.state.finished) {
@@ -467,7 +471,7 @@
     }
     gameScreen.classList.toggle('blink',song.id==='blink')
     riverContacts.clear()
-    stage.startFilm(song.id,speed)
+    stage.startFilm(song.id,speed,save.autoPlay)
     session = createSession(song, save.selectedDiff, {
       offsetMs: save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
       autoPlay: save.autoPlay,
