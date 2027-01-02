@@ -18,8 +18,8 @@ const html=original
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="${extra}manifest.webmanifest">
   <title>`)
- .replace('</head>',`  <link rel="stylesheet" href="${extra}apple.css">
-</head>`)
+ .replace('  <link rel="stylesheet" href="./night.css">',`  <link rel="stylesheet" href="${extra}apple.css">
+  <link rel="stylesheet" href="./night.css">`)
  .replace(/<button id="btn-android".*?<\/button>/,`<button id="btn-android" aria-label="安装与离线管理" aria-haspopup="dialog"><i class="offline-dot"></i><b id="install-label">安装</b></button>`)
  .replace('id="btn-share" aria-label="扫码分享"','id="btn-share" aria-label="扫码分享" aria-haspopup="dialog"')
  .replace('<script src="./songs.js">',`<div id="apple-panel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apple-title">

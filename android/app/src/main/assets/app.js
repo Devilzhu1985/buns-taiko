@@ -130,9 +130,12 @@
     }catch{}
   }
 
-  function recKey(songId,diffId){
+  function legacyChart(songId,diffId){
     if(useGroove(songId))return getSong(songId).board+':'+diffId
     return (SONGS===originals?'classic8:':songId==='sidestep'?'short11:':'short8:')+songId+':'+diffId
+  }
+  function recKey(songId,diffId){
+    return (diffId?'ladder1:':'')+legacyChart(songId,diffId)
   }
   function priorKey(songId, diffId) {
     if(getSong(songId).edition===18)return 'short5:'+songId+':'+diffId
@@ -154,7 +157,7 @@
   }
 
   function revealSong(){
-    if(!songGrid.classList.contains('expanded')||!songGrid.clientHeight)return
+    if(!songGrid.clientHeight)return
     const card=songGrid.querySelector('.selected')
     if(!card)return
     const box=songGrid.getBoundingClientRect(), row=card.getBoundingClientRect()
@@ -169,9 +172,10 @@
     const step=activeSong.id==='sidestep'&&!save.autoPlay
     $('difficulty-caption').hidden=step
     $('sway-switch').hidden=!step||!activeSong.groove
-    $('btn-duel').hidden=!step
+    $('btn-duel').hidden=false
     $('sway-switch').textContent=save.sway?'齐舞开':'齐舞关'
     $('sway-switch').setAttribute('aria-pressed',String(save.sway))
+    $('lesson').textContent=({easy:'练稳主拍，试着接住句尾的两连击',normal:'沿用松的节奏，补上弱拍和双鼓',hard:'沿用竹的落点，接上短划和切分',master:'保留梅的落点，完成加花和重音'})[save.selectedDiff]
     btnPlay.textContent=save.autoPlay?'开始观摩':activeSong.dance?'开始敲鼓 · 间奏摇摆':'开始敲鼓'
     const scroll=songGrid.scrollTop
     songGrid.classList.toggle('expanded',SONGS.length>5)
@@ -184,7 +188,7 @@
       const v7=save.records[(SONGS===originals?'classic7:':'short7:')+s.id+':'+save.selectedDiff]
       const v6=save.records[(SONGS===originals?'classic6:':'short6:')+s.id+':'+save.selectedDiff]
       const v8=s.id==='sidestep'&&(save.records['short10:sidestep:'+save.selectedDiff]||save.records['short9:sidestep:'+save.selectedDiff]||save.records['short8:sidestep:'+save.selectedDiff])
-      const rec=useGroove(s.id)?current:current||v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]
+      const rec=current||save.records[legacyChart(s.id,save.selectedDiff)]||(!useGroove(s.id)&&(v8||v7||v6||save.records[priorKey(s.id,save.selectedDiff)]||previous||save.records[prior]||save.records[legacyKey]))
       const selected=s.id===save.selectedSong
       const card=document.createElement('div')
       card.className='song-card'+(selected?' selected':'')
@@ -229,17 +233,23 @@
     st.hudMiss=st.miss
     const done = st.great + st.good + st.miss
     const acc = done > 0 ? ((st.great + st.good * 0.5) / done) * 100 : 100
-    hudScore.textContent = st.score.toLocaleString()
-    hudAcc.textContent = `${acc.toFixed(1)}%`
+    hudScore.textContent = scoreFormatter.format(st.score)
+    const precise=acc.toFixed(1)+'%'
+    if(hudAcc.textContent!==precise)hudAcc.textContent=precise
     const soulPct = Math.round(st.soul)
     const pass = st.soulPass || 70
+    if(st.hudSoul===soulPct)return
+    if(st.hudSoul==null){
+      hudSoulLabel.textContent = `魂槽 · ${pass}% 及格`
+      soulPassLine.style.left = `${pass}%`
+    }
+    st.hudSoul=soulPct
     hudSoulPct.textContent = `${soulPct}%`
-    hudSoulLabel.textContent = `魂槽 · ${pass}% 及格`
-    soulPassLine.style.left = `${pass}%`
-    soulFill.style.width = `${Math.min(100, st.soul)}%`
+    soulFill.style.width = Math.min(100, soulPct)+'%'
     soulFill.classList.toggle('cleared', st.soul >= pass)
   }
 
+  const scoreFormatter=new Intl.NumberFormat()
   let holdingPad=null
   function markHold(color){
     if(holdingPad)holdingPad.classList.remove('charging','sliding')
@@ -252,8 +262,8 @@
     if(ev.kind==='hold'){markHold(ev.color);return}
     if(ev.note?.holdMs&&!session.state.hold)markHold(null)
     if(ev.bigBonus){
-      if(!save.autoPlay)Audio.finishBig(ev.note)
-      if(!save.autoPlay)pulse('burst',ev.combo)
+      if(!session.state.autoPlay)Audio.finishBig(ev.note)
+      if(!session.state.autoPlay)pulse('burst',ev.combo)
       stage.strike(ev.color==='ka'?'R':'L',true)
     }
     updateMusic()
@@ -265,7 +275,7 @@
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
       stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads,ev.angle)
-      if(!save.autoPlay)timings.push(session.state.lastJudge.deltaMs)
+      if(!session.state.autoPlay)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       return
     }
@@ -279,20 +289,19 @@
     if(phase!=='playing'||!session)return
     Audio.unlock()
     const songMs=at??Audio.getSongTimeMs(stamp)
-    if(!save.autoPlay)handleJudgmentEvent(session.pollHold(songMs))
-    const ev=save.autoPlay?null:session.hit(color,songMs,input,contact)
+    if(!session.state.autoPlay)handleJudgmentEvent(session.pollHold(songMs))
+    const ev=session.state.autoPlay?null:session.hit(color,songMs,input,contact)
     stage.impact(color)
     stage.strike(side,ev?.kind==='hold')
-    if(!save.autoPlay)Audio.strike(color,ev)
-    if(!save.autoPlay)pulse(color,ev?.kind==='empty'?0:session.state.combo)
+    if(!session.state.autoPlay)Audio.strike(color,ev)
+    if(!session.state.autoPlay)pulse(color,ev?.kind==='empty'?0:session.state.combo)
     handleJudgmentEvent(ev,color)
-    updateHUD()
   }
   function releaseInput(input,stamp){
     glideContacts.delete(input)
-    if(!session?.state.hold || save.autoPlay || (phase!=='playing'&&phase!=='paused'))return
+    if(!session?.state.hold || session.state.autoPlay || (phase!=='playing'&&phase!=='paused'))return
     const ev=session.release(input,Audio.getSongTimeMs(stamp))
-    if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
+    if(ev)handleJudgmentEvent(ev,ev.color)
   }
 
   const pose=window.createSideStep({
@@ -306,9 +315,12 @@
   }
   function beginPose(permission){
     pose.stop()
-    if(session?.state.song.dance)pose.start(session.state,save.autoPlay?false:permission)
+    if(session?.state.song.dance)pose.start(session.state,session.state.autoPlay?false:permission)
   }
 
+  let lesson=null
+  const practiceButton=$('btn-practice'),lessonCue=$('lesson-cue')
+  practiceButton.onclick=()=>{if(lesson&&phase==='result')startGame({lesson,demo:true})}
   function finishSong() {
     pose.stop()
     phase = 'result'
@@ -320,7 +332,8 @@
 
     // Save record only when not in auto-play mode
     let isNew = false
-    if (!save.autoPlay && !duel.playing()) {
+    const practice=session.state.song.practiceAt!=null
+    if (!session.state.autoPlay && !duel.playing() && !practice) {
       club.record(sum,session.state.speed)
       const key = recKey(sum.songId, sum.diffId)
       const prev = save.records[key]
@@ -338,7 +351,7 @@
       }
     }
 
-    $('res-title').textContent = duel.playing()?'双人演奏结束':save.autoPlay
+    $('res-title').textContent = practice?(sum.fullCombo?'两小节全连！':'两小节练习结束'):duel.playing()?(duel.coop()?'合奏谢幕':'双人演奏结束'):session.state.autoPlay
       ? '观摩演奏结束'
       : sum.passed
       ? isNew ? '🎉 新纪录！演出成功' : '演出成功！'
@@ -372,9 +385,16 @@
     $('performance-summary').textContent=stats.adaptive?'华丽演奏 '+stats.flourish+' 拍 · 最高状态 '+Math.round(stats.peakEnergy*100)+'%':'固定编曲 · '+$('opt-mix').selectedOptions[0].text.split(' · ').pop()
     $('timing-summary').textContent=timings.length?'命中平均偏差 · '+(mean===0?'正拍':(mean>0?'慢 ':'快 ')+Math.abs(mean)+' ms'):''
     if(stats.danceBonus)$('performance-summary').textContent+=' · 摇摆 +'+stats.danceBonus
-    if(duel.playing())$('btn-res-menu').textContent=duel.guest?'结束对战':'关闭房间'
+    if(duel.playing())$('btn-res-menu').textContent=duel.guest?'结束演奏':'关闭房间'
     else $('btn-res-menu').textContent='返回选歌'
+    lesson=practice?stats.song:duel.playing()||stats.autoPlay?null:window.BunsEngine.lessonFor(stats)
+    practiceButton.hidden=!lesson
+    if(lesson)practiceButton.textContent=(practice?'再练两小节':'练这两小节')+' · '+clockText(Math.max(0,lesson.practiceAt))+'　先听再敲'
+    if(practice)$('performance-summary').textContent='分段练习 · 不计入整曲成绩'
+    $('res-ranking').hidden=practice
+    $('btn-res-retry').textContent=practice?'挑战整首':'再来一局'
     resultModal.classList.remove('hidden')
+    resultModal.querySelector('.modal-card').scrollTop=0
   }
 
   function loop(now) {
@@ -393,11 +413,11 @@
       session.state.part=part.name
       session.state.partStart=part.time
       session.state.partEnd=sections[partIndex+1]?.time||session.state.song.durationMs
-      if(session.state.gogo)stage.celebrate(part.label)
+      if(session.state.gogo&&session.state.song.practiceAt==null)stage.celebrate(part.label)
     }
 
     for (const ev of events) {
-      if(save.autoPlay){
+      if(session.state.autoPlay){
         const col=ev.color||window.BunsEngine.noteColor(ev.note.type)
         const side=col==='don'?'L':'R'
         for(const pad of ev.note.pads||[col])stage.impact(pad)
@@ -407,7 +427,24 @@
 
     }
     updateHUD()
-    const progress=Math.floor(Math.max(0,songMs/session.state.song.durationMs)*2000)
+    const song=session.state.song
+    if(song.practiceAt!=null){
+      const remaining=Math.ceil((song.practiceAt-songMs)/song.beatMs)
+      const prompt=(session.state.autoPlay?'先听示范':'轮到你了')+(remaining>0?'　'+remaining:'')
+      if(lessonCue.textContent!==prompt)lessonCue.textContent=prompt
+    }else if(song.calls){
+      const x=song.calls.find(b=>songMs>=song.grid[b-16]-song.beatMs&&songMs<song.grid[b]+song.beatMs)
+      const now= x!=null&&(songMs>=song.grid[x-8]-song.beatMs)
+      const together=x!=null&&songMs>=song.grid[x]-song.beatMs*.42
+      const mine=now===song.soloBacking
+      const prompt=together?'合拍！':mine?(now?'接上这句':'你先敲'):'听搭档'
+      if(lessonCue.hidden!==(x==null))lessonCue.hidden=x==null
+      if(x!=null&&lessonCue.textContent!==prompt){
+        lessonCue.textContent=prompt;lessonCue.dataset.turn=mine||together?'you':'listen'
+      }
+    }
+    const origin=song.cueAt??0
+    const progress=Math.floor(Math.min(1,Math.max(0,(songMs-origin)/(song.durationMs-origin)))*2000)
     if(progress!==session.state.progress){
       session.state.progress=progress
       $('progress').style.transform='scaleX('+progress/2000+')'
@@ -415,6 +452,11 @@
     stage.draw(session.state.song, session.state, songMs, dt, laneMs)
 
     if (session.state.finished) {
+      if(song.practiceAt!=null){
+        if(session.state.autoPlay)startGame({lesson:song,demo:false})
+        else finishSong()
+        return
+      }
       const result=session.getSummary()
       if(save.reducedMotion){finishSong();return}
       phase='finale'
@@ -436,7 +478,7 @@
 
   async function startGame(match=null) {
     if(phase==='loading')return
-    if(!match?.duel)match=null
+    if(!match?.duel&&!match?.lesson)match=null
     stopPreview()
     const id=++request
     pose.stop()
@@ -450,8 +492,14 @@
     btnPlay.disabled=true
     $('notice').hidden=true
     timings=[]
-    // Both phones use the same chart regardless of their solo settings.
-    const song = match?.duel?window.BunsDance:getSong(save.selectedSong)
+    const song=match?.lesson||match?.song||getSong(save.selectedSong)
+    const practice=!!match?.lesson
+    const autoPlay=practice?match.demo:save.autoPlay
+    gameScreen.classList.toggle('practising',practice)
+    lessonCue.hidden=!practice
+    lessonCue.dataset.turn=autoPlay?'listen':'you'
+    lessonCue.textContent=autoPlay?'先听示范':'轮到你了'
+    const difficulty=match?.diff||save.selectedDiff
     const speed = match?.duel?1:Number(speedSelect.value)||1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
@@ -465,18 +513,18 @@
     }
     gameScreen.classList.toggle('blink',song.id==='blink')
     glideContacts.clear()
-    stage.startFilm(song.id,speed,save.autoPlay)
-    session = createSession(song, save.selectedDiff, {
-      offsetMs: save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
-      autoPlay: save.autoPlay,
+    stage.startFilm(song.id,speed,autoPlay)
+    session = createSession(song, difficulty, {
+      offsetMs: autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
+      autoPlay: autoPlay,
       touchMode,
-      judgeMode: save.judgeMode
+      judgeMode: match?.judge||save.judgeMode
     })
     try{
       beginPose(match?.permission)
-      session.state.duel=!!match
+      session.state.duel=!!match?.duel
       session.state.speed=speed
-      const started=await Audio.startSong(song,{speed,target:match?.target,chart:save.autoPlay?song.charts[save.selectedDiff]:null})
+      const started=await Audio.startSong(song,{speed,target:match?.target,chart:autoPlay?song.charts[save.selectedDiff]:null})
       if(!started||id!==request)return
     }catch{
       if(id===request){backToMenu();message('音乐未就绪，请再点一次开始。')}
@@ -486,13 +534,13 @@
       menuScreen.inert=pauseModal.inert=resultModal.inert=false
     }
     if(document.hidden){backToMenu();return}
-    session.state.offsetMs=save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed
+    session.state.offsetMs=autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed
     stage.reset()
-    partIndex = -1
+    partIndex = practice?song.sections.filter(x=>x.time<song.cueAt).length-1:-1
     updateMusic()
 
-    const diffLabel = DIFFS.find(d => d.id === save.selectedDiff).label+(song.dance?' · 齐舞':song.groove?' · 律动':'')
-    hudTitle.innerHTML = `${song.title}${save.autoPlay ? '<span class="auto-pill">自动观摩</span>' : ''}`
+    const diffLabel = DIFFS.find(d => d.id === difficulty).label+(song.dance?' · 齐舞':song.groove?' · 律动':'')
+    hudTitle.innerHTML = `${song.title}${autoPlay ? '<span class="auto-pill">自动观摩</span>' : ''}`
     hudSub.textContent = `${diffLabel} · ${song.bpm} BPM${speed < 1 ? ` · ${speed}×` : ''}`
 
     menuScreen.classList.add('hidden')
@@ -503,7 +551,7 @@
     updateHUD()
 
     btnPause.textContent=duel.playing()?'×':'Ⅱ'
-    btnPause.setAttribute('aria-label',duel.playing()?'退出对战':'暂停')
+    btnPause.setAttribute('aria-label',duel.playing()?'退出双人局':'暂停')
     phase = 'playing'
     lastFrameMs = performance.now()
     laneClock=createLaneClock()
@@ -539,7 +587,7 @@
     if(duel.playing()){
       duel.background()
       backToMenu()
-      if(!duel.guest)message('已退出对战，临时房间已关闭')
+      if(!duel.guest)message('已退出双人局，临时房间已关闭')
       return
     }
     phase = 'paused'
@@ -571,7 +619,7 @@
     $('resume-note').hidden=true
     pauseModal.classList.add('hidden')
     phase='playing'
-    session.state.offsetMs=save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*session.state.speed
+    session.state.offsetMs=session.state.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*session.state.speed
     laneClock=createLaneClock()
     stage.resumeFilm()
     lastFrameMs=performance.now()
@@ -721,7 +769,7 @@
   btnPlay.addEventListener('click', startGame)
   btnPause.addEventListener('click', pauseGame)
   $('btn-resume').addEventListener('click', resumeGame)
-  $('btn-restart').addEventListener('click', startGame)
+  $('btn-restart').addEventListener('click',()=>startGame(session?.state.song.practiceAt!=null?{lesson,demo:true}:null))
   $('btn-back-menu').addEventListener('click', backToMenu)
   $('btn-res-retry').addEventListener('click', startGame)
   $('btn-res-menu').addEventListener('click', backToMenu)
@@ -880,6 +928,20 @@
     if(session.canGlide(to,at))performStrike(to,'R',stamp,id,{x,y,threshold:swipeThreshold},at)
   }
   const pads=document.querySelectorAll('.pad-btn')
+  // A single scalable rim keeps the ring and the tacks crisp on tablets.
+  for(const pad of pads){
+    const rim=document.createElementNS('http://www.w3.org/2000/svg','svg')
+    rim.setAttribute('class','taiko-rim')
+    rim.setAttribute('viewBox','0 0 200 200')
+    rim.setAttribute('preserveAspectRatio','none')
+    rim.setAttribute('aria-hidden','true')
+    const tackCount=pad.dataset.color==='ding'?12:16
+    rim.innerHTML='<circle cx="100" cy="100" r="92" fill="none" stroke="#16172b" stroke-width="16"/>'+
+      '<circle cx="100" cy="100" r="98" fill="none" stroke="currentColor" stroke-width="3"/>'+
+      '<circle cx="100" cy="100" r="83" fill="none" stroke="currentColor" stroke-width="3"/>'+
+      Array.from({length:tackCount},(_,i)=>'<g transform="rotate('+i*360/tackCount+' 100 100)"><circle cx="100" cy="9.5" r="3.9" fill="#ba875c"/><circle cx="100" cy="8.5" r="3" fill="#ffe5aa"/></g>').join('')
+    pad.prepend(rim)
+  }
   const padByColor=Object.fromEntries(Array.from(pads,b=>[b.dataset.color,b]))
   const glideZones={}
   let swipeThreshold=14
@@ -900,7 +962,7 @@
   for(const btn of pads){
     const press=(e,id,point)=>{
       e.preventDefault()
-      if(point&&phase==='playing'&&!save.autoPlay&&btn.dataset.color!=='don')
+      if(point&&phase==='playing'&&!session.state.autoPlay&&btn.dataset.color!=='don')
         glideContacts.set(id,btn.dataset.color)
       const contact=point?{x:point.clientX,y:point.clientY,threshold:swipeThreshold}:null
       performStrike(btn.dataset.color,btn.dataset.side,e.timeStamp,id,contact)
@@ -994,17 +1056,18 @@
 
   const duel=window.createDuel({
     config:()=>({
+      track:window.BunsParts.code(SONGS.find(s=>s.id===save.selectedSong)),
       name:$('player-label').textContent.slice(0,10),diff:save.selectedDiff,judge:save.judgeMode,
       label:DIFFS.find(d=>d.id===save.selectedDiff).name+' · '+(save.judgeMode==='arcade'?'街机':'休闲')
     }),
-    warm:async()=>{
-      const allowed=save.sway&&!duel.guest?pose.permission():false
-      await Audio.warmDuel(getSong('sidestep'))
+    warm:async song=>{
+      const allowed=song.dance&&save.sway?pose.permission():false
+      await Audio.warmDuel(song)
       return await allowed
     },
     play:(options,target,permission)=>{
-      save.selectedDiff=options.diff;save.judgeMode=options.judge;save.autoPlay=false
-      startGame({duel:true,target,permission})
+      save.autoPlay=false
+      startGame({...options,duel:true,target,permission})
     },
     onExit:()=>{Audio.stopSong();renderMenu()}
   })
@@ -1038,9 +1101,5 @@
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)
-  if(duel.guest){
-    save.selectedSong='sidestep';save.autoPlay=false
-    selectLibrary(true)
-    duel.open()
-  }else club.checkLink()
+  club.checkLink()
 })()

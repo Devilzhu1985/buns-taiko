@@ -31,6 +31,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.PermissionRequest;
 import android.widget.Toast;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
@@ -56,11 +58,29 @@ public class MainActivity extends Activity {
     private boolean amplitudeControl;
     private SensorManager sensors;
     private LanRoom room;
+    private LanRoom.Partner partner;
+    private final java.util.concurrent.ExecutorService joinWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private PermissionRequest camera;
+    private boolean cameraOrigin(PermissionRequest req){
+        return HOME.equals(game.getUrl()) && "https://appassets.androidplatform.net".equals(
+            req.getOrigin().toString().replaceAll("/$","")) &&
+            req.getResources().length==1 && PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(req.getResources()[0]);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants){
+        super.onRequestPermissionsResult(code,names,grants);
+        if(code!=24||camera==null)return;
+        PermissionRequest req=camera;camera=null;
+        if(grants.length==1 && grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED && cameraOrigin(req))
+            req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        else req.deny();
+    }
     private int roomGeneration;
     private void stopRoom(){
         roomGeneration++;
         if(game!=null)game.setKeepScreenOn(false);
         if(room!=null)room.close();
+        if(partner!=null)partner.close();
+        partner=null;
         room=null;
     }
     private long lastPose, lastMove;
@@ -175,6 +195,18 @@ public class MainActivity extends Activity {
         prefs.setAllowFileAccess(false);
         prefs.setSupportZoom(false);
         prefs.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        game.setWebChromeClient(new WebChromeClient(){
+            @Override public void onPermissionRequest(PermissionRequest req){
+                if(camera!=null||!cameraOrigin(req)){req.deny();return;}
+                if(checkSelfPermission(android.Manifest.permission.CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                else{
+                    camera=req;
+                    requestPermissions(new String[]{android.Manifest.permission.CAMERA},24);
+                }
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest req){if(camera==req)camera=null;}
+        });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(game, "BunsRoom",
                 Collections.singleton("https://appassets.androidplatform.net"),
@@ -190,17 +222,35 @@ public class MainActivity extends Activity {
                             try{
                                 java.util.List<java.net.InetAddress> ips=LanRoom.networks();
                                 int pick=Integer.parseInt(msg.substring(5))%ips.size();
-                                LanRoom created=new LanRoom(ips.get(pick),name->getAssets().open(name));
+                                LanRoom created=new LanRoom(ips.get(pick));
                                 runOnUiThread(()->{
                                     if(roomGeneration!=generation){created.close();return;}
                                     room=created;
                                     game.setKeepScreenOn(true);
-                                    reply.postMessage("{\"url\":"+JSONObject.quote(room.url())+",\"count\":"+ips.size()+"}");
+                                    reply.postMessage("{\"code\":"+JSONObject.quote(room.code())+",\"count\":"+ips.size()+"}");
                                 });
                             }catch(Exception error){
                                 runOnUiThread(()->{if(roomGeneration==generation)reply.postMessage("{\"error\":true}");});
                             }
                         },"SideStep-Bind").start();
+                    }else if(msg.startsWith("join:")){
+                        stopRoom();
+                        try{
+                            partner=new LanRoom.Partner(msg.substring(5));
+                            game.setKeepScreenOn(true);
+                            reply.postMessage("{\"joined\":true}");
+                        }catch(Exception e){reply.postMessage("{\"error\":true}");}
+                    }else if(msg.startsWith("sync:")&&partner!=null){
+                        int generation=roomGeneration;
+                        LanRoom.Partner client=partner;
+                        joinWorker.execute(()->{
+                            try{
+                                String data=client.sync(msg.substring(5));
+                                runOnUiThread(()->{if(generation==roomGeneration)reply.postMessage(data);});
+                            }catch(Exception e){
+                                runOnUiThread(()->{if(generation==roomGeneration)reply.postMessage("{\"retry\":true}");});
+                            }
+                        });
                     }else if(msg.startsWith("sync:")){
                         try{reply.postMessage(room.host(msg.substring(5)));}
                         catch(Exception e){reply.postMessage("{\"closed\":true}");}
@@ -287,6 +337,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         stopRoom();
+        joinWorker.shutdownNow();camera=null;
         updater.close();
         super.onDestroy();
     }

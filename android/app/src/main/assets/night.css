@@ -1,0 +1,159 @@
+/* Indigo canvas, warm lantern light and legible paper-white type. */
+:root{--night:#12182b;--shell:#1d263f;--sand:#ffe3ac;--fog:#bdc9df;--amber:#ffc269;--paper:#fff8ea}
+.menu-screen{background:var(--night);color:#fff6e9}
+.cover{background-position:50% 39%}
+.cover:after{background:linear-gradient(180deg,#080c1b33 0%,transparent 38%,#0d142773 70%,var(--night) 100%)}
+.cover h1{bottom:9%;text-shadow:none;filter:drop-shadow(0 4px 3px #101628aa)}
+.cover h1 small{display:none}
+.player-links{box-shadow:none;border:1px solid #ffffff38;background:#0b1226e8;padding:2px}
+.player-links #btn-ranking{background:none;color:#ffe0a4}
+.player-links #btn-ranking svg{width:18px}
+.menu-screen .deck{border:0;grid-template-rows:auto minmax(0,1fr) auto auto auto auto;gap:clamp(7px,1.05dvh,14px);background:var(--night);padding-inline:clamp(14px,3.7vw,42px);padding-bottom:max(15px,calc(env(safe-area-inset-bottom) + 8px));padding-top:12px}
+.menu-screen .deck:before,.deck .foot,.deck .artwork b,.deck .song-card:before{display:none}
+.deck .menu-header{justify-content:space-between;gap:6px;padding-bottom:4px;border-bottom:1px solid #a9bcde22}
+.deck .menu-header button,.deck .menu-header #btn-android{color:#dbe6fa;background:none;box-shadow:none;border:0;border-radius:10px;font-size:14px;font-weight:700;padding:4px 7px;justify-content:center;min-width:38px;min-height:40px;white-space:nowrap}
+.deck .menu-header #btn-library{background:#303a54;color:var(--sand);margin-right:auto;padding:5px 12px}
+.deck .menu-header #btn-library svg{display:inline}
+.deck .menu-header button svg{width:19px;height:19px}
+.deck .menu-header #btn-android span{display:inline}
+.deck .song-grid,.deck .song-grid.expanded{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-auto-rows:clamp(74px,9.5dvh,102px);align-content:start;gap:4px;overflow:hidden auto;touch-action:pan-y;overscroll-behavior:contain;padding:0 2px 2px;scrollbar-width:none;scroll-padding-block:3px}
+.deck .song-grid::-webkit-scrollbar{display:none}
+.deck .song-card,.deck .song-card:hover{background:transparent;box-shadow:none;transform:none;border:1.5px solid transparent;border-radius:16px}
+.deck .song-card.selected{border-color:#ffc671;background:linear-gradient(106deg,#41313b 0%,#312c3b 45%,#28283b)}
+.deck .song-card:not(.selected){border-bottom-color:#afc8ea16;border-radius:0}
+.deck .song-main{padding-left:7px;gap:clamp(10px,2.6vw,17px);overflow:hidden;touch-action:pan-y}
+.deck .song-info{flex:1;flex-direction:column;align-items:stretch;gap:5px;padding-right:4px}
+.deck .song-title{font-size:clamp(18px,2.28dvh,24px);font-weight:780;letter-spacing:.015em;color:#f6f4ef;line-height:1.21;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.deck .selected .song-title{color:var(--sand)}
+.deck .song-meta,.deck .song-meta b{font-size:clamp(13px,1.58dvh,16px);font-weight:530;color:var(--fog);overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.deck .record{position:static;line-height:1.05;color:#92d8c6;display:block;font-size:12px}
+.deck .artwork{height:80%;flex:0 0 auto;aspect-ratio:1.07;clip-path:none;border-radius:11px;box-shadow:inset 0 0 0 1px #e2e6ff26}
+.deck .artwork .rating{left:0;bottom:0;width:100%;max-width:none;background:linear-gradient(transparent,#08102b 54%);box-shadow:none;border-radius:0;height:34%;aspect-ratio:auto}
+.deck .rating svg{inset:auto 6% 10%;width:88%;height:auto;fill:#5c6a81}
+.deck .rating span svg{fill:#ffcc67}
+.deck .preview{flex:none;width:42px;height:42px;background:#29334d;color:#f6e9d3;border:0;margin:0 10px 0 0;font-size:12px}
+.deck .selected .preview{background:#ffc675;color:#30243a}
+.deck .preview.on i{border-radius:0;width:12px;height:14px;border-inline:4px solid;background:none}
+.deck .options{gap:7px;justify-content:space-between;min-width:0;padding-top:5px;border-top:1px solid #919dc22e}
+.deck .options button,.deck .options select,.deck #sway-switch,.deck #btn-duel{background:#202a43;color:#e3e8f2;min-height:38px;box-shadow:none;border:1px solid #35415d;font-size:14px;font-weight:650;white-space:nowrap;padding:6px 11px;border-radius:11px}
+.deck .options strong{font-size:17px;font-weight:700;letter-spacing:.04em;color:#d6def2}
+.deck #btn-duel{display:inline-flex;gap:6px;align-items:center;color:#90ecda;background:#17333e;border-color:#29505a}
+.deck #sway-switch[aria-pressed=true],.deck #btn-auto.active{background:#214042;color:#95f3d5;border-color:#42756e}
+.deck .options button:before{display:none}
+.deck .diff-group{gap:8px}
+.deck .diff-btn{color:#e5e7f4;background:#212b45;border:1px solid #394560;box-shadow:none;font-size:clamp(15px,1.94dvh,21px);font-weight:750;min-height:clamp(56px,7.45dvh,76px);border-radius:13px}
+.deck .diff-btn small{font:600 clamp(12px,1.5dvh,15px)/1.2 system-ui;opacity:.83}
+.deck .diff-btn.active{background:#ffcb80;color:#281d28;border-color:#ffe4af}
+#lesson{font-size:clamp(13px,1.65dvh,16px);color:var(--fog);letter-spacing:.03em;text-align:center;line-height:1.45;font-weight:520}
+.deck .launch{background:linear-gradient(120deg,#fb6b4f,#e54042);color:white;text-shadow:0 1px 2px #702e23a6;box-shadow:inset 0 1px #ffffff47,0 4px #913133;border:none;border-radius:17px;letter-spacing:.06em;font-size:clamp(20px,2.64dvh,26px);height:clamp(50px,7dvh,73px);margin:0}
+.deck .launch:after{content:"";width:.43em;height:.43em;border:solid #fff5db;border-width:3px 3px 0 0;transform:rotate(45deg);right:7%;top:40%}
+.deck .launch:active{transform:translateY(2px);box-shadow:0 2px #913133}
+#notice{background:#323d59;color:#fff5d9;border:1px solid #556179;font-weight:650}
+@media(orientation:portrait){
+ .menu-screen{grid-template-rows:24% 76%;grid-template-columns:1fr}
+ .menu-screen .deck{padding-top:0}
+ .cover h1{left:5%;bottom:7%;transform:rotate(-4deg) skew(-5deg);font-size:min(9.8vw,5.2dvh)}
+ .cover .player-links{top:auto;right:4%;left:auto;bottom:5%;gap:0}
+ .cover .player-links button{min-height:37px;padding:3px 8px;font-size:13px}
+ .cover .player-links #player-label{display:none}
+ .cover .player-links .mochi{--size:27px}
+}
+@media(orientation:portrait) and (min-width:650px){
+ .menu-screen{grid-template-rows:27% 73%}
+ .cover .player-links #player-label{display:block}
+ .cover .player-links button{min-height:45px;font-size:16px;padding:5px 15px}
+ .menu-screen .deck{padding-inline:6vw}
+}
+@media(max-width:420px){
+ .deck .menu-header button,.deck .menu-header #btn-android{padding-inline:5px;min-width:36px}
+ .deck .menu-header #btn-library{padding-inline:9px}
+ .deck .options button,.deck .options select,.deck #sway-switch,.deck #btn-duel{padding-inline:7px;font-size:13px}
+ .deck .diff-btn{font-size:14px}
+}
+@media(max-width:365px){
+ .deck .menu-header #btn-library svg,.deck .options strong,.deck #btn-duel svg{display:none}
+ .deck .menu-header{gap:2px}
+ .deck .preview{width:38px;height:38px;margin-right:5px}
+ .deck .song-meta,.deck .song-meta b{font-size:12px}
+ .deck .song-main{gap:7px;padding-left:4px}
+ .deck .artwork{height:75%}
+ .deck .menu-header #btn-android span{font-size:12px}
+ .deck .options button,.deck .options select,.deck #sway-switch,.deck #btn-duel{padding-inline:5px;font-size:12px}
+ .deck .diff-btn{font-size:13px}.deck .diff-group{gap:4px}
+}
+@media(max-height:710px) and (orientation:portrait){
+ .menu-screen{grid-template-rows:20% 80%}
+ .menu-screen .deck{gap:6px}
+ .deck .song-grid,.deck .song-grid.expanded{grid-auto-rows:70px}
+}
+@media(orientation:landscape){
+ .menu-screen{grid-template-columns:1fr min(60%,735px)}
+ .menu-screen .deck{padding-inline:clamp(15px,2.7vw,39px) max(2.7vw,env(safe-area-inset-right))}
+ .cover h1{font-size:min(8.2vw,10dvh)}
+ .cover .player-links{top:max(4%,env(safe-area-inset-top));left:max(4%,env(safe-area-inset-left));right:auto;bottom:auto}
+}
+@media(orientation:landscape) and (max-height:540px){
+ .menu-screen{grid-template-columns:1fr min(67%,510px)}
+ .menu-screen .deck{gap:4px;padding:5px max(12px,env(safe-area-inset-right)) 10px 12px}
+ .deck .menu-header{gap:3px;padding:0}
+ .deck .menu-header button,.deck .menu-header #btn-android,.deck .options button,.deck .options select,.deck #btn-duel,.deck #sway-switch{min-height:31px;padding:3px 7px;font-size:13px}
+ .deck .menu-header #btn-settings span,.deck .menu-header #btn-share span{display:none}
+ .deck .diff-btn{min-height:39px;font-size:14px}
+ .deck .launch{height:38px;font-size:17px}
+ .deck .song-grid,.deck .song-grid.expanded{grid-auto-rows:62px}
+ .deck .song-title{font-size:16px}.deck .song-info{gap:1px}
+ .deck .options{padding-top:3px}
+ .deck .artwork{height:89%}
+ #lesson{font-size:12px}
+}
+@media(max-height:370px){#lesson{display:none}.deck .launch{grid-row:5}}
+/* Lacquer rims with brass tacks. The touch targets stay still. */
+.game-screen:not(.blink) .drum-dock{background:radial-gradient(ellipse at 50% 120%,#2a3454 0%,#161c31 62%,#14162c 98%)}
+.game-screen:not(.blink):not(.river) .drum-dock{background-image:radial-gradient(ellipse at 50% 130%,#293451,#14162c 75%)}
+.drum-shell .don{--skinLight:#ff7558;--skin:#e94736;--low:#95202c;--cord:#ffbc88;--depth:#681b29}
+.drum-shell .ka{--skinLight:#59cef4;--skin:#138dcf;--low:#244f9a;--cord:#a1eaff;--depth:#172e57}
+.drum-shell .ding{--skinLight:#ffe08a;--skin:#ffb62d;--low:#d57819;--cord:#ffe6ac;--depth:#6d421f}
+.game-screen .drum-shell .pad-btn:active{transform:none}
+.game-screen:not(.blink):not(.river) .drum-shell .pad-btn{
+ background:radial-gradient(ellipse at 48% 37%,var(--skinLight) 0,var(--skin) 47%,var(--low) 79%,var(--low));
+ border:0;box-shadow:0 5px 0 var(--depth),0 7px 0 #090e22,0 11px 13px #070e225e;
+ text-shadow:0 2px 0 var(--low),0 3px 8px #080c244d;color:#ffffef;line-height:1;gap:0
+}
+.game-screen:not(.blink):not(.river) .drum-shell .pad-btn:before{inset:14%;border:1.5px solid #fffdd955;background:linear-gradient(165deg,#fff3,transparent 50%);box-shadow:inset 0 2px 5px #2f172538}
+.taiko-rim{position:absolute;inset:0;height:100%;width:100%;pointer-events:none;color:var(--cord)}
+.blink .taiko-rim,.river .taiko-rim{display:none}
+.game-screen:not(.blink):not(.river) .drum-shell .pad-btn.ding{color:#532b19;text-shadow:0 1px 1px #fff4c4}
+.game-screen:not(.blink):not(.river) .pad-name{display:none}
+.game-screen:not(.blink):not(.river) .pad-label{position:relative;font-family:"STKaiti","KaiTi","Noto Serif SC","Songti SC",serif;font-weight:900;letter-spacing:0}
+.game-screen:not(.blink):not(.river) .drum-shell .pad-btn.charging{outline:3px solid var(--gold);transform:none;filter:none}
+.drum-shell .pad-key{position:absolute;bottom:16%;font-size:11px;line-height:1.1;background:none;color:white;text-shadow:0 1px 3px #182039}
+@media(hover:none),(pointer:coarse){.drum-shell .pad-key{display:none}}
+.game-screen:not(.blink) .hud-bar{color:#f7f3ee;border:0;background:#141b30}
+.game-screen:not(.blink) .hud-song-sub,.game-screen:not(.blink) .hud-acc-val{font-size:clamp(13px,1.6dvh,18px);font-weight:650;color:#ced8ea;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.game-screen:not(.blink) .hud-score-val{font-size:clamp(21px,2.9dvh,33px);color:var(--sand)}
+.game-screen:not(.blink) .soul-track{height:8px;border:0;background:#36415d}
+.game-screen:not(.blink) .soul-fill{background:linear-gradient(90deg,#ed6e55,#ffc965)}
+.game-screen:not(.blink) .soul-fill.cleared{background:linear-gradient(90deg,#49b5b7,#91e6c7)}
+.game-screen:not(.blink) .soul-labels{font-size:13px;color:#cad4e5}
+.game-screen:not(.blink) #btn-pause{background:#26344f;border:1px solid #425372;box-shadow:none;color:#ffe5b1}
+.game-screen:not(.blink) #progress{height:2px;background:#eeab63}
+.modal-backdrop{background:#060c20c4}
+.modal-card{border:0;box-shadow:0 12px 45px #040c2290;animation-duration:.16s}
+.modal-card .btn-secondary,.modal-card .play-btn{border:0;box-shadow:none}
+.modal-card .btn-secondary{background:#ece6d8}
+.modal-card .play-btn{background:#d94334;text-shadow:none}
+.modal-card p,.modal-card .small{font-size:14px}
+/* Keep the MV compositor independent from the beat canvas and the three pads. */
+.blink.mv-lite .mv-reel video{mask-image:none;-webkit-mask-image:none;transform:translateZ(0)}
+.blink.mv-lite #stage,.blink.mv-lite .pad-impact{will-change:transform}
+.blink.mv-lite .stage-area:before{background:linear-gradient(#071021aa,#081122bc)}
+.blink.mv-lite .drum-shell .pad-btn{background-color:#0a11246b}
+.blink.mv-lite .soul-fill{transition:none}
+.blink.mv-lite .hud-bar{contain:layout paint}
+.blink.mv-lite .pad-btn,.blink.mv-lite .pad-btn:active{transform:none;filter:none}
+.game-screen .hud-score-val{font-variant-numeric:tabular-nums}
+#lesson-cue{z-index:4;position:absolute;top:5%;left:50%;transform:translateX(-50%);pointer-events:none;background:#10182dec;border:1px solid currentColor;color:#ffe5ab;border-radius:22px;padding:7px 18px;font-weight:850;font-size:clamp(15px,2.5vh,22px);white-space:nowrap}
+#lesson-cue[data-turn=you]{color:#89ffe0}
+#result-modal #btn-practice{color:#ffdfa2;background:#202b45;font-size:16px;min-height:46px}
+#result-modal [hidden],#lesson-cue[hidden]{display:none!important}
+#result-modal .modal-card{overscroll-behavior:contain}

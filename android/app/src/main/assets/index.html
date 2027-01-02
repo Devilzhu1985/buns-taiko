@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./players.css">
   <link rel="stylesheet" href="./duel.css">
+  <link rel="stylesheet" href="./night.css">
 </head>
 <body>
   <section id="menu-screen" class="menu-screen">
@@ -30,13 +31,14 @@
       <div id="song-grid" class="song-grid"></div>
       <div class="options"><strong id="difficulty-caption">难度</strong>
         <button id="sway-switch" hidden aria-pressed="true">体感开</button>
-        <button id="btn-duel" type="button" hidden>双人局</button>
+        <button id="btn-duel" type="button"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="7" r="3.2"/><path d="M2 20v-2a6 6 0 0 1 12 0v2M15 4a3.3 3.3 0 0 1 0 6.5M17 13a6 6 0 0 1 5 6"/></svg>双人</button>
         <select id="speed-select" aria-label="演奏倍速"><option value="1">常速 1×</option><option value="0.75">慢速 0.75×</option></select>
         <button id="btn-auto" type="button">自动观摩</button>
       </div>
       <div id="diff-group" class="diff-group"></div>
+      <div id="lesson" aria-live="polite"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.23.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">蓝金可来回滑 · 金圈大包短划</span></div>
+      <div class="foot"><span>v1.24.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">蓝金可来回滑 · 金圈大包短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -71,7 +73,7 @@
       </div>
     </header>
 
-    <div class="stage-area"><div id="progress"></div>
+    <div class="stage-area"><div id="progress"></div><div id="lesson-cue" hidden></div>
       <canvas id="stage"></canvas>
       <div id="lean-prompt" role="status" hidden>
         <span id="swing-text"></span><b id="swing-total"></b>
@@ -175,7 +177,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>游戏设置 · v1.23.0</h2>
+      <h2>游戏设置 · v1.24.0</h2>
       <div class="setting-row">
         <label for="opt-groove">三首律动曲</label>
         <select id="opt-groove" title="Side Step、蓝色车票、我来撞钟">
@@ -276,6 +278,7 @@
         <div class="result-stat"><span>连打 / 大包爆开</span><strong id="res-roll">0</strong></div>
       </div>
       <div class="modal-actions">
+        <button id="btn-practice" hidden class="btn-secondary" type="button"></button>
         <button id="btn-res-retry" class="play-btn" type="button">再来一局</button>
         <button id="res-ranking" class="btn-secondary">查看好友榜</button>
         <button id="btn-res-menu" class="btn-secondary" type="button">返回选歌</button>
@@ -305,9 +308,19 @@
 
   <div id="room-panel" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="room-title">
     <div class="modal-card">
-      <div class="room-kicker">SIDE STEP　/　双人局</div>
+      <div class="room-kicker">BUNS　/　LOCAL LIVE</div>
       <h2 id="room-title">同屏外的对手</h2>
       <p id="room-details"></p>
+      <div id="room-modes">
+        <button id="room-coop" aria-pressed="true">双人合奏</button>
+        <button id="room-vs" aria-pressed="false">同谱对战</button>
+      </div>
+      <div id="room-roles"></div>
+      <div id="room-camera" hidden>
+        <div class="scan-frame"><video muted autoplay playsinline></video></div>
+        <p id="scan-status" role="status"></p>
+        <button id="cancel-scan" class="btn-secondary">取消扫码</button>
+      </div>
       <div id="room-invite" hidden>
         <canvas id="room-qr" aria-label="同一局域网扫码加入"></canvas>
         <small id="room-ip"></small>
@@ -315,11 +328,14 @@
       </div>
       <p id="room-info" role="status"></p>
       <div id="room-players" hidden>
-        <span id="room-me"></span><strong>VS</strong><span id="room-them"></span>
+        <span id="room-me"></span><strong id="room-mark">＋</strong><span id="room-them"></span>
       </div>
-      <label id="room-entry" hidden>你的昵称 <input id="room-name" autocomplete="off" maxlength="10" value="访客"></label>
       <p id="room-privacy">双方共享昵称和本局成绩。仅在可信 Wi-Fi 或热点使用，离开房间即断开。</p>
-      <button class="play-btn" id="room-ready">准备</button>
+      <div id="room-actions">
+        <button class="play-btn" id="room-ready">建立房间</button>
+        <button class="btn-secondary" id="room-scan">扫码加入</button>
+      </div>
+      <button class="btn-secondary" id="room-cross">和 iPhone 或 iPad 互扫建房</button>
       <button class="btn-secondary" id="room-exit">离开房间</button>
     </div>
   </div>
@@ -329,6 +345,8 @@
   <script src="./suno/voices.js"></script>
   <script src="./suno/blink.js"></script>
   <script src="./grooves.js"></script>
+  <script src="./progression.js"></script>
+  <script src="./arrangements.js"></script>
   <script src="./engine.js"></script>
   <script src="./audio.js"></script>
   <script src="./river.js"></script>
@@ -337,6 +355,8 @@
   <script src="./players.js"></script>
   <script src="./sway.js"></script>
   <script src="./qr.js"></script>
+  <script src="./jsQR.js"></script>
+  <script src="./pair.js"></script>
   <script src="./duel.js"></script>
   <script src="./app.js"></script>
 </body>

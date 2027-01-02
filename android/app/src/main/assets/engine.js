@@ -89,6 +89,31 @@
     }
   }
 
+  // Find two adjacent measures with the largest concentration of broken
+  // combos. Keep the recorded grid absolute, including rubato and pickups.
+  function lessonFor(s){
+    const song=s.song, grid=song.grid
+    const bars=new Map()
+    for(const n of s.notes){
+      const loss=n.missed?5:n.judgment==='good'?1:0
+      if(!loss)continue
+      const b=Math.floor(n.beat/8)
+      for(const k of [b,b-1])if(k>=0&&grid[8*k+15]!=null)
+        bars.set(k,(bars.get(k)||0)+loss)
+    }
+    if(!bars.size)return null
+    const notes=song.charts[s.diffId]
+    let start,score=-1,line
+    for(const [bar,loss] of bars){
+      const group=notes.filter(n=>n.beat>=bar*8&&n.beat<bar*8+16)
+      const value=loss+Math.min(.9,group.length*.04)
+      if(value>score){score=value;line=group;start=bar*8}
+    }
+    const at=grid[start],last=line.at(-1)
+    const end=Math.max(last.endTime||last.time,grid[start+16]??song.durationMs)
+    return {...song,dance:null,recordingMs:song.durationMs,charts:{[s.diffId]:line},practiceAt:at,
+      cueAt:at-Math.max(1700,song.beatMs*3),durationMs:Math.max(end+160,last.time+650)}
+  }
   function createSession(song, diffId = 'easy', options = {}) {
     const judgeMode = options.judgeMode === 'arcade' ? 'arcade' : 'relaxed'
     const preset = JUDGMENTS[judgeMode]
@@ -186,6 +211,10 @@
         state.cleanRun=great?state.cleanRun+1:0
         state.slips=0
         if(great)state.cautionUntil=-1
+        if(wrong){
+          state.caution=({don:'要敲红鼓',ka:'要敲蓝鼓',ding:'要敲金鼓'})[noteColor(note.type)]
+          state.cautionUntil=time+Math.min(950,song.beatMs*1.6)
+        }
         // Compensate for the number of taps per phrase on each difficulty.
         const step={easy:.051,normal:.037,hard:.027,master:.023}[diffId]
         const change=great ? 1+Math.min(6,state.cleanRun)*.045 : wrong?-.14:.32
@@ -332,7 +361,7 @@
       }
       const wantColor = noteColor(candidate.type)
       if (wantColor !== color) {
-        if (!candidate.holdMs && anyColorEasy) {
+        if (!candidate.holdMs && anyColorEasy && absD<=goodMs) {
           // Beginner-friendly relaxed Easy: downgrade wrong drum color to Good instead of breaking combo
           return applyJudge(candidate, 'good', bestDelta, rawSongMs, false, true)
         }
@@ -453,7 +482,7 @@
     noteColor,
     isGogo,
     calcGrade,
-    createLaneClock,
+    createLaneClock,lessonFor,
     createSession
   }
 })

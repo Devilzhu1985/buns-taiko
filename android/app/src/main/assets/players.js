@@ -16,7 +16,8 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
   let origin,under,editing=false,face=0,pending
   const visible=()=>!modal.classList.contains('hidden')
   const say=msg=>{$('club-status').textContent=msg}
-  const key=()=>[song.value,diff.value,judge.value].join(':')
+  const boardKey=(track,d,m)=>'ladder1:'+[track,d,m].join(':')
+  const key=()=>boardKey(song.value,diff.value,judge.value)
   const clean=v=>Array.from(String(v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('')
   const el=(tag,text,cls)=>{
     const n=document.createElement(tag)
@@ -169,7 +170,7 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
   modal.onclick=e=>{if(e.target===modal)close()}
   function record(summary,speed){
     const me=active()
-    const k=[selected(),summary.diffId,summary.judgeMode].join(':')
+    const k=boardKey(selected(),summary.diffId,summary.judgeMode)
     const stat={score:summary.score,accuracy:summary.accuracy,combo:summary.maxCombo}
     if(speed!==1||!stat.score)return
     if(!me.bests[k]||compare(stat,me.bests[k])<0){me.bests[k]=stat;persist()}
@@ -180,7 +181,7 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
   const link='https://devilzhu1985.github.io/buns-taiko/ios/#bt1='
   function pack(){
     const p=active(),r=p.bests[key()]
-    const data=[p.id,p.name,p.face,song.value,diff.value,judge.value,r.score,r.accuracy,r.combo]
+    const data=[p.id,p.name,p.face,song.value,diff.value,judge.value,r.score,r.accuracy,r.combo,24]
     const bytes=new TextEncoder().encode(JSON.stringify(data))
     return link+btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
   }
@@ -190,7 +191,8 @@ window.createPlayers=function({save,persist,renderMenu,stopPreview,challenge,tra
     if(!part)throw Error()
     const bytes=atob(part[1].replace(/-/g,'+').replace(/_/g,'/'))
     const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bytes,c=>c.charCodeAt(0))))
-    if(!Array.isArray(data)||data.length!==9)throw Error()
+    if(!Array.isArray(data)||![9,10].includes(data.length))throw Error()
+    if(data[9]!==24)throw Error('old-score')
     const [id,name,face,track,d,m,score,accuracy,combo]=data
     if(typeof id!=='string'||!/^[0-9a-f]{16}$/.test(id)||typeof name!=='string'||!name||name!==clean(name))throw Error()
     if(typeof track==='string'&&/^(?:(classic|short)[67]:|short(?:[89]|10):sidestep$)/.test(track))throw Error('old-score')

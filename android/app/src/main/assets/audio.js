@@ -155,12 +155,39 @@
   // Each lossless strip has ten one-shots separated by 10 ms of silence.
   // Slice once after decode (including iOS sample-rate conversion), never on a hit.
   const slots={d:560,d2:300,w:390,w2:235,X:560,Y:630,D:990,Dt:860,W:520,Wt:580}
+  const kitCache=new WeakMap()
+  // A phone speaker loses much of the 60–115 Hz fundamental. Bring out the
+  // existing skin transient and upper partials before play. No lookahead or
+  // compressor latency in either the touch path or the demonstration.
+  function voiceDrum(buffer,attack,key,kit){
+    const sr=buffer.sampleRate
+    const big=key==='D'||key==='Dt'
+    const amount=kit==='mouth'?0:kit==='felt'?.29:kit==='procession'?.23:.38
+    const mix=amount*(big?1.16:key==='d2'?.71:1)
+    const a=1-Math.exp(-2*Math.PI*154/sr)
+    for(let ch=0;ch<buffer.numberOfChannels;ch++){
+      const signal=buffer.getChannelData(ch),head=attack.getChannelData(ch%attack.numberOfChannels)
+      let bass=0,low=0
+      for(let i=0;i<signal.length;i++){
+        const v=signal[i]
+        bass+=a*(v-bass)
+        const stick=head[i]||0
+        low+=a*(stick-low)
+        const tap=i<sr*.105?(stick-low)*(1-i/(sr*.105))**2:0
+        const body=v+(v-bass)*.32+(.62*bass-.83*bass*bass*bass)*(big?.65:.42)
+        const x=body*(big?1.02:1.18)+mix*tap
+        const z=Math.abs(x)
+        signal[i]=z<.65?x:Math.sign(x)*(.65+.325*Math.tanh((z-.65)/.325))
+      }
+    }
+  }
   async function prepareKit(song){
     if(song.drumKit==='river'){
       await prepareRiver()
       return riverBank
     }
-    const strip=await decode(url('drums-'+song.drumKit))
+    const [strip,attack]=await Promise.all([decode(url('drums-'+song.drumKit)),decode(url('don'))])
+    if(kitCache.has(strip))return kitCache.get(strip)
     const bank={}
     let ms=0
     for(const [key,duration] of Object.entries(slots)){
@@ -171,15 +198,27 @@
       for(let ch=0;ch<strip.numberOfChannels;ch++){
         voice.getChannelData(ch).set(strip.getChannelData(ch).subarray(from,to))
       }
+      if(['d','d2','D','Dt'].includes(key))voiceDrum(voice,attack,key,song.drumKit)
       bank[key]=voice
       ms+=duration+10
     }
+    kitCache.set(strip,bank)
     return bank
   }
   function sound(symbol,n,when,volume=1){
     const s=current
     if(!s?.bank||s.paused)return
     const bank=s.bank, fx=s.fx, river=s.song.drumKit==='river'
+    // The low player carries the groove. The response uses a separate
+    // sample bank, shorter articulations and a brighter attack.
+    if(s.song.partRole==='base'&&symbol==='q'){
+      one(bank.w2,when,1.14,.71*volume,fx)
+      return
+    }
+    if(s.song.partRole==='answer'&&!river&&(symbol==='d'||symbol==='w')){
+      one(bank[symbol+'2'],when,symbol==='d'?1.12:1.055,(n?.velocity??90)/100*volume,fx)
+      return
+    }
     // Preserve the original yellow pad, even in a chord. Only the river uses guqin.
     if(symbol==='q'){
       if(river){
@@ -223,7 +262,8 @@
     const shift=(n?.tune||0)*(symbol==='w'?.5:1)
     const color=single?[1,.987,1.009,.995][(n?.id||0)%4]:1
     const volumeTrim=single&&velocity<.79?1.10:1
-    one(bank[key],when,2**(shift/12)*color,gain*volumeTrim,fx)
+    const weight=symbol==='d'?1.135:symbol==='D'?1.105:symbol==='Dt'?1.04:1
+    one(bank[key],when,2**(shift/12)*color,gain*volumeTrim*weight,fx)
   }
   const voiceOf=type=>({don:'d',ka:'w',ding:'q',bigDon:'D',bigKa:'W'})[type]
   function accent(n,at,first,scale=1){
@@ -327,7 +367,7 @@
   async function warmDuel(song){
     activateOutput()
     unlock()
-    await Promise.all([prepare(),decode(song.audioUrl),prepareKit(song),detectRoute()])
+    await Promise.all([prepare(),decode(song.audioUrl),song.coreUrl&&decode(song.coreUrl),prepareKit(song),detectRoute()])
     if(!await running())throw Error('audio')
   }
   // Estimate the sample actually leaving the device. Never advance through a suspended context.
@@ -404,6 +444,14 @@
     s.paused=false
     const bus=target=>{const node=ctx.createGain();node.connect(target);return node}
     s.group=bus(music)
+    if(s.song.soloBacking)s.group.gain.value=0
+    if(s.song.practiceAt!=null){
+      const end=s.zero+s.song.durationMs/1000/s.speed
+      s.group.gain.setValueAtTime(0,now)
+      s.group.gain.linearRampToValueAtTime(1,Math.min(now+.12,end))
+      s.group.gain.setValueAtTime(1,Math.max(now,end-.14))
+      s.group.gain.linearRampToValueAtTime(0,end)
+    }
     s.fx=bus(drums)
     if(route.wireless&&!s.chart&&!s.preview)s.fx.gain.value=wirelessHits==='mute'?0:wirelessHits==='soft'?.31:1
     s.string=null
@@ -463,17 +511,17 @@
     if(rhythm?.numberOfChannels===1 && rhythm.duration-buffer.duration>.012 &&
        ['candy','neon','forest','odaiko'].includes(song.id)){
       const sourceRate=44100,delay=1105
-      const framed=Math.ceil((Math.round(song.durationMs*sourceRate/1000)+delay)/1152)*1152/sourceRate
+      const framed=Math.ceil((Math.round((song.recordingMs??song.durationMs)*sourceRate/1000)+delay)/1152)*1152/sourceRate
       if(Math.abs(rhythm.duration-framed)<.001)coreDelay=delay/sourceRate
     }
-    if(Math.abs(buffer.duration-song.durationMs/1000)>.065 ||
+    if(Math.abs(buffer.duration-(song.recordingMs??song.durationMs)/1000)>.065 ||
        (rhythm&&!coreDelay&&Math.abs(rhythm.duration-buffer.duration)>.012))throw new Error('mismatched stems')
     if(ctx.state!=='running'){
       await running()
       if(serial!==take)return false
       if(ctx.state!=='running')throw new Error('suspended')
     }
-    current={song,bank,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):-(song.leadMs||0),entire:from!==null}
+    current={song,bank,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):(song.cueAt??-(song.leadMs||0)),entire:from!==null}
     run(current,target)
     return true
   }
@@ -507,5 +555,8 @@
     for(let i=0;i<16;i++)one(samples.ka,first+i*(wireless?.72:.5),i%4===0?1.15:1,.83,bus)
     return ()=>1000*((wireless?ctx.currentTime:heardTime())-first)
   }
-  window.BunsAudio={danceEcho,warmDuel,configureOutput,routeInfo,detectRoute,eventAge,unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
+  function restoreBacking(){
+    if(current?.song.soloBacking&&current.group)current.group.gain.setTargetAtTime(1,ctx.currentTime,.12)
+  }
+  window.BunsAudio={restoreBacking,danceEcho,warmDuel,configureOutput,routeInfo,detectRoute,eventAge,unlock,testSound,finishBig,strike,startSong,stopSong,pauseSong,resumeSong,getSongTimeMs,setEnergy,playCue,setVolumes,calibration,endCalibration}
 })()

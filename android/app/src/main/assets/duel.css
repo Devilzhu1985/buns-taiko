@@ -1,21 +1,36 @@
-#room-panel{z-index:24;background:#0c1236d9;text-align:center}
-#room-panel [hidden],#versus-final[hidden],.guest-only #menu-screen,.guest-only #res-ranking,.guest-only #btn-res-retry{display:none!important}
-#room-panel .modal-card{max-height:92dvh;border-color:#121934;box-shadow:0 7px #141831}
-.room-kicker{width:fit-content;background:#171b38;color:#ffde6a;font:900 13px system-ui;letter-spacing:.06em;border-radius:30px;padding:6px 18px;margin:auto}
-#room-panel h2{margin:9px auto 5px;font-size:clamp(22px,4vh,34px)}
-#room-panel p{margin:7px auto;font-weight:750;line-height:1.45}
-#room-details,#room-privacy{font-size:13px;color:#675949}
-#room-ip{display:block;font-weight:800;letter-spacing:.05em}
-#room-qr{display:block;width:min(52vw,28vh,240px);margin:10px auto 5px;image-rendering:pixelated;border-radius:14px;outline:2px solid #171b38}
-#room-info{color:#9c321e;white-space:pre-line;font-size:15px}
-#room-players{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:10px 0}
-#room-players strong{font-style:italic}
-#room-players span{background:#ffb9a6;border:2px solid #171b38;border-radius:14px;width:45%;padding:9px 3px;font-weight:900;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:pre}
-#room-players span:last-child{background:#93deff}
-#room-entry input{font-size:16px;border:2px solid #1c1c32;border-radius:10px;padding:6px 9px;max-width:60%}
-#room-panel button{margin:6px auto 2px;width:100%;min-height:42px}
-#room-panel #room-ready{min-height:52px}
-#versus-final{white-space:pre-line;text-align:center;padding:7px 10px;color:#ffde6a;background:#181b39;border-radius:14px;font-weight:900}
-.duelling #hud-song-sub{color:#78eedc;max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#room-panel{z-index:24;background:#060b1dd9;text-align:center}
+#room-panel [hidden],#versus-final[hidden]{display:none!important}
+#room-panel .modal-card{max-height:92dvh;width:min(440px,100%);padding:clamp(15px,4vw,24px);border:1px solid #414e69;background:#161e34;color:#fff9ed;box-shadow:0 20px 60px #05091494;overscroll-behavior:contain}
+.room-kicker{font:800 11px system-ui;color:#fac674;letter-spacing:.16em}
+#room-panel h2{margin:6px auto;font-size:clamp(22px,3.3vh,29px);letter-spacing:.02em}
+#room-panel p{margin:8px auto;line-height:1.53;font-weight:550}
+#room-panel #room-details,#room-ip{font-size:14px;color:#cad6f1}
+#room-panel #room-privacy{color:#aebdd9;font-size:13px;margin:10px 0 16px}
+#room-panel button{min-height:45px;width:100%;margin:0;border-radius:13px;font-size:16px;line-height:1.35;font-weight:750;letter-spacing:0}
+#room-panel .btn-secondary{background:#283550;color:#dfeaff}
+#room-panel #room-modes{display:flex;background:#0c1121;padding:4px;border-radius:15px;margin:18px 0 13px}
+#room-modes button{color:#c0cde7}
+#room-panel [aria-pressed=true]{background:#394866;color:#fff0cd}
+#room-roles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:13px 0}
+#room-roles section{border:1px solid #ff9d782b;background:#382a36;color:#ffbc97;padding:12px 4px;border-radius:12px;font-size:15px}
+#room-roles section+section{border-color:#66c2ff26;background:#1d304a;color:#88d7ff}
+#room-roles span{display:block;font-size:13px;color:#d5dcef;margin-top:6px}
+#room-panel #room-info,#scan-status{color:#93e1d8;white-space:pre-line;font-size:15px;text-wrap:pretty}
+#room-qr,.scan-frame{display:block;width:min(72vw,40vh,312px);aspect-ratio:1;margin:14px auto 9px;border-radius:12px;overflow:hidden}
+#room-qr{image-rendering:pixelated}
+.scan-frame{border:3px solid #93e1d8;background:#0c1327}
+.scan-frame video{object-fit:cover;width:100%;height:100%}
+#room-players{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:10px 0}
+#room-players span{background:#26324d;color:#fff0d8;border-radius:12px;width:45%;padding:9px 3px;font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:pre}
+#room-actions{display:flex;gap:9px}
+#room-panel #room-ready{min-height:51px;background:linear-gradient(120deg,#ff704e,#df3e3b);color:white;font-size:17px}
+#room-ready:disabled{opacity:.55}
+#room-panel #room-scan{background:#96e8da;color:#113441}
+#room-panel #room-cross,#room-panel #room-switch{margin-top:10px;font-size:15px}
+#room-panel #room-exit{margin-top:6px;margin-bottom:-6px;color:#c9d4e9;background:none;font-size:15px}
+#versus-final{white-space:pre-line;text-align:center;padding:9px 10px;color:#ffe39c;background:#181f37;border-radius:14px;font-weight:800;line-height:1.5}
+.duelling #hud-song-sub{color:#93e1d8;max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .duelling #btn-res-retry,.duelling #res-ranking{display:none}
-@media(max-height:540px) and (orientation:landscape){#room-panel .modal-card{width:min(650px,96vw);padding:10px 18px}#room-invite{float:left;width:40%;margin-right:12px}#room-qr{width:min(46vh,190px)}#room-panel .modal-card:has(#room-invite:not([hidden])) button{width:50%}#room-panel .modal-card:has(#room-invite:not([hidden])) #room-players{display:none}}
+@media(max-width:360px){#room-roles{grid-template-columns:1fr}#room-roles section{padding:7px}#room-roles span{margin-top:3px}}
+@media(max-height:690px){#room-panel .modal-card{padding:12px}.room-kicker{display:none}#room-panel #room-modes{margin:8px auto}#room-panel #room-privacy,#room-panel p{margin:5px auto}#room-roles{margin:7px 0}}
+@media(max-height:510px) and (orientation:landscape){#room-panel .modal-card{width:min(650px,96vw)}#room-invite{float:left;width:40%;margin-right:12px}#room-qr{width:min(51vh,194px)}#room-panel .modal-card:has(#room-invite:not([hidden])) button{width:50%}}

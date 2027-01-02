@@ -36,7 +36,7 @@ window.createBlinkStage=function(canvas,c,label){
     attempted=false;checkAt=0
   }
   async function load(){
-    if(!active||reduced||v)return
+    if(!active||reduced||v||screen.classList.contains('practising'))return
     const clip=v=document.createElement('video')
     clip.muted=clip.defaultMuted=clip.playsInline=true
     clip.setAttribute('playsinline','')
@@ -59,11 +59,18 @@ window.createBlinkStage=function(canvas,c,label){
   }
   function sync(t){
     if(!v||!url||paused||t<resumeAt||t<checkAt||v.readyState<1||v.ended)return
-    checkAt=t+200
+    checkAt=t+400
     const at=Math.min(t/1000,v.duration-.04)
-    if(!v.seeking&&Math.abs(v.currentTime-at)>.115){
+    const drift=at-v.currentTime
+    // Repeated random access makes the decoder flush between drum hits.
+    // Correct small drift on the silent video only; never drag the lane.
+    if(!v.seeking&&Math.abs(drift)>(attempted?.34:.115)){
       v.currentTime=Math.max(0,at)
-      checkAt=t+460
+      v.playbackRate=rate
+      checkAt=t+1200
+    }else if(attempted&&!v.seeking){
+      const trim=Math.abs(drift)<.045?0:Math.sign(drift)*.035
+      if(Math.abs(v.playbackRate-rate*(1+trim))>.01)v.playbackRate=rate*(1+trim)
     }
     if(!attempted){
       attempted=true
@@ -83,7 +90,9 @@ window.createBlinkStage=function(canvas,c,label){
     stop()
     if(!on)return
     active=true;rate=speed;paused=false;resumeAt=0
-    lite=false;slow=elapsed=0
+    lite=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
+    screen.classList.toggle('mv-lite',lite)
+    slow=elapsed=0
     screen.prepend(reel)
     if(auto)screen.append(clean)
     if(!poster.src)poster.src='./suno/blink.webp'
@@ -132,7 +141,9 @@ window.createBlinkStage=function(canvas,c,label){
       if(s.combo){
         c.save()
         c.translate(wing,y);c.transform(1,0,-.13,1,0,0)
-        text(s.combo,0,0,size*(1+pulse*.065))
+        const zoom=1+pulse*.065
+        c.scale(zoom,zoom)
+        text(s.combo,0,0,Math.round(size))
         c.restore()
         text('C O M B O',wing,y+size*.72,Math.max(9,size*.25),color)
       }

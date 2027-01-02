@@ -190,6 +190,7 @@
     let W=0,H=0,D=1,top=0,L=0,Y=0,X=0,R=0,track=0,cached=-1
     let reduced=false,last=null,hit=0,side='L',both=false,party=0,banner='',dust=[],fly=[],gogo=false
     let showLevel=0,previousBar=-1
+    let face=0,nextFace=0,turn=1,settle=0,flinch=0
     let lightStage=false,slowFrames=0,measured=0
     // Three small transparent layers keep the drum and the glass behind it
     // stable. Update only a struck pad, on the same animation frame as the lane.
@@ -227,6 +228,7 @@
     }
     const captions=new Map()
     function reset(){
+      face=nextFace=settle=flinch=0;turn=1
       showLevel=0;previousBar=-1;last=null;hit=party=0;dust=[];fly=[];banner='';cached=-1
       for(const fx of impacts.values()){
         fx.start=null
@@ -238,7 +240,7 @@
       const r=canvas.getBoundingClientRect()
       if(!r.width||!r.height)return
       W=Math.round(r.width);H=Math.round(r.height)
-      const pixels=blink.active?1400000:2400000
+      const pixels=blink.lite?860000:blink.active?1400000:2400000
       D=Math.min(2,window.devicePixelRatio||1,Math.sqrt(pixels/(W*H)))
       const width=Math.round(W*D),height=Math.round(H*D)
       if(canvas.width!==width)canvas.width=width
@@ -322,6 +324,7 @@
     }
     function triggerHitVisual(color,kind,big,pads,angle){
       if(blink.only)return
+      if(kind==='miss')flinch=1
       last={color,kind,big,angle,age:0,count:pads?.length||1}
       if(river.active){river.strike(color,kind,big,pads);return}
       if(kind==='miss')return
@@ -373,7 +376,7 @@
         c.fillRect(0,0,W,top);c.globalAlpha=1
       }
       if(!reduced&&gogo&&t-s.partStart<song.beatMs){
-        c.globalAlpha=.33*(1-(t-s.partStart)/song.beatMs)**2
+        c.globalAlpha=.105*(1-(t-s.partStart)/song.beatMs)**2
         c.fillStyle=cream;c.fillRect(0,0,W,top);c.globalAlpha=1
       }
       if(glow>.01 && !reduced){
@@ -383,7 +386,7 @@
           const left=i%2, sign=left?1:-1
           const x=W*(left?.02:.98)
           const to=x+sign*W*(.24+.14*Math.sin(time*.54+i*1.32)+(i>1?.28:0))
-          c.globalAlpha=glow*(i>1?.18:.28)*(.72+pulse*.28)
+          c.globalAlpha=glow*(i>1?.105:.17)*(.72+pulse*.28)
           c.fillStyle=[song.accent,'#ffcf53','#51bbff','#ff90c6'][i]
           c.beginPath();c.moveTo(x,top);c.lineTo(to-W*.07,0);c.lineTo(to+W*.07,0);c.fill()
         }
@@ -424,7 +427,43 @@
       }
       c.restore()
     }
-    function showStage(song,s,t,pulse){
+    // The drummer responds on the hit. His partner reacts to a phrase.
+    // Step through neutral between opposite poses and commit to a reaction.
+    function buddy(s,t,dt,x,floor,size){
+      const recent=t-s.lastMissMs<1050&&s.miss>0
+      const sad=s.slips>=2||(face===2&&recent&&s.combo<2)
+      const happy=s.combo>=4||face===1&&(s.combo>0||t-s.lastMissMs<540)
+      const want=sad?2:happy?1:0
+      settle=Math.max(0,settle-dt)
+      flinch*=Math.exp(-dt*9)
+      if(turn===1&&settle===0&&want!==face){
+        nextFace=face&&want?0:want
+        turn=0
+      }
+      if(turn<1){
+        turn=Math.min(1,turn+dt/(nextFace===2?.48:.40))
+        if(turn===1){face=nextFace;settle=face?.76:.22}
+      }
+      const dip=reduced?0:Math.sin(turn*Math.PI)**2
+      const bob=reduced?0:Math.sin(beatAt(s.song,t)*Math.PI*2-.65)*.022
+      const y=floor+size*(dip*.11+flinch*.038-bob-(face===1?.018:0))
+      const lean=dip*(nextFace===2?.066:-.05)+bob
+      const fade=clamp((turn-.34)/.32,0,1)
+      if(face===nextFace||fade===0||fade===1){
+        c.save();c.translate(x,y);c.scale(1+.042*dip,1-.095*dip)
+        sprite(fade===1?nextFace:face,1,0,0,size,false,lean);c.restore()
+        return
+      }
+      c.save()
+      c.translate(x,y)
+      c.scale(1+.042*dip,1-.095*dip)
+      c.globalAlpha=1-fade*fade
+      sprite(face,1,0,0,size,false,lean)
+      c.globalAlpha=fade
+      sprite(nextFace,1,0,0,size,false,lean)
+      c.restore()
+    }
+    function showStage(song,s,t,pulse,dt){
       const bad=last?.kind==='miss' && last.age<.52
       const heroHeight=s.dancing ? (W>top*2.14 ? .56 : .515) : .87
       const heroSize=Math.min(top*heroHeight,W*.49,435)
@@ -444,8 +483,7 @@
       const floor=s.dancing?top-Math.min(top*.245,W*.195,110):top
       const base=floor+heroSize*.035
       sprite(h?(both?2:1):0,0,left,base,heroSize,h&&side==='L')
-      const bounce=reduced?0:(pulse*.06+hit*.04)*heroSize
-      sprite(bad?2:(gogo||party>0||hit>.35?1:0),1,right,floor-bounce,heroSize*.93)
+      buddy(s,t,dt,right,floor,heroSize*.93)
       const comboSize=Math.min(top*.27,W*(s.combo>=100?.096:.132),116)
       const cy=top*(s.dancing?.481:.51), mid=W/2
       const remain=Math.ceil((song.grid[8]-t)/song.beatMs)
@@ -458,7 +496,7 @@
         circle(c,mid,cy,r*(.86+pulse*.12),null,'#fff3ca88',2)
         label(cue.remain,mid,cy,r*(1.24+.14*pulse),cream,null,950)
       }else if(s.combo>0 || s.autoPlay){
-        const scale=reduced?1:1+.19*Math.pow(hit,3)
+        const scale=reduced?1:1+.085*Math.pow(hit,3)
         label(s.combo,mid,cy,comboSize*scale,gogo?gold:cream)
         label(gogo?'热演 ×1.2':'连 击',mid,cy+comboSize*.77,Math.max(11,comboSize*.31),gold)
       }else if(bad)label('再来！',mid,cy,comboSize*.54,cream)
@@ -515,8 +553,8 @@
       }
     }
     function trackView(song,s,t,pulse,laneMs){
-      const frame=t<s.cautionUntil?'#ff9982':blink.active?blink.accent:river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
-      const line=clamp(L*.037,2,7)
+      const frame=t<s.cautionUntil?'#d79682':blink.active?blink.accent:river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
+      const line=clamp(L*.019,1.5,3)
       if(blink.active){
         // Glass sits behind the canvas. Keep the beat grid and notes sharp.
         const beam=c.createLinearGradient(0,top,0,H)
@@ -527,7 +565,7 @@
         c.fillStyle='#ffffff26';c.fillRect(0,Y,W,1)
       }else{
         c.fillStyle=river.active?'#102526':ink;c.fillRect(0,top,W,L)
-        c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
+        c.fillStyle=frame+'ac';c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
         c.fillStyle=river.active?'#213a3c':gogo?'#47172c':'#21233e'
         c.fillRect(0,Y-R*1.16,W,2.32*R)
       }
@@ -761,8 +799,9 @@
       }
       else{
         scenery(song)
+        c.fillStyle='#0e163436';c.fillRect(0,0,W,top)
         lights(song,s,t,pulse)
-        showStage(song,s,t,pulse)
+        showStage(song,s,t,pulse,dt)
         if(!s.dancing&&(party<=0||t<s.cautionUntil))mood(s,t,pulse)
       }
       trackView(song,s,t,pulse,laneMs)

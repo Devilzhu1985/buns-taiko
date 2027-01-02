@@ -524,4 +524,5 @@ async function danceCheck(){
  pose.stop()
  console.log('Side Step dance charts, motion, fallback, four-beat cue, resume, duet and return chord passed.')
 }
+require('./tests/ladder.cjs')
 danceCheck().catch(e=>{console.error(e);process.exitCode=1})
