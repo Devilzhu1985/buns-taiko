@@ -2,6 +2,13 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+## 手机版 1.26.0 · 框鼓与牛铃
+
+- 18 首曲目的咚保留每首歌自己的音色，音量调到 110%。咔用闷框鼓，叮用降三个半音的牛铃。红蓝、红黄各叠加两种实际鼓声。
+- 大咚为一声低沉的大框鼓。大咔用铃鼓敲两下，间隔 1/8 拍，随歌曲与练习速度变化。短划判定、所有谱面和成绩不变。
+- 《渡江令》保留专属鼓与琴弦。双人合奏保留主拍、应答的独立编配。听歌模式只播放歌曲。
+- 每首歌的鼓组由 [drum-profiles.js](android/app/src/main/assets/drum-profiles.js) 指定。新曲默认继承通用鼓组，可在 bySong 中单独指定配方。[采样清单](android/score/SAMPLES.md)
+
 ## 手机版 1.25.0 · 听歌模式
 
 - 在选歌页点「听歌模式」，点顶部歌名可在 19 首歌之间切换。支持拖动进度、跳到歌曲段落、顺序播放和单曲循环。

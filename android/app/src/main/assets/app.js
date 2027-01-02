@@ -503,8 +503,9 @@
     const speed = match?.duel?1:Number(speedSelect.value)||1.0
     const river=song.id==='river'
     gameScreen.classList.toggle('river',river)
-    const voices=river?{don:['鼓','低鼓'],ka:['清','清鼓'],ding:['弦','古琴']}:
-                       {don:['咚','鼓心'],ka:['咔','鼓边'],ding:['叮','金鼓']}
+    const voices=window.BunsDrumProfiles.forSong(song)?.padNames??
+      (river?{don:['鼓','低鼓'],ka:['清','清鼓'],ding:['弦','古琴']}:
+             {don:['咚','鼓心'],ka:['咔','鼓边'],ding:['叮','金鼓']})
     for(const btn of gameScreen.querySelectorAll('.pad-btn')){
       const [name,detail]=voices[btn.dataset.color]
       btn.querySelector('.pad-label').textContent=name

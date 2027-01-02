@@ -205,7 +205,36 @@
     kitCache.set(strip,bank)
     return bank
   }
+  const profileCache=new WeakMap()
+  async function prepareProfile(song){
+    const recipe=window.BunsDrumProfiles.forSong(song)
+    if(!recipe)return null
+    const strip=await decode(url(recipe.file))
+    if(profileCache.has(recipe))return profileCache.get(recipe)
+    const clips={}
+    for(const [i,id] of recipe.ids.entries()){
+      const first=Math.round(.64*i*strip.sampleRate),last=Math.round(.64*(i+1)*strip.sampleRate)
+      if(last>strip.length)throw new Error('Incomplete drum profile')
+      const clip=ctx.createBuffer(1,last-first,strip.sampleRate)
+      clip.getChannelData(0).set(strip.getChannelData(0).subarray(first,last))
+      clips[id]=clip
+    }
+    const profile={recipe,clips}
+    profileCache.set(recipe,profile)
+    return profile
+  }
   function sound(symbol,n,when,volume=1){
+    const s=current
+    if(!s?.bank||s.paused)return
+    const hit=s.profile?.recipe.hits[symbol]
+    if(!hit)return original(symbol,n,when,volume)
+    const [id,level,semitones]=hit
+    const gain=volume*level/100,pitch=2**(semitones/12)
+    if(id===-1)return original(symbol,n,when,gain,pitch)
+    const velocity=Math.max(.64,Math.min(1.12,(n?.velocity??94)/100))
+    one(s.profile.clips[id],when,pitch,gain*velocity,s.fx)
+  }
+  function original(symbol,n,when,volume=1,transpose=1){
     const s=current
     if(!s?.bank||s.paused)return
     const bank=s.bank, fx=s.fx, river=s.song.drumKit==='river'
@@ -239,7 +268,7 @@
       else {
         // Keep the bell's original pitch. Follow the vocal dynamics on the ballad.
         const touch=s.song.id==='sleeve'?(n?.velocity??100)/100:1
-        one(samples.ding,when,1,.59*volume*touch,fx)
+        one(samples.ding,when,transpose,.59*volume*touch,fx)
       }
       return
     }
@@ -263,27 +292,43 @@
     const color=single?[1,.987,1.009,.995][(n?.id||0)%4]:1
     const volumeTrim=single&&velocity<.79?1.10:1
     const weight=symbol==='d'?1.135:symbol==='D'?1.105:symbol==='Dt'?1.04:1
-    one(bank[key],when,2**(shift/12)*color,gain*volumeTrim*weight,fx)
+    one(bank[key],when,transpose*2**(shift/12)*color,gain*volumeTrim*weight,fx)
   }
   const voiceOf=type=>({don:'d',ka:'w',ding:'q',bigDon:'D',bigKa:'W'})[type]
   function accent(n,at,first,scale=1){
     const yellow=n.pads[1]==='ding'
+    const layers=current.profile?.recipe.layers[yellow?'Y':'X']
+    if(layers){
+      // A physical chord already sounded the first pad on pointerdown.
+      for(const key of layers)if(key!==voiceOf(first))sound(key,n,at,scale*(key==='d'?.81:.90))
+      return
+    }
+    if(current.profile)return sound(yellow?'Y':'X',n,at,scale)
     sound(yellow?'Y':'X',n,at,scale*(first&&first!=='ding'?.88:1))
     if(yellow&&first!=='ding')sound('q',n,at,scale)
   }
   function finishBig(n,at=ctx.currentTime){
+    if(!current||current.profile)return
     sound(voiceOf(n.type)+'t',n,at)
+  }
+  function attackBig(n,at){
+    const s=current,key=voiceOf(n.type)
+    sound(key,n,at)
+    // Schedule both attacks off the audio clock. Swipe timing still decides
+    // the score, but must not stretch the interval or add a third strike.
+    const gap=s.profile?.recipe.gapBeats[key]
+    if(gap)sound(key+'t',n,at+gap*s.song.beatMs/1000/s.speed)
   }
   function strike(color,ev){
     if(!current?.bank)return
     const at=ctx.currentTime,n=ev?.note
     if(ev?.kind==='partial'){
       // A single hand gets only its own pad. The other hand owns the accent.
-      sound(voiceOf(color),n,at,color==='ding'?1:.52)
+      sound(voiceOf(color),n,at,current.profile?(color==='don'?.81:.90):(color==='ding'?1:.52))
     }else if(n?.pads&&['great','good'].includes(ev.kind)){
       accent(n,at,n.pressed[0])
     }else if(ev?.kind==='hold'){
-      sound(voiceOf(n.type),n,at)
+      attackBig(n,at)
     }else{
       const landed=ev?.kind==='great'||ev?.kind==='good'||ev?.kind==='roll'
       sound(voiceOf(color),landed?n:null,at,ev?.kind==='roll'?.75:1)
@@ -300,10 +345,10 @@
       }else if(n.time>=s.at){
         const at=s.zero+n.time/1000/s.speed
         if(n.pads)accent(n,at,null)
-        else{
-          sound(voiceOf(n.type),n,at)
-          if(n.type.startsWith('big'))finishBig(n,at+.071)
-        }
+        else if(n.type.startsWith('big')){
+          attackBig(n,at)
+          if(!s.profile)finishBig(n,at+.071)
+        }else sound(voiceOf(n.type),n,at)
       }
     }
   }
@@ -367,7 +412,7 @@
   async function warmDuel(song){
     activateOutput()
     unlock()
-    await Promise.all([prepare(),decode(song.audioUrl),song.coreUrl&&decode(song.coreUrl),prepareKit(song),detectRoute()])
+    await Promise.all([prepare(),decode(song.audioUrl),song.coreUrl&&decode(song.coreUrl),prepareKit(song),prepareProfile(song),detectRoute()])
     if(!await running())throw Error('audio')
   }
   // Estimate the sample actually leaving the device. Never advance through a suspended context.
@@ -499,9 +544,9 @@
       if(path.endsWith('.mp3') && path!==song.audioUrl && path!==song.coreUrl)buffers.delete(path)
       if(path.includes('/drums-')&&path!==url('drums-'+song.drumKit))buffers.delete(path)
     }
-    const [buffer,rhythm,bank]=await Promise.all([
+    const [buffer,rhythm,bank,profile]=await Promise.all([
       decode(song.audioUrl),preview||!song.coreUrl?null:decode(song.coreUrl),
-      preview?null:prepareKit(song),prepare(),detectRoute()
+      preview?null:prepareKit(song),preview?null:prepareProfile(song),prepare(),detectRoute()
     ])
     if(serial!==take)return false
     // WebKit can decode mono MP3s with their priming and end padding intact.
@@ -521,7 +566,7 @@
       if(serial!==take)return false
       if(ctx.state!=='running')throw new Error('suspended')
     }
-    current={song,bank,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):(song.cueAt??-(song.leadMs||0)),entire:from!==null}
+    current={song,bank,profile,buffer,rhythm,coreDelay,speed,chart,preview,energy:0,at:preview?(from??song.previewMs-220):(song.cueAt??-(song.leadMs||0)),entire:from!==null}
     run(current,target)
     return true
   }

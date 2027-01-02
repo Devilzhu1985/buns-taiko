@@ -1,6 +1,6 @@
 'use strict'
 // One cache per Apple release. A new worker must never evict the desktop web cache.
-const REV='1.25.0-apple1', PREFIX='buns-apple-', CACHE=PREFIX+REV
+const REV='1.26.0-apple1', PREFIX='buns-apple-', CACHE=PREFIX+REV
 const here=self.registration.scope
 const url=p=>new URL(p,here).href
 const base=url('../android/app/src/main/assets/')
@@ -12,6 +12,7 @@ const audio=[
   base+'suno/river.mp4'
 ]
 const shell=[
+  base+'drum-profiles.js',base+'assets/audio/frame-bells.wav',
   ...['index.html','apple.js','apple.css','manifest.webmanifest','../docs/apple.png','../icon-192.png','../icon-512.png'].map(url),
   ...['stage','procession','storm','felt','club','mouth'].map(k=>base+'assets/audio/drums-'+k+'.wav'),
   ...['app.js','player.js','player.css','lyrics.js','grooves.js','progression.js','arrangements.js','pair.js','jsQR.js','night.css','engine.js','audio.js','art.js','songs.js','suno/charts.js','suno/encore.js','suno/voices.js','suno/blink.js','film.js','suno/blink.webp','players.js','players.css','river.js','sway.js','duel.js','duel.css','qr.js','suno/river.webp',

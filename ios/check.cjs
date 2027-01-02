@@ -132,12 +132,12 @@ const family=process.argv[2]||'webkit'
   const original=AudioBufferSourceNode.prototype.start
   const hits=[]
   AudioBufferSourceNode.prototype.start=function(...args){
-    if(this.buffer?.duration>0.01&&this.buffer.duration<2)hits.push([this.buffer,this.playbackRate.value])
+    if(this.buffer?.duration>0.01&&this.buffer.duration<2)hits.push([this.buffer,this.playbackRate.value,args[0]])
     return original.apply(this,args)
   }
   function expect(test,message){if(!test)throw Error(message)}
   try{
-   let originalBell
+   let cowbell
    for(const song of songs){
     hits.length=0
     if(!await BunsAudio.startSong(song))throw Error('Audio failed: '+song.id)
@@ -146,10 +146,15 @@ const family=process.argv[2]||'webkit'
     const note=chart.find(n=>n.type==='ding')
     BunsAudio.strike('ding',{kind:'great',note})
     const bell=hits[0][0]
-    expect(hits.length===1&&Math.abs(hits[0][1]-(song.id==='river'?2**(note.tune/12):1))<1e-5,'Yellow pitch or duplicate note')
+    expect(hits.length===1&&Math.abs(hits[0][1]-(song.id==='river'?2**(note.tune/12):2**(-3/12)))<1e-5,'Yellow pitch or duplicate note')
     if(song.id!=='river'){
-      originalBell??=bell
-      expect(bell===originalBell&&Math.abs(bell.duration-.21)<.001,'Original bell changed')
+      cowbell??=bell
+      expect(bell===cowbell&&Math.abs(bell.duration-.64)<.001,'Missing cowbell')
+      hits.length=0
+      BunsAudio.strike('ka',{kind:'great',note:chart.find(n=>n.type==='ka')})
+      expect(hits.length===1&&hits[0][0]!==bell&&hits[0][1]===1&&Math.abs(hits[0][0].duration-.64)<.001,'Missing muted frame drum')
+    }else{
+      expect(bell!==cowbell&&BunsDrumProfiles.forSong(song)===null,'River must keep native guqin')
     }
     for(const right of ['ka','ding']){
       const pair=chart.find(n=>n.pads?.includes(right))
@@ -160,6 +165,7 @@ const family=process.argv[2]||'webkit'
         expect(hits.length===1,'Accent before second hand')
         BunsAudio.strike(pressed[1],{...result,kind:'great'})
         expect(hits.length>=2&&hits.filter(([v])=>v===bell).length===Number(right==='ding'),'Incorrect chord')
+        if(song.id!=='river')expect(hits.length===2,'Duplicate chord layer')
       }
     }
     for(const type of ['bigDon','bigKa']){
@@ -168,7 +174,16 @@ const family=process.argv[2]||'webkit'
       BunsAudio.strike(type==='bigDon'?'don':'ka',{kind:'hold',note:n})
       const initial=hits.length
       BunsAudio.finishBig(n)
-      expect(initial>0&&hits.length>initial,'Missing swipe response')
+      if(song.id==='river'){
+        expect(initial===(type==='bigDon'?1:2)&&hits.length===(type==='bigDon'?2:4),'Changed River swipe')
+      }else{
+        expect(initial===hits.length,'Swipe triggered a duplicate hit')
+        if(type==='bigDon')expect(initial===1&&Math.abs(hits[0][1]-2**(-2/12))<1e-5,'Deep single hit')
+        else{
+          expect(initial===2&&hits[0][0]===hits[1][0]&&hits.every(h=>Math.abs(h[1]-2**(-3/12))<1e-5),'Tambourine pair')
+          expect(Math.abs(hits[1][2]-hits[0][2]-song.beatMs/8000)<1e-5,'Tambourine beat fraction')
+        }
+      }
     }
     list.push(song.id)
     BunsAudio.stopSong()
