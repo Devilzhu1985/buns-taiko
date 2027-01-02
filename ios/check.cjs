@@ -57,7 +57,7 @@ const family=process.argv[2]||'webkit'
  await p.goto(start+'index.html')
  await p.waitForSelector('.song-card.selected')
  assert.equal(p.url(),start+'ios/')
- assert.equal(await p.locator('.song-card').count(),13)
+ assert.equal(await p.locator('.song-card').count(),14)
  await ready()
  await p.evaluate(()=>{
    const key='bunstaiko-save-1'
@@ -70,7 +70,7 @@ const family=process.argv[2]||'webkit'
  await p.locator('#diff-group .master').tap()
  assert.equal(await p.locator('#diff-group .master.active').count(),1)
  await tap('btn-android')
- assert.match(await p.innerText('#offline-title'),/离线就绪.*18/)
+ assert.match(await p.innerText('#offline-title'),/离线就绪.*19/)
  await tap('close-apple')
  await play()
  await p.locator('#diff-group .easy').tap()
@@ -92,8 +92,8 @@ const family=process.argv[2]||'webkit'
  assert.equal(await p.textContent('#player-label'),'小鼓手')
  assert.equal(await p.locator('body').getAttribute('data-layout'),'table')
  await tap('btn-ranking')
- // Eighteen songs plus four independent alternate-chart rankings.
- assert.equal(await p.locator('#rank-song option').count(),22)
+ // Nineteen songs plus four independent alternate-chart rankings.
+ assert.equal(await p.locator('#rank-song option').count(),23)
  assert.deepEqual(await p.locator('#rank-diff option').evaluateAll(opts=>opts.map(o=>o.value)),['easy','normal','hard','master'])
  assert.equal(await p.locator('#rank-song option[value^="groove1:"]').count(),2)
  assert.equal(await p.locator('#rank-song option[value="groove2:sidestep"]').count(),1)
@@ -102,7 +102,9 @@ const family=process.argv[2]||'webkit'
  await tap('btn-share')
  assert(await p.locator('#apple-qr').evaluate(el=>el.naturalWidth>0))
  await tap('close-apple')
- assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'多留一寸')
+ assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'别眨眼')
+ await play()
+ assert.equal(await p.locator('.blink-film').count(),0)
  await p.locator('.artwork.river').tap()
  await play()
  assert.deepEqual(await p.locator('.pad-label').allTextContents(),['鼓','弦','清'])
@@ -164,7 +166,7 @@ const family=process.argv[2]||'webkit'
   }finally{AudioBufferSourceNode.prototype.start=original}
   return list
  })
- assert.equal(loaded.length,18)
- console.log('Cold reload, offline QR, classic audio and all 18 offline decodes passed.')
+ assert.equal(loaded.length,19)
+ console.log('Cold reload, offline QR, classic audio and all 19 offline decodes passed.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

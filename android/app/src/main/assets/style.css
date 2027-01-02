@@ -32,6 +32,13 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .artwork.odaiko{background-image:url('./assets/odaiko.webp');background-size:cover}
 .artwork.sidestep{background-image:url('./assets/sidestep.svg');background-size:cover}
 .artwork.bell{background-image:url('./assets/bell.svg');background-size:cover}
+.artwork.blink{background-image:url('./suno/blink.webp');background-size:cover;background-position:50% 39%!important}
+.artwork.blink b{background:#73f5ce;color:#102625}
+.blink-film{position:absolute;inset:0;width:100%;height:100%;opacity:.001;pointer-events:none}
+.blink .hud-bar{background:#101d21;color:#fff8e6;border-color:var(--neon,#76f5d3)}
+.blink #progress,.blink .soul-fill{background:linear-gradient(90deg,#50aaa0,var(--neon,#76f5d3))}
+.blink .drum-dock{background:radial-gradient(ellipse at 50% 145%,#31474c,transparent 76%),#0a161b}
+.blink .drum-shell .pad-btn{border-color:var(--neon,#76f5d3);transition:border-color .6s,transform .09s}
 .artwork.river{background-image:url('./suno/river.webp');background-size:cover;background-position:38% 7%!important}
 .artwork.rooftop{background-image:url('./assets/rooftop.svg');background-size:cover}
 .artwork.popbox{background-image:url('./assets/popbox.svg');background-size:cover}
@@ -332,9 +339,11 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .river .drum-shell .don{background:radial-gradient(ellipse at 46% 34%,#ea7650,#ad3826 82%)}
 .river .drum-shell .ka{background:radial-gradient(ellipse at 48% 30%,#52b5d5,#216487 88%)}
 .river .drum-shell .ding{background:radial-gradient(ellipse at 44% 28%,#ffec98,#dc9527 85%)}
-.river[data-weather=dawn] .drum-dock{background:radial-gradient(ellipse at 50% 130%,#825739,transparent 76%),#1e302f}
+.river .drum-dock{position:relative;isolation:isolate}
+.river .drum-dock::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 50% 130%,#825739,transparent 76%),#1e302f;transition:opacity 1.8s;opacity:0}
+.river[data-weather=dawn] .drum-dock::before{opacity:1}
 .river[data-weather=dawn] .drum-shell .pad-btn{border-color:#ffefbd;box-shadow:inset 0 -6px #502c2040,0 3px 14px #ffc56066}
-.river[data-weather=mist] .drum-dock{background:#112426}
+.river .drum-shell .pad-btn:not(.pressed){transition:border-color 1.45s,box-shadow 1.45s,filter .25s,transform .09s}
 .river-face{display:none}
 .river .drum-shell .pad-btn{gap:3px}
 .river .pad-btn .river-face{display:block;width:auto;height:61%;max-width:65%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 1px #121d2970)}

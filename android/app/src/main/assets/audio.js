@@ -186,12 +186,15 @@
         // Let the finger attack speak, then damp the previous string on the next pluck.
         // A scheduled demonstration follows exactly the same release envelope.
         if(s.string && when-s.string.when<1.8){
-          s.string.gain.gain.setTargetAtTime(0,when,.046)
+          s.string.gain.gain.setTargetAtTime(0,when,when-s.string.when<.31?.018:.04)
         }
         const gain=ctx.createGain()
         gain.connect(fx)
-        const level=.92*(n?.velocity??88)/100
-        one(bank.ding,when,2**((n?.tune||0)/12),level*volume,gain)
+        const level=.92*(n?.velocity??70)/100
+        // Free taps and late hits should follow the same harmonic bed as the chart.
+        const time=n?.time??getSongTimeMs()
+        const tune=n?.tune??(s.song.dPhrases.some(([a,b])=>a<=time&&time<b)?-2:0)
+        one(bank.ding,when,2**(tune/12),level*volume,gain)
         s.string={gain,when}
       }
       else {

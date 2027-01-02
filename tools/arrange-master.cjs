@@ -65,6 +65,11 @@ function arrange(song,parts){
       result.push({beat,time,type:answer,phrase:n.phrase,velocity:beat%2?72:86,tune:n.tune})
     }
   }
+  // A red note upgraded to a red/gold chord needs the same string as a solo pluck.
+  if(song.id==='river')for(const n of result){
+    const string=n.type==='ding'||n.pads?.[1]==='ding'
+    n.tune=string&&song.dPhrases.some(([a,b])=>a<=n.time&&n.time<b)?-2:0
+  }
   const {easy,normal,hard:challenge}=song.stars
   song.charts={easy:song.charts.easy,normal:song.charts.normal,hard,master:result.map((n,i)=>({...n,id:i+1}))}
   song.stars={easy,normal,hard:Math.min(4.5,challenge),master:Math.min(5,challenge+1)}

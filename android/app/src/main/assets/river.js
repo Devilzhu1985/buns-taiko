@@ -129,16 +129,17 @@ window.createRiverStage=function(canvas,c,label){
     c.drawImage(badge(key),x-r,y-r,2*r,2*r)
   }
   function draw(s,t,dt,pulse,w,h){
-    const target=s.recovery?.025+(3-s.recovery)*.08:s.slips?.18:.48+.52*s.sunshine
-    light+=(target-light)*(1-Math.exp(-dt*(target>light?2.5:5)))
-    const mood=light>.82?'dawn':light<.3?'mist':'river'
+    const target=.04+.92*s.sunshine
+    light+=(target-light)*(1-Math.exp(-Math.min(dt,.1)/(target>light?1.55:1.25)))
+    const prev=screen.dataset.weather
+    const mood=light>(prev==='dawn'?.69:.8)?'dawn':light<(prev==='mist'?.4:.29)?'mist':'river'
     if(screen.dataset.weather!==mood)screen.dataset.weather=mood
     const moving=film?.readyState>=2
     const source=moving?film:still
     const sw=moving?film.videoWidth:still.naturalWidth
     const sh=(moving?film.videoHeight:still.naturalHeight)/2
     const width=Math.min(w,h*2.65),left=(w-width)/2
-    const bg=light<.3?'#15272b':'#182829'
+    const bg='#182829'
     c.fillStyle=bg;c.fillRect(0,0,w,h+1)
     if(sw&&sh){
       // Keep the skiff in frame in portrait and the mountains visible in landscape.
@@ -205,11 +206,11 @@ window.createRiverStage=function(canvas,c,label){
     }
     ripples=ripples.filter(p=>p.age<.63)
     const size=Math.min(h*.29,w*.14,99),mid=w*.5
-    const fill=light>.76?'#ffdf88':'#fff4da'
+    const fill='#fff4da'
     const face=(str,x,y,z,col=fill)=>label(str,x,y,z,col,'#172026aa',800)
     if(t<0){
       face(Math.min(4,Math.ceil(-t/s.song.beatMs)),mid,h*.34,size*(1+pulse*.07))
-      face(s.touchMode?'轻点 · 金圈任意短划':'轻点 · 金圈按住',mid,h*.60,Math.max(11,Math.min(w*.04,size*.37)))
+      face(s.touchMode?'蓝金可来回滑 · 金圈短划':'轻点 · 金圈按住',mid,h*.60,Math.max(11,Math.min(w*.04,size*.37)))
     }else if(t<s.cautionUntil){
       face(s.caution,mid,h*.27,Math.min(Math.max(size*.5,14),w*.078),'#ffe5c5')
     }else if(s.combo>0){

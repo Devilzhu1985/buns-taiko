@@ -125,8 +125,7 @@
       peakEnergy: 0,
       cleanRun: 0,
       slips: 0,
-      sunshine: 0,
-      recovery: 0,
+      sunshine: .48,
       caution: '',
       cautionUntil: -1,
       flourish: 0,
@@ -144,23 +143,17 @@
     function react(note, kind, delta, time, wrong) {
       // River weather tracks recent hits even when the player fixes the music mix.
       if(song.id==='river'){
-        if(kind==='miss'){
-          state.recovery=state.slips||state.recovery?3:0
-          state.sunshine=state.recovery?0:Math.max(0,state.sunshine-.54)
-        }else if(wrong){
-          state.sunshine=Math.max(0,state.sunshine-.14)
-        }else if(state.recovery){
-          if(!--state.recovery)state.sunshine=.28
-        }else{
-          state.sunshine=Math.min(1,state.sunshine+(kind==='great'?.115:.05))
-        }
+        // A single slip should leave a sunny shot intact. Sustained mistakes
+        // move through overcast towards mist, with a gentler recovery.
+        const delta=kind==='miss'?(state.slips?-.22:-.11):wrong?-.04:kind==='great'?.058:.035
+        state.sunshine=Math.max(0,Math.min(1,state.sunshine+delta))
       }
       if(kind==='miss'){
         state.cleanRun=0
         state.slips++
         state.energy=Math.max(0,state.energy-(state.slips>1?.145:.091))
         const color=noteColor(note.type)
-        state.caution=note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色敲木'})[color]:
+        state.caution=note.releasedEarly?(note.flick?'按下后划一下':'按住到圈满'):note.pads?'同拍一起敲':wrong&&song.id==='river'?({don:'红色敲鼓',ding:'金色拨弦',ka:'蓝色清鼓'})[color]:
           wrong?(color==='don'?'红色敲咚':color==='ding'?'金色敲叮':'蓝色敲咔'):
           delta < 0?'稍慢一点':delta<=missMs?'稍快一点':'跟着光圈敲'
         state.cautionUntil=time+Math.min(1350,(song.beatMs||500)*2.2)
@@ -249,6 +242,33 @@
       if(!state.hold||state.hold.input!==input||state.autoPlay)return null
       return resolveHold(time,true)
     }
+    function closest(adjMs){
+      // 3. Find closest unhit single note inside missMs window
+      let candidate = null
+      let bestDelta = Infinity
+      for (const note of notes) {
+        if (note.type === 'roll' || note.hit || note.missed || note===state.hold?.note) continue
+        const d = adjMs - note.time
+        if (d < -missMs) break
+        if (Math.abs(d) <= missMs) {
+          if (Math.abs(d) < Math.abs(bestDelta)) {
+            candidate = note
+            bestDelta = d
+          }
+        }
+      }
+      return {candidate,bestDelta}
+    }
+    // Only a physical crossing into the other right pad can call this.
+    // Ignore stray travel between notes, with the same timing as a tap.
+    function canGlide(color,rawSongMs){
+      if(song.id!=='river'||state.finished||state.autoPlay||!['ka','ding'].includes(color))return false
+      const t=rawSongMs-state.offsetMs
+      const {candidate:n,bestDelta}=closest(t)
+      if(!n||Math.abs(bestDelta)>goodMs||getActiveRoll(t))return false
+      if(n.pads)return n.pads[1]===color&&!n.pressed.includes(color)&&(!n.pressed.length||t-n.firstPad<=chordMs)
+      return noteColor(n.type)===color
+    }
     function hit(color, rawSongMs, input=color, contact=null) {
       if (state.finished) return null
       const adjMs = rawSongMs - state.offsetMs
@@ -267,20 +287,7 @@
         return { kind: 'roll', note: roll, points: pts, combo: state.combo, gogo, color }
       }
 
-      // 3. Find closest unhit single note inside missMs window
-      let candidate = null
-      let bestDelta = Infinity
-      for (const note of notes) {
-        if (note.type === 'roll' || note.hit || note.missed || note===state.hold?.note) continue
-        const d = adjMs - note.time
-        if (d < -missMs) break
-        if (Math.abs(d) <= missMs) {
-          if (Math.abs(d) < Math.abs(bestDelta)) {
-            candidate = note
-            bestDelta = d
-          }
-        }
-      }
+      const {candidate,bestDelta}=closest(adjMs)
       if (!candidate || (state.hold && (candidate.holdMs || Math.abs(bestDelta)>goodMs))) return { kind: 'empty', color, points: 0, combo: state.combo, gogo }
 
       const absD = Math.abs(bestDelta)
@@ -396,7 +403,7 @@
       }
     }
 
-    return { state, hit, slide, release, pollHold:time=>resolveHold(time), update, getSummary }
+    return { state, hit, canGlide, slide, release, pollHold:time=>resolveHold(time), update, getSummary }
   }
 
   return {

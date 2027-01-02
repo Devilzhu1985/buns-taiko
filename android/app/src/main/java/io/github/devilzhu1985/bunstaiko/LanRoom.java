@@ -12,7 +12,7 @@ final class LanRoom implements Closeable {
     interface Assets { InputStream open(String name) throws IOException; }
     private static final Set<String> FILES = new HashSet<>(Arrays.asList(
         "index.html","icon-192.png","app.js","engine.js","art.js","audio.js","style.css","players.js",
-        "players.css","river.js","sway.js","duel.js","duel.css","qr.js","songs.js","suno/charts.js",
+        "players.css","film.js","suno/blink.js","suno/blink.webp","river.js","sway.js","duel.js","duel.css","qr.js","songs.js","suno/charts.js",
         "grooves.js","suno/encore.js","suno/voices.js","suno/sidestep.mp3","suno/river.webp",
         "assets/poster.webp","assets/cast.webp","assets/stages.webp","assets/odaiko.webp","assets/cherry-q.webp",
         "assets/rooftop.svg","assets/popbox.svg","assets/ticket.svg","assets/relay.svg","assets/sleeve.svg","assets/bell.svg",

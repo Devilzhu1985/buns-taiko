@@ -44,23 +44,25 @@ const form=[
 const types={d:'don',w:'ka',q:'ding',D:'bigDon',W:'bigKa',X:'don',Y:'don'}
 // After the last unison the solo drifts away from the metronome. Anchor the
 // handful of audible plucks, then follow groups of tremolo attacks to the cut.
-// Eighth index, onset ms, articulation, first level, semitones from E4, strength.
+// Eighth index, onset ms, articulation, first level, strength.
 const coda=[
- [304,67625,'D',0,0,104],
- [306,68102,'q',2,0,52],[308,68614,'q',0,0,69],[310,69174,'q',1,-5,61],
- [313,69693,'q',0,-3,73],[315,70050,'q',2,-2,67],[316,70452,'q',1,2,70],
- [318,70813,'q',3,-5,59],[320,71212,'q',0,2,72],[322,71703,'q',2,-5,58],
- [325,72390,'q',0,2,64],[334,74405,'q',0,-5,68],[336,74664,'q',3,3,58],
- [338,75282,'q',2,3,50],[339,75480,'q',3,0,50],
- [340,75662,'q',0,0,54],[341,75860,'w',2,0,44],
- [342,76062,'q',0,0,60],[343,76260,'w',3,0,48],
- [344,76462,'q',0,0,63],[345,76658,'w',2,0,53],
- [346,76862,'q',0,0,68],[347,77062,'w',3,0,56],
- [348,77265,'q',0,0,72],[349,77490,'w',1,0,60],
- [350,77739,'w',2,0,66],[351,78027,'d',1,0,86],[352,78284,'D',0,0,109]
+ [304,67625,'D',0,104],
+ [306,68102,'q',2,52],[308,68614,'q',0,69],[310,69174,'q',1,61],
+ [313,69693,'q',0,73],[315,70050,'q',2,67],[316,70452,'q',1,70],
+ [318,70813,'q',3,59],[320,71212,'q',0,72],[322,71703,'q',2,58],
+ [325,72390,'q',0,64],[334,74405,'q',0,68],[336,74664,'q',3,58],
+ [338,75282,'q',2,50],[339,75480,'q',3,50],
+ [340,75662,'q',0,54],[341,75860,'w',2,44],
+ [342,76062,'q',0,60],[343,76260,'w',3,48],
+ [344,76462,'q',0,63],[345,76658,'w',2,53],
+ [346,76862,'q',0,68],[347,77062,'w',3,56],
+ [348,77265,'q',0,72],[349,77490,'w',1,60],
+ [350,77739,'w',2,66],[351,78027,'d',1,86],[352,78284,'D',0,109]
 ]
+const dPhrases=[[1900,3820],[9650,11300],[17120,18200],[21000,21800],
+ [24000,27050],[43700,45800],[54780,56700],[62020,64000],[69980,73900]]
 function writeRiver(s,diffs){
- s.drumGain=.92;s.drumKit='river'
+ s.drumGain=.92;s.drumKit='river';s.dPhrases=dPhrases
  s.reprises=[30,34]
  // Sections and stage cues follow the B recording's stops, not the centre
  // of an arbitrary two-bar block.
@@ -81,11 +83,15 @@ function writeRiver(s,diffs){
  s.barTimesMs=s.grid.filter((_,i)=>i%8===0)
  s.offbeats={}
  s.charts={}
- for(const [level,{id}] of diffs.entries()){
+ for(const {id} of diffs){
+   const level={easy:0,light:1,normal:2,hard:3,master:3}[id]
    const notes=s.charts[id]=[]
-   function emit(beat,key,tune,velocity){
+   function emit(beat,key,velocity){
      const time=s.grid[beat]
      const phrase=s.sections.filter(p=>p.time<=time).at(-1).name
+     // The plucked sample rings at E4. Rest on E over C and Em, use D
+     // only over the D passages. Keep repeated tremolo attacks on one string.
+     const tune=(key==='q'||key==='Y')&&dPhrases.some(([a,b])=>a<=time&&time<b)?-2:0
      const n={id:notes.length+1,beat,time,type:types[key],phrase,velocity,tune}
      if(key==='X'||key==='Y')n.pads=['don',key==='X'?'ka':'ding']
      notes.push(n)
@@ -95,14 +101,12 @@ function writeRiver(s,diffs){
      assert.equal(line.length,8)
      for(let p=0;p<8;p++)if(line[p]!=='.'){
        const key=line[p]
-       const tuning={3:0,4:2,5:0,6:-2,7:2,8:2,9:0,10:-2,11:2,12:2,13:0,14:2,15:2,17:0,18:0,19:2,25:-2,26:0,27:0}
-       const pitch=(b===30||b===34)?(p===6?-2:-5):(b===31||b===35)?(p===6?2:-3):tuning[b]??0
        const dynamic=/[XYDW]/.test(key)?103:[98,62,79,72,96,66,81,68][p]
        const levelBias=(b===14||b===15)?.65:b>=24&&b<=26?.77:b===37?1.04:1
-       emit(b*8+p,key,(key==='q'||key==='Y')?pitch:0,Math.round(dynamic*levelBias))
+       emit(b*8+p,key,Math.round(dynamic*levelBias))
      }
    }
-   for(const [idx,,key,first,tune,velocity] of coda)if(level>=first)emit(idx,key,tune,velocity)
+   for(const [idx,,key,first,velocity] of coda)if(level>=first)emit(idx,key,velocity)
  }
 }
 module.exports=writeRiver

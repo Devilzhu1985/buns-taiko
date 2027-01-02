@@ -15,8 +15,10 @@ assert.ok(page.includes('./suno/encore.js'))
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/encore.js'),'utf8'),{window})
 assert.ok(page.includes('./suno/voices.js'))
 require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/voices.js'),'utf8'),{window})
+assert.ok(page.includes('./suno/blink.js')&&page.includes('./film.js'))
+require('node:vm').runInNewContext(fs.readFileSync(path.join(assets,'suno/blink.js'),'utf8'),{window})
 const festival=window.BunsFestival
-assert.equal(festival.length,13)
+assert.equal(festival.length,14)
 const side=festival.find(s=>s.id==='sidestep')
 assert.equal(side.drumKit,'club')
 assert.deepEqual(Object.values(side.charts).map(notes=>notes.length),[98,129,138,138])
@@ -29,12 +31,42 @@ for(const notes of Object.values(side.charts)){
 for(const f of ['duel.js','duel.css','sway.js','qr.js']){
  assert.ok(page.includes('./'+f)&&fs.existsSync(path.join(assets,f)))
 }
-assert.equal(new Set(festival.map(s=>s.id)).size,13)
-assert.ok(page.includes("13 首歌曲 · 52 张谱面"))
+assert.equal(new Set(festival.map(s=>s.id)).size,14)
+assert.ok(page.includes("14 首歌曲 · 56 张谱面"))
 assert.ok(page.includes('./suno/charts.js'))
 assert.equal((page.match(/class="pad-btn /g)||[]).length,3)
 const levels=['easy','normal','hard','master']
 assert.deepEqual(Songs.DIFFS.map(d=>d.id),levels)
+// Play the real 196/204 ms right-hand return sequence with input calibration.
+const riverSong=festival.find(s=>s.id==='river')
+for(const diff of ['normal','hard','master']){
+ const session=Engine.createSession(riverSong,diff,{touchMode:true,offsetMs:35})
+ const run=session.state.notes.filter(n=>n.time>=76462&&n.time<=76862)
+ assert.deepEqual(Array.from(run,n=>n.type),['ding','ka','ding'])
+ for(const n of run){
+   const t=n.time+35
+   assert.equal(session.canGlide(n.type==='ka'?'ding':'ka',t),false)
+   assert.equal(session.canGlide(n.type,t),true)
+   assert.equal(session.hit(n.type,t,'finger').kind,'great')
+   assert.equal(session.canGlide(n.type,t),false)
+ }
+ assert.equal(session.state.combo,3)
+}
+{
+ const s=Engine.createSession(riverSong,'easy',{touchMode:true})
+ const notes=s.state.notes
+ const play=n=>{for(const k of n.pads||[Engine.noteColor(n.type)])s.hit(k,n.time,'p'+k)
+   if(s.state.hold)s.pollHold(n.time+n.holdMs)}
+ for(const n of notes.slice(0,14))play(n)
+ assert.ok(s.state.sunshine>.9)
+ s.update(notes[14].time+s.state.missMs+1)
+ assert.ok(s.state.sunshine>.78)
+ s.update(notes[19].time+s.state.missMs+1)
+ assert.ok(s.state.sunshine<.2)
+ play(notes[20]);assert.ok(s.state.sunshine<.3)
+ for(const n of notes.slice(21,42))play(n)
+ assert.ok(s.state.sunshine>.9)
+}
 function checkLadder(s){
  assert.deepEqual(Object.keys(s.charts),levels)
  const {easy,normal,hard,master}=s.charts
@@ -51,7 +83,7 @@ for(const s of Songs.SONGS.concat(festival)){
  let prevEnd=-1
  for(const [a,b] of s.gogoRanges){
    const start=s.grid.indexOf(a),end=s.grid.indexOf(b)
-   assert.ok(a>=prevEnd&&start>=0&&end>start&&start%8===0&&end%8===0,s.title+' peak boundaries')
+   assert.ok(a>=prevEnd&&start>=0&&end>start&&start%8===(s.id==='blink'&&a===139936?4:0)&&(end-start)%8===0,s.title+' peak boundaries')
    prevEnd=b
    const part=easy.filter(n=>n.time>=a&&n.time<b)
    assert.equal(part.length,(end-start)/2,s.title+' peak density')
@@ -66,6 +98,9 @@ for(const s of Songs.SONGS.concat(festival)){
  if(s.id==='river'){
    for(const notes of Object.values(s.charts)){
      assert.equal(notes.at(-1).time,78284)
+     for(const n of notes.filter(n=>n.type==='ding'||n.pads?.includes('ding'))){
+       assert.equal(n.tune,s.dPhrases.some(([a,b])=>a<=n.time&&n.time<b)?-2:0)
+     }
      assert.equal(notes.at(-1).type,'bigDon')
      assert.ok(notes.filter(n=>n.time>=68102&&n.time<75662).every(n=>n.type==='ding'))
    }
@@ -73,9 +108,9 @@ for(const s of Songs.SONGS.concat(festival)){
  let lastStars=0
  if(s.index<5)assert.equal(s.id,Songs.SONGS[s.index].id)
  else{
-   assert.equal(s.id,['sidestep','bell','river','rooftop','popbox','ticket','relay','sleeve'][s.index-5])
+   assert.equal(s.id,['sidestep','bell','river','rooftop','popbox','ticket','relay','sleeve','blink'][s.index-5])
    assert.equal(s.audioUrl,'./suno/'+s.id+'.mp3')
-   assert.ok(fs.statSync(path.join(assets,s.id==='river'?'suno/river.webp':'assets/'+s.id+'.svg')).size>1000)
+   assert.ok(fs.statSync(path.join(assets,['river','blink'].includes(s.id)?'suno/'+s.id+'.webp':'assets/'+s.id+'.svg')).size>1000)
  }
  if(s.edition>=18){
    assert.ok(s.reprises.length>=2 && s.gogoRanges.length===3)
@@ -98,7 +133,12 @@ for(const s of Songs.SONGS.concat(festival)){
   assert.ok(stars>lastStars && stars<=5 && Number.isInteger(stars*2))
   lastStars=stars
   if(festival.includes(s)){
-    if(s.id==='sleeve'){
+    if(s.id==='blink'){
+      assert.equal(s.durationMs,181200)
+      assert.equal(s.gogoRanges[2][0],139936)
+      assert.equal(a.at(-1).time,179937)
+      assert.ok(fs.statSync(path.join(assets,'suno/blink.mp4')).size>30000000)
+    }else if(s.id==='sleeve'){
       assert.equal(s.durationMs,192280)
       assert.equal(a.at(-1).time,189517)
       assert.ok(a.filter(n=>n.time>=155189&&n.time<158950).every(n=>n.velocity<=58))

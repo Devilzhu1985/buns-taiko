@@ -199,7 +199,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===113?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(getSong(s.id).stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===121?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(getSong(s.id).stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -281,6 +281,7 @@
     }
   }
 
+  const riverContacts=new Map()
   function performStrike(color, side, stamp, input, contact=null) {
     if(phase!=='playing'||!session)return
     Audio.unlock()
@@ -295,6 +296,7 @@
     updateHUD()
   }
   function releaseInput(input,stamp){
+    riverContacts.delete(input)
     if(!session?.state.hold || save.autoPlay || (phase!=='playing'&&phase!=='paused'))return
     const ev=session.release(input,Audio.getSongTimeMs(stamp))
     if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
@@ -319,6 +321,7 @@
     phase = 'result'
     Audio.stopSong()
     const sum = session.getSummary()
+    riverContacts.clear()
     stage.pauseFilm()
     Audio.playCue(sum.passed ? 'clear' : 'fail',session.state.song)
 
@@ -462,7 +465,9 @@
       btn.querySelector('.pad-name').textContent=detail
       btn.setAttribute('aria-label',name+'，'+detail)
     }
-    stage.startFilm(river,speed)
+    gameScreen.classList.toggle('blink',song.id==='blink')
+    riverContacts.clear()
+    stage.startFilm(song.id,speed)
     session = createSession(song, save.selectedDiff, {
       offsetMs: save.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
       autoPlay: save.autoPlay,
@@ -542,6 +547,7 @@
     pose.stop()
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
     Audio.pauseSong()
+    riverContacts.clear()
     stage.pauseFilm()
     $('resume-note').hidden=true
     renderPauseDiffs()
@@ -574,6 +580,7 @@
 
   function backToMenu() {
     pose.stop()
+    riverContacts.clear()
     stage.stopFilm()
     request++
     if (rafId) { cancelAnimationFrame(rafId); rafId = null }
@@ -852,15 +859,33 @@
   // A brief swipe can be coalesced into pointerup. Read its final position
   // before releasing, but never accept a cancellation as a completed swipe.
   function moveContact(id,stamp,point){
-    if(phase!=='playing'||!session?.state.hold?.flick)return
-    const ev=session.slide(id,Audio.getSongTimeMs(stamp),point.clientX,point.clientY)
-    if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
+    if(phase!=='playing'||!session)return
+    const h=session.state.hold
+    if(h?.flick&&h.input===id){
+      const ev=session.slide(id,Audio.getSongTimeMs(stamp),point.clientX,point.clientY)
+      if(ev){handleJudgmentEvent(ev,ev.color);updateHUD()}
+      return
+    }
+    const from=riverContacts.get(id)
+    if(!from)return
+    const to=from==='ka'?'ding':'ka'
+    const btn=rightPads[to],r=btn.getBoundingClientRect()
+    const x=point.clientX,y=point.clientY
+    if(!r.width||!r.height||Math.hypot((x-r.left)/r.width-.5,(y-r.top)/r.height-.5)>.46)return
+    // Consume the crossing even in a rest. Holding still cannot play a second note.
+    riverContacts.set(id,to)
+    if(session.canGlide(to,Audio.getSongTimeMs(stamp)))
+      performStrike(to,btn.dataset.side,stamp,id,{x,y,threshold:swipeDistance()})
   }
+  function swipeDistance(){return Math.max(12,Math.min(18,Math.min(innerWidth,innerHeight)*.034))}
   const pads=document.querySelectorAll('.pad-btn')
+  const rightPads=Object.fromEntries(Array.from(pads,b=>[b.dataset.color,b]))
   for(const btn of pads){
     const press=(e,id,point)=>{
       e.preventDefault()
-      const threshold=Math.max(12,Math.min(18,Math.min(innerWidth,innerHeight)*.034))
+      if(point&&phase==='playing'&&session?.state.song.id==='river'&&!save.autoPlay&&btn.dataset.color!=='don')
+        riverContacts.set(id,btn.dataset.color)
+      const threshold=swipeDistance()
       const contact=point?{x:point.clientX,y:point.clientY,threshold}:null
       performStrike(btn.dataset.color,btn.dataset.side,e.timeStamp,id,contact)
     }
@@ -901,6 +926,7 @@
   }
   window.addEventListener('keyup',e=>releaseInput('key:'+(e.code||e.key),e.timeStamp))
   function releaseLostContact(){
+    riverContacts.clear()
     if(session?.state.hold)releaseInput(session.state.hold.input)
   }
   window.addEventListener('blur',releaseLostContact)
@@ -989,10 +1015,10 @@
       return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':grooves.has(song.id)?' · 原谱':'')}
     })
   })
-  if(save.festival!==false && save.lastPremiere!==113){
+  if(save.festival!==false && save.lastPremiere!==121){
     save.selectedSong=festival[0].id
     save.festivalSelection=festival[0].id
-    save.lastPremiere=113
+    save.lastPremiere=121
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)

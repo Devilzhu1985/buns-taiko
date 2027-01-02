@@ -185,6 +185,7 @@
   function createStage(canvas){
     const c=canvas.getContext('2d',{alpha:false})
     const river=window.createRiverStage(canvas,c,label)
+    const blink=window.createBlinkStage(canvas,c,label)
     const bg=document.createElement('canvas')
     let W=0,H=0,D=1,top=0,L=0,Y=0,X=0,R=0,track=0,cached=-1
     let reduced=false,last=null,hit=0,side='L',both=false,party=0,banner='',dust=[],fly=[],gogo=false
@@ -237,7 +238,7 @@
     }
     function strike(hand,strong){side=hand;hit=1;both=strong}
     function celebrate(n){
-      if(river.active)return
+      if(river.active||blink.active)return
       banner=typeof n==='number'?n+' 连击！':n+'！'
       party=1
       sparkle(W*.13,top*.36,35,1.2,undefined,true)
@@ -250,7 +251,7 @@
       both=both||big
       const tone=color==='ding'?gold:color==='ka'?'#39deff':'#ff5327'
       sparkle(X,Y,kind==='roll'?6:Math.round((big?25:kind==='great'?12:7)*(1+showLevel*.67)),big?1.26:.82,[tone,gold,cream,cream])
-      if(!reduced && kind!=='roll'){
+      if(!reduced && !blink.active && kind!=='roll'){
         const voices=pads||[color]
         voices.forEach((key,i)=>fly.push({color:key,age:0,fan:i-(voices.length-1)/2}))
       }
@@ -436,11 +437,11 @@
       }
     }
     function trackView(song,s,t,pulse){
-      const frame=t<s.cautionUntil?'#ff9982':river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
+      const frame=t<s.cautionUntil?'#ff9982':blink.active?blink.accent:river.active?(showLevel>.75?'#ffdc8c':'#b7c9b9'):gogo||showLevel>=.76?gold:'#ffd691'
       const line=clamp(L*.037,2,7)
-      c.fillStyle=river.active?'#102526':ink;c.fillRect(0,top,W,L)
+      c.fillStyle=blink.active?'#0b1618':river.active?'#102526':ink;c.fillRect(0,top,W,L)
       c.fillStyle=frame;c.fillRect(0,top+2,W,line);c.fillRect(0,H-line-2,W,line)
-      c.fillStyle=river.active?'#213a3c':gogo?'#47172c':'#21233e'
+      c.fillStyle=blink.active?(gogo?'#312028':'#1b272d'):river.active?'#213a3c':gogo?'#47172c':'#21233e'
       c.fillRect(0,Y-R*1.16,W,2.32*R)
       const xAt=ms=>X+(ms-t)*track
       c.fillStyle='#fff4df30'
@@ -647,6 +648,7 @@
       const target=river.active?s.sunshine:(s.arrangement??s.energy)
       showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))
       if(river.active)river.draw(s,t,dt,pulse,W,top)
+      else if(blink.active)blink.draw(s,t,dt,pulse,W,top)
       else{
         scenery(song)
         lights(song,s,t,pulse)
@@ -676,8 +678,12 @@
       if(s.dancing)danceMarquee(s)
       if(last)last.age+=dt
     }
-    return {startFilm:river.start,stopFilm:river.stop,pauseFilm:river.pause,resumeFilm:river.resume,
-      resize,draw,reset,strike,celebrate,triggerHitVisual,setReducedMotion:v=>{reduced=v;river.reduce(v);if(v){dust=[];fly=[]}}}
+    return {
+      startFilm(id,speed){river.start(id==='river',speed);blink.start(id==='blink',speed)},
+      stopFilm(){river.stop();blink.stop()},
+      pauseFilm(){river.pause();blink.pause()},
+      resumeFilm(){river.resume();blink.resume()},
+      resize,draw,reset,strike,celebrate,triggerHitVisual,setReducedMotion:v=>{reduced=v;river.reduce(v);blink.reduce(v);if(v){dust=[];fly=[]}}}
   }
   window.BunsArt={createStage,bunSprites}
 })()

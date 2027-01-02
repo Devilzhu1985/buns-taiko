@@ -81,7 +81,7 @@
 
   function render(count,total,done){
     const ok=done&&count===total
-    $('offline-title').textContent=ok?'离线就绪 · 18 首歌曲':done?'还有曲目未缓存':'正在保存离线曲库'
+    $('offline-title').textContent=ok?'离线就绪 · 19 首歌曲':done?'还有曲目未缓存':'正在保存离线曲库'
     $('offline-meter').max=total
     $('offline-meter').value=count
     $('offline-detail').textContent=ok?'全部 72 张谱面可离线游玩':count+' / '+total+' 个影音文件 · '+(done?'请联网重试':'可以边下载边玩')
