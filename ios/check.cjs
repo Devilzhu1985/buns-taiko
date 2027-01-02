@@ -42,8 +42,8 @@ const family=process.argv[2]||'webkit'
    assert.equal(await pads.count(),3)
    if(await p.locator('.game-screen.blink').count()){
      const reel=await p.locator('.mv-reel').boundingBox()
-     assert.equal(reel.width,width)
-     assert.equal(reel.height,height)
+     // WebKit lays out 100dvh in fractional CSS pixels (e.g. 843.984375).
+     assert.ok(Math.abs(reel.width-width)<.5&&Math.abs(reel.height-height)<.5,JSON.stringify(reel))
      assert.equal(await p.locator('.mv-clean').count(),0)
      assert.equal(await p.locator('.mv-reel img').evaluate(el=>getComputedStyle(el).objectFit),'contain')
    }
