@@ -2,6 +2,8 @@
 
 [iPhone / iPad 版](https://devilzhu1985.github.io/buns-taiko/ios/) · [下载安卓版 APK](https://github.com/Devilzhu1985/buns-taiko/releases/latest/download/Buns-Taiko.apk) · [经典网页版](https://devilzhu1985.github.io/buns-taiko/?classic)
 
+开发、调音、改谱和发布请先读 [交接手册](HANDOFF.md)。下方按版本保留历史记录，旧版编谱命令不适用于当前曲库。
+
 ## 手机版 1.26.0 · 框鼓与牛铃
 
 - 18 首曲目的咚保留每首歌自己的音色，音量调到 110%。咔用闷框鼓，叮用降三个半音的牛铃。红蓝、红黄各叠加两种实际鼓声。
@@ -104,7 +106,7 @@
 
 新增国风抒情曲《多留一寸》完整版（3 分 12 秒）。四档分别有 243、323、410、557 个击打点。全曲库简单档的高潮用重复四拍，进阶难度逐步加入加花、双击与短划。Android 在 8、20、40 连击时逐档增强震动。点「自动观摩」可听整首示范。手打时只响应你的操作。红蓝双击奏双槌重音，红黄双击把原来的叮声叠在低鼓上。大红鼓短划放出低频余韵，大蓝鼓短划带出回弹。《渡江令》改用大鼓、清脆响木与古琴，后半段两次呼应后跟随琴弦渐收。新谱使用独立好友榜，旧谱个人纪录保留。
 
-在 `android/score/` 下，`parts.cjs` 和 `chorus.cjs` 负责基础鼓句和高潮，`river.cjs` 和 `sleeve.cjs` 分别为《渡江令》《多留一寸》编排，时间细分与低音参考在 `timing.json`，日系摇滚副歌单独记在 `relay.json`。改谱后运行 `node android/score/compose.cjs`，然后用 `node android/score/compose.cjs --check` 和 `node android/check.cjs` 验证。六套击鼓采样由 Sound 生成的单击音色混制，古琴曲使用专属采样。
+在 `android/score/` 下，`parts.cjs` 和 `chorus.cjs` 负责基础鼓句和高潮，`river.cjs` 和 `sleeve.cjs` 分别为《渡江令》《多留一寸》编排，时间细分与低音参考在 `timing.json`，日系摇滚副歌单独记在 `relay.json`。当时使用的 `android/score/compose.cjs` 会覆盖现行谱面，当前流程见[曲库与改谱](HANDOFF.md#曲库与改谱流程)。六套击鼓采样由 Sound 生成的单击音色混制，古琴曲使用专属采样。
 
 iPhone、iPad 与 Android 共用 13 首新曲、5 首经典曲和 72 张谱面。新曲特辑还收录日系摇滚《黎明接力》、纯口技《气泡快递》和日系城市流行《蓝色车票》。
 
