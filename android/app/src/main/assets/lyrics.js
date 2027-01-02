@@ -1,6 +1,37 @@
-// Line starts and releases (ms) from the eight selected vocal performances.
+// Line starts and releases (ms) from the nine selected vocal performances.
 // The beatbox part uses syllables rather than repeating a line through rests.
 window.BunsLyrics={
+  train:[
+    [9475,11784,"You drew a house on the window"],
+    [13036,15486,"With the tip of your finger"],
+    [18285,21969,"I put a light in the upstairs room"],
+    [27020,29372,"We rode that train through the winter"],
+    [30459,33634,"Past the street where you lived"],
+    [34939,39770,"Just to steal ten more minutes for two"],
+    [43491,47163,"One more stop, darling, one more stop"],
+    [48082,51436,"Let the doors close, let the rain come down"],
+    [52187,56246,"I could spend my whole life going round and round"],
+    [56752,60471,"With your hand in mine and the lights of this town"],
+    [61337,63272,"One more stop"],
+    [65812,67909,"Before we get out"],
+    [71898,74146,"I took the late train on Sunday"],
+    [75324,77928,"For the first time in years"],
+    [80755,84495,"There was somebody there in your seat"],
+    [88106,92094,"I was halfway to drawing that house in the glass"],
+    [92799,95714,"When a voice said, “You missed out the trees”"],
+    [96547,100277,"One more stop, darling, one more stop"],
+    [101064,104386,"Let the doors close, let the rain come down"],
+    [105074,109131,"I could spend my whole life going round and round"],
+    [109704,113363,"With your hand in mine and the lights of this town"],
+    [114685,116694,"You drew two trees"],
+    [117290,118843,"I drew the light"],
+    [119819,123551,"Neither of us got off that night"],
+    [125426,129056,"One more stop, darling, one more stop"],
+    [129934,133570,"Let the doors close, let the rain come down"],
+    [133928,137944,"I could spend my whole life going round and round"],
+    [138516,142220,"With your hand in mine and the lights of this town"],
+    [143647,145755,"One more stop"]
+  ],
   blink:[
     [16595,19266,"在洗衣店门口躲雨的那晚"],
     [20117,22788,"两杯冰茶，冰都化了一半"],

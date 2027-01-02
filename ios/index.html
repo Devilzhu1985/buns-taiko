@@ -48,7 +48,7 @@
       <div id="diff-group" class="diff-group"></div>
       <div id="lesson" aria-live="polite"></div>
       <button id="btn-play" class="play-btn launch" type="button">开始敲鼓</button>
-      <div class="foot"><span>v1.26.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">蓝金可来回滑 · 金圈大包短划</span></div>
+      <div class="foot"><span>v1.27.0</span><span class="desk-keys">F / J 咚　空格 叮　D / K 咔　Esc 暂停</span><span class="touch-keys">蓝金可来回滑 · 金圈大包短划</span></div>
       <div id="notice" role="status" hidden></div>
     </main>
   </section>
@@ -112,7 +112,7 @@
   <div id="library-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="切换曲库">
     <div class="modal-card library">
       <h2>我的曲库</h2>
-      <button id="use-festival" class="collection"><b>新曲特辑</b><small>14 首歌曲 · 56 张谱面</small></button>
+      <button id="use-festival" class="collection"><b>新曲特辑</b><small>15 首歌曲 · 60 张谱面</small></button>
       <button id="use-original" class="collection"><b>经典曲库</b><small>5 首分层配乐 · 20 张谱面</small></button>
       <p>两套曲库独立保存成绩和选曲进度。<br>新曲由 Suno 生成，仅供个人非商业使用。</p>
       <div class="modal-actions">
@@ -179,6 +179,8 @@
       <div class="modal-actions">
         <button id="btn-resume" class="play-btn" type="button">继续演奏</button>
         <button id="btn-restart" class="btn-secondary" type="button">重新开始</button>
+        <button id="btn-demo" hidden class="btn-secondary" type="button">再听示范</button>
+        <button id="btn-whole" hidden class="btn-secondary" type="button">挑战整首</button>
         <button id="btn-back-menu" class="btn-secondary" type="button">返回选歌</button>
       </div>
     </div>
@@ -187,7 +189,7 @@
   <!-- ========== SETTINGS MODAL ========== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.26.0</h2>
+      <div class="tablet-layout" id="settings-layout"></div><h2>游戏设置 · v1.27.0</h2>
       <div class="setting-row">
         <label for="opt-groove">三首律动曲</label>
         <select id="opt-groove" title="Side Step、蓝色车票、我来撞钟">
@@ -232,13 +234,25 @@
         </div>
         <div id="bt-panel" hidden>
           <div class="setting-row">
-            <label for="bt-delay">总延迟</label>
+            <label for="bt-slot">本机预设</label>
+            <select id="bt-slot"><option value="0">耳机 1</option><option value="1">耳机 2</option><option value="2">游戏模式</option></select>
+          </div>
+          <div class="setting-row">
+            <label for="bt-hits">手打反馈</label>
+            <select id="bt-hits"><option value="smart">智能防回声</option><option value="soft">轻声</option><option value="full">原声</option><option value="mute">仅画面和震动</option></select>
+          </div>
+          <p id="bt-explain" class="small"></p>
+          <div class="setting-row">
+            <label for="bt-delay">画面</label>
             <input id="bt-delay" type="range" min="0" max="500" step="5" value="0">
             <span class="setting-val" id="bt-val">自动</span>
           </div>
-          <div class="setting-row">
-            <label for="bt-hits">敲鼓回声</label>
-            <select id="bt-hits"><option value="soft">轻声</option><option value="full">原声</option><option value="mute">静音 · 保留震动</option></select>
+          <button type="button" class="btn-secondary" id="bt-flash"><i aria-hidden="true"></i><span>听声音，对亮点</span></button>
+          <p class="small">亮点早就向右调，晚就向左调。对好后听声音跟拍。</p>
+          <div class="setting-row" id="bt-tap-row">
+            <label for="bt-tap">判定</label>
+            <input id="bt-tap" type="range" min="5" max="500" step="5">
+            <span class="setting-val" id="bt-tap-val"></span>
           </div>
         </div>
         <p class="small" id="output-status"></p>
@@ -247,9 +261,12 @@
         <input id="opt-offset" type="range" min="-220" max="220" step="5" value="0">
         <span id="opt-offset-val" class="setting-val">0 ms</span>
       </div>
-        <button id="reset-sync" class="btn-secondary">恢复外放默认</button>
         <button id="calibrate" class="btn-secondary">跟拍校准</button>
-        <p class="small">听木击声跟着点 8 下。蓝牙校准同步画面和判定，外放校准只调整判定。</p>
+        <p id="cal-tip" class="small">跟着木击声点 8 下，校准外放判定。</p>
+        <div class="sync-actions">
+          <button id="bt-reset" class="btn-secondary" hidden>重置这组</button>
+          <button id="reset-sync" class="btn-secondary">恢复外放默认</button>
+        </div>
       </section>
       <div class="setting-row">
         <label for="opt-haptic">敲鼓与回拍震动</label>
@@ -371,7 +388,7 @@
         </ol>
         <div class="offline-box">
           <strong id="offline-title" role="status">正在检查离线曲库</strong>
-          <progress id="offline-meter" max="26" value="0" aria-label="离线曲库进度"></progress>
+          <progress id="offline-meter" max="28" value="0" aria-label="离线曲库进度"></progress>
           <span id="offline-detail">可边下载边玩</span>
         </div>
         <button type="button" class="btn-secondary" id="retry-offline" hidden>重试下载</button>
@@ -393,6 +410,7 @@
   <script src="./suno/encore.js"></script>
   <script src="./suno/voices.js"></script>
   <script src="./suno/blink.js"></script>
+  <script src="./suno/train.js"></script>
   <script src="./grooves.js"></script>
   <script src="./progression.js"></script>
   <script src="./arrangements.js"></script>

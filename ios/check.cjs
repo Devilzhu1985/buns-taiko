@@ -66,7 +66,7 @@ const family=process.argv[2]||'webkit'
  await p.goto(start+'index.html')
  await p.waitForSelector('.song-card.selected')
  assert.equal(p.url(),start+'ios/')
- assert.equal(await p.locator('.song-card').count(),14)
+ assert.equal(await p.locator('.song-card').count(),15)
  await ready()
  await p.evaluate(()=>{
    const key='bunstaiko-save-1'
@@ -79,7 +79,7 @@ const family=process.argv[2]||'webkit'
  await p.locator('#diff-group .master').tap()
  assert.equal(await p.locator('#diff-group .master.active').count(),1)
  await tap('btn-android')
- assert.match(await p.innerText('#offline-title'),/离线就绪.*19/)
+ assert.match(await p.innerText('#offline-title'),/离线就绪.*20/)
  await tap('close-apple')
  await play()
  await p.locator('#diff-group .easy').tap()
@@ -101,8 +101,8 @@ const family=process.argv[2]||'webkit'
  assert.equal(await p.textContent('#player-label'),'小鼓手')
  assert.equal(await p.locator('body').getAttribute('data-layout'),'table')
  await tap('btn-ranking')
- // Nineteen songs plus four independent alternate-chart rankings.
- assert.equal(await p.locator('#rank-song option').count(),23)
+ // Twenty songs plus four independent alternate-chart rankings.
+ assert.equal(await p.locator('#rank-song option').count(),24)
  assert.deepEqual(await p.locator('#rank-diff option').evaluateAll(opts=>opts.map(o=>o.value)),['easy','normal','hard','master'])
  assert.equal(await p.locator('#rank-song option[value^="groove1:"]').count(),2)
  assert.equal(await p.locator('#rank-song option[value="groove2:sidestep"]').count(),1)
@@ -111,7 +111,9 @@ const family=process.argv[2]||'webkit'
  await tap('btn-share')
  assert(await p.locator('#apple-qr').evaluate(el=>el.naturalWidth>0))
  await tap('close-apple')
- assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'别眨眼')
+ assert.equal(await p.locator('.song-card.selected .song-title').textContent(),'One More Stop')
+ await play()
+ await p.locator('.artwork.blink').tap()
  await play()
  assert.equal(await p.locator('.blink-film').count(),0)
  assert.equal(await p.locator('.mv-reel').count(),0)
@@ -146,15 +148,33 @@ const family=process.argv[2]||'webkit'
     const note=chart.find(n=>n.type==='ding')
     BunsAudio.strike('ding',{kind:'great',note})
     const bell=hits[0][0]
+    const kit=BunsDrumProfiles.forSong(song)
+    const mv=song.id==='blink'||song.id==='train'
+    if(mv){
+      expect(kit.tune&&kit.file===(song.id==='blink'?'rain-dance':'window-light'),'Missing MV kit')
+      expect(hits.length===1&&bell!==cowbell,'Missing pitched mallet')
+      const rates=new Set()
+      for(const n of chart.filter(n=>n.type==='ding')){
+        hits.length=0
+        BunsAudio.strike('ding',{kind:'great',note:n})
+        expect(hits.length===1&&hits[0][0]===bell&&Math.abs(hits[0][1]-2**(kit.tune('q',song,n)/12))<1e-5,'Incorrect pitched hit')
+        rates.add(hits[0][1])
+      }
+      expect(rates.size>=3,'No melodic movement')
+      hits.length=0
+      BunsAudio.strike('ka')
+      expect(hits.length===1&&hits[0][0]!==bell,'Missing MV hand percussion')
+    }else{
     expect(hits.length===1&&Math.abs(hits[0][1]-(song.id==='river'?2**(note.tune/12):2**(-3/12)))<1e-5,'Yellow pitch or duplicate note')
     if(song.id!=='river'){
       cowbell??=bell
       expect(bell===cowbell&&Math.abs(bell.duration-.64)<.001,'Missing cowbell')
       hits.length=0
       BunsAudio.strike('ka',{kind:'great',note:chart.find(n=>n.type==='ka')})
-      expect(hits.length===1&&hits[0][0]!==bell&&hits[0][1]===1&&Math.abs(hits[0][0].duration-.64)<.001,'Missing muted frame drum')
+      expect(hits.length===1&&hits[0][0]!==bell&&[.39,.235].some(d=>Math.abs(hits[0][0].duration-d)<.001),'Missing original rim')
     }else{
       expect(bell!==cowbell&&BunsDrumProfiles.forSong(song)===null,'River must keep native guqin')
+    }
     }
     for(const right of ['ka','ding']){
       const pair=chart.find(n=>n.pads?.includes(right))
@@ -178,7 +198,10 @@ const family=process.argv[2]||'webkit'
         expect(initial===(type==='bigDon'?1:2)&&hits.length===(type==='bigDon'?2:4),'Changed River swipe')
       }else{
         expect(initial===hits.length,'Swipe triggered a duplicate hit')
-        if(type==='bigDon')expect(initial===1&&Math.abs(hits[0][1]-2**(-2/12))<1e-5,'Deep single hit')
+        if(mv){
+          expect(initial===(type==='bigDon'?1:2),'Incorrect MV swipe')
+          if(initial===2)expect(hits[0][0]!==hits[1][0]&&Math.abs(hits[1][2]-hits[0][2]-song.beatMs/8000)<1e-5,'MV double stroke')
+        }else if(type==='bigDon')expect(initial===1&&Math.abs(hits[0][1]-2**(-2/12))<1e-5,'Deep single hit')
         else{
           expect(initial===2&&hits[0][0]===hits[1][0]&&hits.every(h=>Math.abs(h[1]-2**(-3/12))<1e-5),'Tambourine pair')
           expect(Math.abs(hits[1][2]-hits[0][2]-song.beatMs/8000)<1e-5,'Tambourine beat fraction')
@@ -191,7 +214,7 @@ const family=process.argv[2]||'webkit'
   }finally{AudioBufferSourceNode.prototype.start=original}
   return list
  })
- assert.equal(loaded.length,19)
- console.log('Cold reload, offline QR, classic audio and all 19 offline decodes passed.')
+ assert.equal(loaded.length,20)
+ console.log('Cold reload, offline QR, classic audio and all 20 offline decodes passed.')
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close())

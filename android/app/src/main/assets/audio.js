@@ -229,10 +229,20 @@
     const hit=s.profile?.recipe.hits[symbol]
     if(!hit)return original(symbol,n,when,volume)
     const [id,level,semitones]=hit
-    const gain=volume*level/100,pitch=2**(semitones/12)
+    const tune=s.profile.recipe.tune
+    const shift=tune?tune(symbol,s.song,n,n?0:getSongTimeMs()):0
+    const gain=volume*level/100,pitch=2**((semitones+shift)/12)
     if(id===-1)return original(symbol,n,when,gain,pitch)
     const velocity=Math.max(.64,Math.min(1.12,(n?.velocity??94)/100))
-    one(s.profile.clips[id],when,pitch,gain*velocity,s.fx)
+    if(tune&&symbol==='q'){
+      // Leave space around the voice. Release the previous resonator when
+      // playing a new pitch, including on the second hand of a chord.
+      if(s.string&&when>=s.string.when)s.string.gain.gain.setTargetAtTime(0,when,.024)
+      const bus=ctx.createGain()
+      bus.connect(s.fx)
+      s.string={gain:bus,when}
+      one(s.profile.clips[id],when,pitch,gain*velocity,bus)
+    }else one(s.profile.clips[id],when,pitch,gain*velocity,s.fx)
   }
   function original(symbol,n,when,volume=1,transpose=1){
     const s=current
@@ -260,7 +270,7 @@
         gain.connect(fx)
         const level=.92*(n?.velocity??70)/100
         // Free taps and late hits should follow the same harmonic bed as the chart.
-        const time=n?.time??getSongTimeMs()
+        const time=n?.time??window.BunsEngine.mediaTime(s.song,getSongTimeMs())
         const tune=n?.tune??(s.song.dPhrases.some(([a,b])=>a<=time&&time<b)?-2:0)
         one(bank.ding,when,2**(tune/12),level*volume,gain)
         s.string={gain,when}
@@ -390,17 +400,19 @@
   function detectRoute(){
     if(!window.BunsRoute||mode!=='auto')return
     if(pendingRoute)return pendingRoute
-    nativeBT=false
     pendingRoute=new Promise(resolve=>{
       let done=false
       function finish(bt){
         if(done)return
-        done=true;nativeBT=bt;resolve()
-        window.onOutputRoute?.()
+        done=true
+        const changed=bt!=null&&bt!==nativeBT
+        if(bt!=null)nativeBT=bt
+        resolve()
+        if(mode==='auto')window.onOutputRoute?.(changed)
       }
       window.BunsRoute.onmessage=e=>finish(e.data==='bt')
-      setTimeout(()=>finish(false),160)
-      try{window.BunsRoute.postMessage('check')}catch{finish(false)}
+      setTimeout(()=>finish(null),450)
+      try{window.BunsRoute.postMessage('check')}catch{finish(null)}
     }).finally(()=>{pendingRoute=null})
     return pendingRoute
   }
@@ -478,6 +490,26 @@
     move(s.core,1-mix)
     move(s.band,mix)
   }
+  // The intro plays once. Loop only the phrase inside the audio renderer,
+  // even if a frame is late. Pad clips crossing the start/end of a recording.
+  function practiceLayer(source,song,offset){
+    const rate=source.sampleRate,frames=ms=>Math.round(ms*rate/1000)
+    const intro=frames(song.practiceAt-song.cueAt),span=frames(song.loopMs)
+    const first=frames(song.practiceAt)+Math.round(offset*rate)-intro
+    const out=ctx.createBuffer(source.numberOfChannels,intro+span,rate)
+    const fade=Math.min(Math.ceil(rate*.003),Math.floor(span/2))
+    for(let i=0;i<source.numberOfChannels;i++){
+      const channel=out.getChannelData(i)
+      const lo=Math.max(0,first),hi=Math.min(source.length,first+out.length)
+      if(hi>lo)channel.set(source.getChannelData(i).subarray(lo,hi),lo-first)
+      for(let k=0;k<fade;k++){
+        channel[out.length-1-k]*=k/fade
+        channel[intro+k]*=k/fade
+        channel[intro-1-k]*=k/fade
+      }
+    }
+    return {out,start:intro/rate}
+  }
   function run(s,target){
     // Latch once per take. Never swap clocks during a song.
     const route=routeInfo()
@@ -485,12 +517,16 @@
     const now=target==null?ctx.currentTime+.095:
       (s.btDelay?ctx.currentTime-s.btDelay:heardTime())+(target-performance.now())/1000
     s.zero=now-s.at/1000/s.speed
-    s.last=s.at-95*s.speed
+    s.last=s.paused?s.at:s.at-(95+route.delay)*s.speed
     s.paused=false
     const bus=target=>{const node=ctx.createGain();node.connect(target);return node}
     s.group=bus(music)
     if(s.song.soloBacking)s.group.gain.value=0
-    if(s.song.practiceAt!=null){
+    const looping=s.song.loopMs&&!s.chart&&!s.preview
+    if(looping){
+      s.group.gain.setValueAtTime(0,now)
+      s.group.gain.linearRampToValueAtTime(1,now+.025)
+    }else if(s.song.practiceAt!=null){
       const end=s.zero+s.song.durationMs/1000/s.speed
       s.group.gain.setValueAtTime(0,now)
       s.group.gain.linearRampToValueAtTime(1,Math.min(now+.12,end))
@@ -498,16 +534,34 @@
       s.group.gain.linearRampToValueAtTime(0,end)
     }
     s.fx=bus(drums)
-    if(route.wireless&&!s.chart&&!s.preview)s.fx.gain.value=wirelessHits==='mute'?0:wirelessHits==='soft'?.31:1
+    // A delayed tap cannot be sent back in time. Suppress the second pulse
+    // only for high-lag solo play. Never synthesize an unplayed chart hit.
+    if(route.wireless&&!s.chart&&!s.preview){
+      const smart=wirelessHits==='smart'
+      const quiet=smart&&!s.song.partRole&&route.delay>=100
+      s.fx.gain.value=quiet||wirelessHits==='mute'?0:wirelessHits==='soft'||(smart&&!route.delay)?.31:1
+    }
     s.string=null
     s.sources=[]
     function layer(buffer,out){
       const node=ctx.createBufferSource()
-      node.buffer=buffer
       node.playbackRate.value=s.speed
       node.connect(out)
       const offset=buffer===s.rhythm?s.coreDelay:0
-      node.start(Math.max(now,s.zero),Math.max(0,s.at/1000)+offset)
+      if(looping){
+        s.clips??=new Map()
+        if(!s.clips.has(buffer))s.clips.set(buffer,practiceLayer(buffer,s.song,offset))
+        const clip=s.clips.get(buffer),{cueAt,practiceAt,loopMs}=s.song
+        node.buffer=clip.out
+        node.loop=true
+        node.loopStart=clip.start
+        node.loopEnd=clip.out.duration
+        const pos=s.at<practiceAt?s.at:practiceAt+(s.at-practiceAt)%loopMs
+        node.start(now+Math.max(0,cueAt-pos)/1000/s.speed,Math.max(0,pos-cueAt)/1000)
+      }else{
+        node.buffer=buffer
+        node.start(Math.max(now,s.zero),Math.max(0,s.at/1000)+offset)
+      }
       s.sources.push(node)
       return node
     }
@@ -594,11 +648,12 @@
     activateOutput()
     const bus=clicks=unlock().createGain()
     await prepare()
+    if(!await running())throw Error('audio suspended')
     if(clicks!==bus)return
     bus.connect(drums)
     const first=ctx.currentTime+.4
     for(let i=0;i<16;i++)one(samples.ka,first+i*(wireless?.72:.5),i%4===0?1.15:1,.83,bus)
-    return ()=>1000*((wireless?ctx.currentTime:heardTime())-first)
+    return (systemClock=false)=>1000*((wireless&&!systemClock?ctx.currentTime:heardTime())-first)
   }
   function restoreBacking(){
     if(current?.song.soloBacking&&current.group)current.group.gain.setTargetAtTime(1,ctx.currentTime,.12)

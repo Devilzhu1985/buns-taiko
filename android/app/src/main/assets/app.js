@@ -78,7 +78,22 @@
   if(!DIFFS.some(d=>d.id===save.selectedDiff))save.selectedDiff=save.selectedDiff==='light'?'normal':'easy'
   // A stale forced Bluetooth profile must not survive unplugging the headset.
   if(save.output==='bt')save.output='auto'
-  Audio.configureOutput(save.output,save.btMs,save.btHits)
+  // Anonymous local presets: choosing an output never rewrites speaker timing.
+  const freshBT=()=>({ms:0,tap:0,hits:'smart',spread:null,locked:false})
+  if(!Array.isArray(save.btSlots)||save.btSlots.length!==3){
+    save.btSlots=[freshBT(),freshBT(),freshBT()]
+    const ms=Math.max(0,Math.min(500,Number(save.btMs)||0))
+    Object.assign(save.btSlots[0],{ms,tap:ms,hits:['full','mute'].includes(save.btHits)?save.btHits:'smart'})
+  }
+  save.btSlot=[1,2].includes(save.btSlot)?save.btSlot:0
+  const headset=()=>save.btSlots[save.btSlot]
+  const configure=()=>Audio.configureOutput(save.output,headset().ms,headset().hits)
+  function inputOffset(auto,speed){
+    if(auto)return 0
+    const bt=headset()
+    return (Audio.routeInfo().wireless?bt.tap-bt.ms:save.offsetMs)*speed
+  }
+  configure()
   Audio.setVolumes(save.bgmVol / 100, save.sfxVol / 100)
   stage.setReducedMotion(save.reducedMotion)
   document.body.classList.toggle('reduce',save.reducedMotion)
@@ -195,7 +210,7 @@
       const pos=s.index>=4?'center':(s.index%2?'99%':'1%')+' '+(s.index>1?'99%':'1%')
       const dur=Math.round(s.durationMs/1000)
       card.innerHTML=`<button class="song-main" aria-pressed="${selected}">
-        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===121?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(getSong(s.id).stars[save.selectedDiff])}</span>
+        <span class="artwork ${s.id}" style="background-position:${pos}"><b>${useDance(s.id)?'齐舞':useGroove(s.id)?'律动':s.id==='sidestep'?'原谱':s.edition===127?'NEW':s.edition===18?'新版':String(SONGS.indexOf(s)+1).padStart(2,'0')}</b>${rating(getSong(s.id).stars[save.selectedDiff])}</span>
         <span class="song-info"><span class="song-title">${s.title}</span>
           <span class="song-meta"><b>${s.bpm} BPM</b> · ${s.genre} · ${Math.floor(dur/60)}:${String(dur%60).padStart(2,'0')}</span>
           ${rec?'<span class="record">'+(current?'':'旧谱 ')+String(rec.grade).replace(/[^SABCD]/g,'')+(rec.fullCombo?' ★':'')+'<em>　最高 '+Number(rec.score).toLocaleString()+'</em></span>':''}
@@ -275,7 +290,7 @@
       const big = ev.note && isBig(ev.note.type)
       const col = colorHint || (ev.note && window.BunsEngine.noteColor(ev.note.type)) || 'don'
       stage.triggerHitVisual(col, ev.kind, big || Boolean(ev.note.pads),ev.note.pads,ev.angle)
-      if(!session.state.autoPlay)timings.push(session.state.lastJudge.deltaMs)
+      if(!session.state.autoPlay&&session.state.song.practiceAt==null)timings.push(session.state.lastJudge.deltaMs)
       if(ev.combo===10||ev.combo%25===0)stage.celebrate(ev.combo)
       return
     }
@@ -389,7 +404,7 @@
     else $('btn-res-menu').textContent='返回选歌'
     lesson=practice?stats.song:duel.playing()||stats.autoPlay?null:window.BunsEngine.lessonFor(stats)
     practiceButton.hidden=!lesson
-    if(lesson)practiceButton.textContent=(practice?'再练两小节':'练这两小节')+' · '+clockText(Math.max(0,lesson.practiceAt))+'　先听再敲'
+    if(lesson)practiceButton.textContent='循环练两小节 · '+clockText(Math.max(0,lesson.practiceAt))
     if(practice)$('performance-summary').textContent='分段练习 · 不计入整曲成绩'
     $('res-ranking').hidden=practice
     $('btn-res-retry').textContent=practice?'挑战整首':'再来一局'
@@ -408,7 +423,10 @@
     pose.tick(session.state,songMs)
     duel.update(session.state)
     const sections=session.state.song.sections
-    while(partIndex+1<sections.length&&songMs>=sections[partIndex+1].time){
+    const position=window.BunsEngine.mediaTime(session.state.song,songMs)
+    if(position<(session.state.lastPosition??-Infinity))partIndex=-1
+    session.state.lastPosition=position
+    while(partIndex+1<sections.length&&position>=sections[partIndex+1].time){
       const part=sections[++partIndex]
       session.state.part=part.name
       session.state.partStart=part.time
@@ -430,7 +448,9 @@
     const song=session.state.song
     if(song.practiceAt!=null){
       const remaining=Math.ceil((song.practiceAt-songMs)/song.beatMs)
-      const prompt=(session.state.autoPlay?'先听示范':'轮到你了')+(remaining>0?'　'+remaining:'')
+      const {autoPlay,round,lastHits,completed=0}=session.state
+      const label=autoPlay?'示范一次':'第 '+(round+completed)+' 轮'+(lastHits?' · 上轮 '+lastHits:'')
+      const prompt=label+(remaining>0?'　'+remaining:'')
       if(lessonCue.textContent!==prompt)lessonCue.textContent=prompt
     }else if(song.calls){
       const x=song.calls.find(b=>songMs>=song.grid[b-16]-song.beatMs&&songMs<song.grid[b]+song.beatMs)
@@ -443,8 +463,8 @@
         lessonCue.textContent=prompt;lessonCue.dataset.turn=mine||together?'you':'listen'
       }
     }
-    const origin=song.cueAt??0
-    const progress=Math.floor(Math.min(1,Math.max(0,(songMs-origin)/(song.durationMs-origin)))*2000)
+    const origin=song.practiceAt??0
+    const progress=Math.floor(Math.min(1,Math.max(0,(position-origin)/(song.loopMs||song.durationMs)))*2000)
     if(progress!==session.state.progress){
       session.state.progress=progress
       $('progress').style.transform='scaleX('+progress/2000+')'
@@ -453,8 +473,8 @@
 
     if (session.state.finished) {
       if(song.practiceAt!=null){
-        if(session.state.autoPlay)startGame({lesson:song,demo:false})
-        else finishSong()
+        // Only the demo ends. Manual practice loops on the audio clock.
+        startGame({lesson:song,demo:false,round:session.state.round})
         return
       }
       const result=session.getSummary()
@@ -512,17 +532,20 @@
       btn.querySelector('.pad-name').textContent=detail
       btn.setAttribute('aria-label',name+'，'+detail)
     }
-    gameScreen.classList.toggle('blink',song.id==='blink')
+    gameScreen.classList.toggle('blink',song.id==='blink'||song.id==='train')
     glideContacts.clear()
     stage.startFilm(song.id,speed,autoPlay)
     session = createSession(song, difficulty, {
-      offsetMs: autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed,
-      autoPlay: autoPlay,
+      offsetMs: inputOffset(autoPlay,speed),
+      autoPlay: autoPlay,loop:practice,
       touchMode,
       judgeMode: match?.judge||save.judgeMode
     })
     try{
       beginPose(match?.permission)
+      if(practice){
+        session.state.round=match.round||1
+      }
       session.state.duel=!!match?.duel
       session.state.speed=speed
       const started=await Audio.startSong(song,{speed,target:match?.target,chart:autoPlay?song.charts[save.selectedDiff]:null})
@@ -535,7 +558,7 @@
       menuScreen.inert=pauseModal.inert=resultModal.inert=false
     }
     if(document.hidden){backToMenu();return}
-    session.state.offsetMs=autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*speed
+    session.state.offsetMs=inputOffset(autoPlay,speed)
     stage.reset()
     partIndex = practice?song.sections.filter(x=>x.time<song.cueAt).length-1:-1
     updateMusic()
@@ -598,7 +621,12 @@
     glideContacts.clear()
     stage.pauseFilm()
     $('resume-note').hidden=true
-    renderPauseDiffs()
+    const practice=session.state.song.practiceAt!=null
+    pauseDiffGroup.hidden=practice
+    $('btn-demo').hidden=!practice||session.state.autoPlay
+    $('btn-whole').hidden=!practice
+    $('btn-restart').textContent=practice?(session.state.autoPlay?'跳过示范':'本轮重来'):'重新开始'
+    if(!practice)renderPauseDiffs()
     pauseModal.classList.remove('hidden')
   }
 
@@ -620,7 +648,7 @@
     $('resume-note').hidden=true
     pauseModal.classList.add('hidden')
     phase='playing'
-    session.state.offsetMs=session.state.autoPlay||Audio.routeInfo().wireless?0:save.offsetMs*session.state.speed
+    session.state.offsetMs=inputOffset(session.state.autoPlay,session.state.speed)
     laneClock=createLaneClock()
     stage.resumeFilm()
     lastFrameMs=performance.now()
@@ -724,7 +752,10 @@
   btnPlay.addEventListener('click', startGame)
   btnPause.addEventListener('click', pauseGame)
   $('btn-resume').addEventListener('click', resumeGame)
-  $('btn-restart').addEventListener('click',()=>startGame(session?.state.song.practiceAt!=null?{lesson,demo:true}:null))
+  $('btn-restart').addEventListener('click',()=>startGame(session?.state.song.practiceAt!=null?
+    {lesson:session.state.song,demo:false,round:session.state.round+(session.state.completed||0)}:null))
+  $('btn-demo').addEventListener('click',()=>startGame({lesson:session.state.song,demo:true,round:session.state.round+(session.state.completed||0)}))
+  $('btn-whole').addEventListener('click',()=>startGame())
   $('btn-back-menu').addEventListener('click', backToMenu)
   $('btn-res-retry').addEventListener('click', startGame)
   $('btn-res-menu').addEventListener('click', backToMenu)
@@ -732,27 +763,68 @@
   // Settings modal
   const optBgm = $('opt-bgm'), optSfx = $('opt-sfx'), optJudge = $('opt-judge'), optOffset = $('opt-offset'), optReduced = $('opt-reduced')
   function syncRouteUI(){
-    const {delay,wireless}=Audio.routeInfo()
+    const {wireless}=Audio.routeInfo(),bt=headset()
     $('output-type').value=save.output
-    $('bt-panel').hidden=!wireless
+    $('bt-panel').hidden=$('bt-reset').hidden=!wireless
     $('local-panel').hidden=wireless
-    $('bt-delay').value=save.btMs
-    $('bt-hits').value=save.btHits
-    $('bt-val').textContent=save.btMs?save.btMs+' ms':'自动'
-    $('output-status').textContent=wireless?(delay?'耳机补偿 '+delay+' ms':'耳机使用系统时钟，可跟拍校准')+' · 手选蓝牙仅本次有效':'当前使用外放计时。戴耳机可手选蓝牙，跟拍校准。'
+    $('bt-slot').value=String(save.btSlot)
+    $('bt-delay').value=bt.ms
+    $('bt-hits').value=bt.hits
+    $('bt-val').textContent=bt.ms?bt.ms+' ms':'自动'
+    $('bt-tap-row').hidden=!bt.ms
+    $('bt-tap').value=bt.tap
+    $('bt-tap-val').textContent=bt.tap+' ms'
+    $('bt-explain').textContent=bt.hits==='smart'?
+      (!bt.ms?'先跟拍校准。单人延迟达 100 ms 时自动关闭晚到的手打声。':
+       bt.ms>=100?'单人用画面和震动反馈，避免晚到的鼓声干扰。':'低延迟，保留手打鼓声。'):
+      bt.hits==='mute'?'保留音乐和击打画面。震动需设备支持。':'耳机会延后播放手打声，影响跟拍可改用智能防回声。'
+    $('output-status').textContent=wireless?
+      (save.output==='bt'?'手选蓝牙仅本次有效':'已识别蓝牙')+(bt.spread==null?'':' · 跟拍波动 '+bt.spread+' ms'):
+      '当前使用外放计时。未识别耳机时，请手选蓝牙。'
+    $('cal-tip').textContent=wireless?'听木击声点 8 下。手调过的画面会保留。总判慢就增加判定值，总判快就减小。':'跟着木击声点 8 下，校准外放判定。'
   }
-  window.onOutputRoute=()=>{if(!settingsModal.classList.contains('hidden'))syncRouteUI()}
+  window.onOutputRoute=changed=>{
+    if(changed){
+      if(ticking||flashing)stopCalibration()
+      if(phase==='playing'&&!duel.playing()){
+        pauseGame()
+        $('resume-note').hidden=false
+        $('resume-note').textContent='声音输出已切换，继续时会重新同步。'
+      }
+    }
+    if(!settingsModal.classList.contains('hidden'))syncRouteUI()
+  }
+  // Only a confirmed change in the Android media route can pause a take.
+  // An output estimate, timer delay or absent bridge is never a route change.
+  if(window.BunsRoute)setInterval(()=>{
+    if(save.output==='auto'&&!document.hidden&&(phase==='playing'||!settingsModal.classList.contains('hidden')))Audio.detectRoute()
+  },1800)
   function setRoute(){
     stopCalibration()
-    Audio.configureOutput(save.output,save.btMs,save.btHits)
+    configure()
     syncRouteUI();persist()
   }
   $('reset-sync').onclick=()=>{
     save.output='local';save.offsetMs=0;setRoute();syncSettingsUI()
   }
   $('output-type').onchange=e=>{save.output=e.target.value;setRoute();Audio.detectRoute()}
-  $('bt-delay').oninput=e=>{save.btMs=Number(e.target.value);setRoute()}
-  $('bt-hits').onchange=e=>{save.btHits=e.target.value;setRoute()}
+  $('bt-slot').onchange=e=>{save.btSlot=Number(e.target.value);setRoute()}
+  $('bt-reset').onclick=()=>{save.btSlots[save.btSlot]=freshBT();setRoute()}
+  $('bt-delay').oninput=e=>{
+    if(!flashing)stopCalibration()
+    const bt=headset()
+    bt.ms=Number(e.target.value)
+    bt.locked=bt.ms>0
+    if(!bt.ms||bt.spread==null&&!bt.tapManual)bt.tap=bt.ms
+    if(!bt.ms){bt.spread=null;bt.tapManual=false}
+    configure();syncRouteUI();persist()
+  }
+  $('bt-tap').oninput=e=>{
+    const bt=headset()
+    bt.tap=Number(e.target.value);bt.tapManual=true;bt.spread=null
+    setRoute()
+  }
+  $('bt-hits').onchange=e=>{headset().hits=e.target.value;setRoute()}
   function syncSettingsUI() {
     syncRouteUI()
     $('opt-mix').value=save.mix
@@ -780,33 +852,60 @@
     note.textContent=ok?'没听见？调高媒体音量，检查蓝牙输出。':'轻点重试，或在 Safari 重新打开。'
   }
   const calibrate=$('calibrate')
-  let calibratingBT=false,clock=null, taps=[], ticking=false, timer=0, generation=0
+  const flash=$('bt-flash')
+  let calibratingBT=false,clock=null,taps=[],ticking=false,flashing=false,frame=0,timer=0,generation=0
   function stopCalibration(){
     generation++;clearTimeout(timer);Audio.endCalibration()
-    clock=null;ticking=false
+    cancelAnimationFrame(frame);flash.classList.remove('lit')
+    flash.querySelector('span').textContent='听声音，对亮点'
+    clock=null;ticking=flashing=false
     calibrate.textContent='跟拍校准'
+  }
+  flash.onclick=async()=>{
+    const stop=flashing
+    stopCalibration()
+    if(stop)return
+    if(!save.sfxVol){calibrate.textContent='请先调高鼓声音量';return}
+    flashing=true
+    const i=generation
+    flash.querySelector('span').textContent='停止对拍'
+    try{
+      const elapsed=await Audio.calibration(true)
+      if(generation!==i||!elapsed)return
+      function draw(){
+        const ms=headset().ms
+        const t=ms?elapsed()-ms:elapsed(true)
+        if(t>16*720){stopCalibration();return}
+        flash.classList.toggle('lit',t>=0&&t%720<95)
+        frame=requestAnimationFrame(draw)
+      }
+      draw()
+    }catch{if(generation===i)stopCalibration()}
   }
   function recordTap(stamp){
     if(!clock)return
     const ms=clock()-Audio.eventAge(stamp)
     const span=calibratingBT?720:500
-    const beat=Math.round((ms-(calibratingBT?180:0))/span)
+    const beat=Math.round((ms-(calibratingBT?250:0))/span)
     if(beat<0||beat>15||taps.some(x=>x.beat===beat))return
     taps.push({beat,delta:ms-span*beat})
     calibrate.textContent='继续跟拍 · '+taps.length+' / 8'
     if(taps.length>=8){
       const delta=taps.map(x=>x.delta).sort((a,b)=>a-b)
       const median=Math.round((delta[3]+delta[4])/10)*5
+      const spread=Math.round(delta[6]-delta[1])
       stopCalibration()
-      if(delta[6]-delta[1]>155||calibratingBT&&(median<5||median>500)){
-        calibrate.textContent='节奏不稳 · 点这里重测';return
+      if(calibratingBT?spread>105||median<5||median>500:spread>155){
+        calibrate.textContent='波动较大 · 保留原值，点此重测';return
       }
       if(calibratingBT){
-        save.btMs=median
-        setRoute()
+        const bt=headset()
+        if(!bt.locked)bt.ms=median
+        bt.tap=median;bt.spread=spread;bt.tapManual=false
+        configure()
       }else save.offsetMs=Math.max(-220,Math.min(220,median))
       persist();syncSettingsUI()
-      calibrate.textContent='已校准 '+(calibratingBT?save.btMs:save.offsetMs)+' ms · 重测'
+      calibrate.textContent='已校准 '+(calibratingBT?headset().tap:save.offsetMs)+' ms · 重测'
     }
   }
   // Calibrate the same finger-down edge used in gameplay. Ignore its later click.
@@ -817,7 +916,12 @@
   calibrate.onclick=async e=>{
     if(e.detail>0&&calibrate.dataset.pressed==='1'){delete calibrate.dataset.pressed;return}
     if(ticking){recordTap();return}
-    const i=++generation
+    stopCalibration()
+    if(!save.sfxVol){calibrate.textContent='请先调高鼓声音量';return}
+    const i=generation
+    Audio.unlock()
+    await Audio.detectRoute()
+    if(i!==generation)return
     ticking=true;taps=[]
     calibrate.textContent='听木击声，跟着点这里'
     try{
@@ -825,7 +929,7 @@
       const elapsed=await Audio.calibration(calibratingBT)
       if(i!==generation)return
       clock=elapsed;timer=setTimeout(stopCalibration,calibratingBT?12400:8700)
-    }catch{stopCalibration();calibrate.textContent='音频未就绪 · 重试'}
+    }catch{if(i===generation){stopCalibration();calibrate.textContent='音频未就绪 · 重试'}}
   }
   $('btn-close-settings').addEventListener('click', () => {
     stopCalibration()
@@ -1049,10 +1153,10 @@
       return {song,id:(classic?'classic8:':song.id==='sidestep'?'short11:':'short8:')+song.id,label:song.title+(classic?' · 经典':grooves.has(song.id)?' · 原谱':'')}
     })
   })
-  if(save.festival!==false && save.lastPremiere!==121){
+  if(save.festival!==false && save.lastPremiere!==127){
     save.selectedSong=festival[0].id
     save.festivalSelection=festival[0].id
-    save.lastPremiere=121
+    save.lastPremiere=127
   }
   if(save.festival===true)SONGS=festival
   selectLibrary(save.festival!==false)

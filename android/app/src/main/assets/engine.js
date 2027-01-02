@@ -42,7 +42,11 @@
     return type === 'don' || type === 'bigDon' ? 'don' : type === 'ka' || type === 'bigKa' ? 'ka' : 'roll'
   }
 
+  function mediaTime(song,t){
+    return song?.loopMs&&t>=song.practiceAt?song.practiceAt+(t-song.practiceAt)%song.loopMs:t
+  }
   function isGogo(song, songMs) {
+    songMs=mediaTime(song,songMs)
     if (!song || !song.gogoRanges) return false
     for (const [a, b] of song.gogoRanges) {
       if (songMs >= a && songMs <= b) return true
@@ -98,7 +102,7 @@
       const loss=n.missed?5:n.judgment==='good'?1:0
       if(!loss)continue
       const b=Math.floor(n.beat/8)
-      for(const k of [b,b-1])if(k>=0&&grid[8*k+15]!=null)
+      for(const k of [b,b-1])if(k>=0&&(grid[8*k+15]!=null||k===Math.max(0,b-1)))
         bars.set(k,(bars.get(k)||0)+loss)
     }
     if(!bars.size)return null
@@ -112,6 +116,7 @@
     const at=grid[start],last=line.at(-1)
     const end=Math.max(last.endTime||last.time,grid[start+16]??song.durationMs)
     return {...song,dance:null,recordingMs:song.durationMs,charts:{[s.diffId]:line},practiceAt:at,
+      loopMs:end-at,practiceBeat:start,
       cueAt:at-Math.max(1700,song.beatMs*3),durationMs:Math.max(end+160,last.time+650)}
   }
   function createSession(song, diffId = 'easy', options = {}) {
@@ -126,8 +131,9 @@
     const chordMs = judgeMode==='arcade'?65:diffId==='easy'?130:105
 
     const rawChart = (song.charts && song.charts[diffId]) || []
-    const notes = rawChart.map((n,i) => ({
-      ...n,
+    const repeating=options.loop&&song.loopMs&&!options.autoPlay
+    const copyNotes=(shift=0)=>rawChart.map((n,i) => ({
+      ...n,time:n.time+shift,...(n.endTime!=null?{endTime:n.endTime+shift}:{}),
       hit: false,
       pressed: n.pads ? [] : null,
       missed: false,
@@ -136,6 +142,7 @@
       hitTime: null,
       rollHits: 0
     }))
+    const notes=copyNotes()
     const singleNotes = notes.filter(n => n.type !== 'roll')
     const rolls=notes.filter(n=>n.type==='roll')
     const totalNotes = singleNotes.length
@@ -223,6 +230,16 @@
         if(state.energy>=.78)state.flourish++
       }
     }
+    // Keep the last unresolved hit and the upcoming pass in one time domain.
+    // A chord, early tap or swipe can cross the seam without losing its owner.
+    let retired=0
+    function appendPass(pass){
+      for(const note of copyNotes(pass*song.loopMs)){
+        notes.push(note)
+        if(note.type==='roll')rolls.push(note)
+      }
+    }
+    if(repeating)appendPass(1)
     function applyJudge(note, kind, deltaMs, songMs, bigBonus = false, wrongColorSoft = false) {
       react(note,kind,deltaMs,songMs,wrongColorSoft)
       note.hit = kind !== 'miss'
@@ -435,7 +452,17 @@
         if(!n.hit&&!n.missed&&!(n.type==='roll'&&adjMs>n.endTime+45))break
         state.firstPending++
       }
-      if (rawSongMs >= song.durationMs) state.finished = true
+      if(repeating){
+        const len=rawChart.length
+        if(len&&state.firstPending>=len&&rawSongMs>=song.practiceAt+(retired+1)*song.loopMs){
+          const done=notes.splice(0,len)
+          state.firstPending-=len
+          rolls.splice(0,done.filter(n=>n.type==='roll').length)
+          state.lastHits=done.filter(n=>n.hit).length+'/'+totalNotes
+          state.completed=++retired
+          appendPass(retired+1)
+        }
+      }else if(rawSongMs>=song.durationMs)state.finished=true
       return events
     }
 
@@ -482,7 +509,7 @@
     noteColor,
     isGogo,
     calcGrade,
-    createLaneClock,lessonFor,
+    createLaneClock,lessonFor,mediaTime,
     createSession
   }
 })

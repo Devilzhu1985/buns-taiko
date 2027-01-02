@@ -18,6 +18,7 @@
     ticket:['club','felt','5d3b','179f','dwdd','wqqd'],
     relay:['stage','procession','59bd','371f','dddw','qwdw'],
     sleeve:['felt','stage','3b5d','197f','ddwd','qwwq'],
+    train:['felt','stage','3b59','17df','ddwd','qwwq'],
     blink:['club','stage','3b5d','197f','dwdd','wwdq']
   }
   const types={d:'don',w:'ka',q:'ding'}

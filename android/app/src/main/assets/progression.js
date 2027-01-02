@@ -123,7 +123,7 @@
     matsuri:[1,3], candy:[5,7], neon:[1,3], forest:[1,7], odaiko:[25,29],
     sidestep:[3,5], bell:[1,5,7,9], river:[14,16,38,43],
     rooftop:[1,4], popbox:[1,3], ticket:[5,7,11,13], relay:[9,17],
-    sleeve:[1,4,7,15,18,22,38,46,50,54,94,103], blink:[0,4,14,16,20,22,44,46,65,70]
+    sleeve:[1,4,7,15,18,22,38,46,50,54,94,103], blink:[0,4,14,16,20,22,44,46,65,70], train:[0,3,14,16,26,28.5]
   }
   function quiet(song,beat){
     const t=song.grid[Math.floor(beat)]
@@ -169,6 +169,7 @@
   }
   const songs=[...window.BunsSongs.SONGS,...window.BunsFestival,...window.BunsGrooves.values(),window.BunsDance]
   for(const s of songs){
+    if(s.handGraded)continue // Nested 12/8 cells are voiced per difficulty in the score.
     const master=s.charts.master
     const lo=count(s.charts.easy),span=count(s.charts.normal)-lo
     const hard=simplify(s,master,'hard')

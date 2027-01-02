@@ -21,6 +21,7 @@ window.createBlinkStage=function(canvas,c,label){
     clean.setAttribute('aria-label',on?'恢复游戏界面':'纯享 MV，轻点画面恢复界面')
   }
   clean.onclick=()=>setClean(!only)
+  let filmId
   let active=false,reduced=false,paused=false,rate=1,v,url,request
   let attempted=false,resumeAt=0,checkAt=0,accent=''
   function unload(){
@@ -48,7 +49,7 @@ window.createBlinkStage=function(canvas,c,label){
     try{
       // A blob supports precise seeks even when the app asset server or the
       // offline cache can only serve whole files (no HTTP Range response).
-      const r=await fetch('./suno/blink.mp4',{signal:request.signal})
+      const r=await fetch('./suno/'+filmId+'.mp4',{signal:request.signal})
       if(!r.ok)throw Error('MV unavailable')
       const blob=await r.blob()
       if(v!==clip)return
@@ -86,21 +87,22 @@ window.createBlinkStage=function(canvas,c,label){
     screen.style.removeProperty('--neon')
     accent=''
   }
-  function start(on,speed,auto){
+  function start(id,speed,auto){
     stop()
-    if(!on)return
+    if(id!=='blink'&&id!=='train')return
+    filmId=id
     active=true;rate=speed;paused=false;resumeAt=0
     lite=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches
     screen.classList.toggle('mv-lite',lite)
     slow=elapsed=0
     screen.prepend(reel)
     if(auto)screen.append(clean)
-    if(!poster.src)poster.src='./suno/blink.webp'
+    poster.src='./suno/'+filmId+'.webp'
     load()
   }
   function draw(s,t,dt,pulse,w,h){
     sync(t)
-    const color=t<72940?'#72f5cf':t<80938?'#ffd270':t<96936?'#90d4ff':
+    const color=filmId==='train'?(t<44655?'#a1deed':t<71435?'#ffc47d':t<97640?'#afd6ff':t<126390?'#ffbd9f':'#ffe5a1'):t<72940?'#72f5cf':t<80938?'#ffd270':t<96936?'#90d4ff':
       t<128936?'#ff756a':t<139936?'#a6ceff':'#ffcb83'
     if(accent!==color){accent=color;screen.style.setProperty('--neon',color)}
     // Keep decoding in the video compositor. Never copy a frame to Canvas.

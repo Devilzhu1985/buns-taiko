@@ -4,7 +4,7 @@ const window={},ctx=vm.createContext({window})
 // Evaluate the same scores and post-processing passes, in the same order as the app.
 const page=fs.readFileSync(path.join(assets,'index.html'),'utf8')
 let pos=0
-for(const file of ['songs','suno/charts','suno/encore','suno/voices','suno/blink','grooves','progression','arrangements','engine']){
+for(const file of ['songs','suno/charts','suno/encore','suno/voices','suno/blink','suno/train','grooves','progression','arrangements','engine']){
   const idx=page.indexOf('./'+file+'.js')
   assert.ok(idx>pos,file+' load order')
   pos=idx
@@ -46,6 +46,29 @@ for(const s of all){
     assert(practice.charts[d].includes(bad)&&practice.cueAt<bad.time-1500)
     assert(practice.charts[d].every(n=>n.time>=practice.practiceAt&&n.time<practice.durationMs))
     exercise(practice,d)
+    // Notes are visible one pass ahead. The first hit can be early and the
+    // last swipe can cross the cut. Neither should be counted twice.
+    for(const target of [bad,a[0],a.at(-1)]){
+      const clip=E.lessonFor({song:s,diffId:d,notes:[{...target,missed:true}]})
+      assert(clip&&clip.charts[d].includes(target)&&clip.loopMs>0,s.id+'/'+d)
+      const run=E.createSession(clip,d,{touchMode:true,loop:true})
+      const line=clip.charts[d],st=run.state,per=line.filter(n=>n.type!=='roll').length
+      for(let lap=0;lap<6;lap++){
+        for(const n of line){
+          const t=n.time+lap*clip.loopMs-(n===line[0]?30:0)
+          run.update(t)
+          if(n.type==='roll')continue
+          for(const col of hands(n))run.hit(col,t,col,{x:0,y:0,threshold:14})
+          if(E.isBig(n.type))run.slide(E.noteColor(n.type),t+65,55,80)
+        }
+        assert.equal(st.great,(lap+1)*per,s.id+'/'+d+' lap '+lap)
+        assert.equal(st.notes.length,2*line.length)
+        assert(!st.finished)
+      }
+      run.update(clip.practiceAt+6*clip.loopMs+50)
+      assert.equal(st.completed,6)
+      assert.equal(st.lastHits,per+'/'+per)
+    }
     if(!i)continue
     const b=s.charts[diffs[i-1]]
     assert(count(a)>count(b),s.id+' '+d)

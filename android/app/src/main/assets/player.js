@@ -26,13 +26,13 @@
       if(playing&&!seeking&&video.paused&&!video.ended)video.play().catch(()=>{})
     }
     async function showFilm(){
-      if(video||song.id!=='blink'||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+      if(video||!['blink','train'].includes(song.id)||matchMedia('(prefers-reduced-motion: reduce)').matches)return
       const v=video=document.createElement('video')
       v.defaultMuted=v.muted=v.playsInline=true
       v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true')
       abort=new AbortController()
       try{
-        const res=await fetch('./suno/blink.mp4',{signal:abort.signal})
+        const res=await fetch('./suno/'+song.id+'.mp4',{signal:abort.signal})
         if(!res.ok)throw Error()
         const blob=await res.blob()
         if(v!==video)return
@@ -121,7 +121,7 @@
       cover.style.backgroundPosition=song.index>=4?'center':(song.index%2?'99%':'1%')+' '+(song.index>1?'99%':'1%')
       art.replaceChildren(cover)
       document.querySelector('#listen-modal .album').replaceChildren(cover.cloneNode(true))
-      $('music-view').classList.toggle('portrait-mv',song.id==='blink')
+      $('music-view').classList.toggle('portrait-mv',['blink','train'].includes(song.id))
       lyrics.hidden=!words||!lines
       $('hide-lyrics').hidden=!lines
       mark($('hide-lyrics'),words)

@@ -32,6 +32,8 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .artwork.odaiko{background-image:url('./assets/odaiko.webp');background-size:cover}
 .artwork.sidestep{background-image:url('./assets/sidestep.svg');background-size:cover}
 .artwork.bell{background-image:url('./assets/bell.svg');background-size:cover}
+.artwork.train{background-image:url('./suno/train.webp');background-size:cover;background-position:50% 38%!important}
+.artwork.train b{background:#ffcc87;color:#182b42}
 .artwork.blink{background-image:url('./suno/blink.webp');background-size:cover;background-position:50% 39%!important}
 .artwork.blink b{background:#73f5ce;color:#102625}
 .artwork.river{background-image:url('./suno/river.webp');background-size:cover;background-position:38% 7%!important}
@@ -341,7 +343,15 @@ h2 svg{color:#f34027;width:1.05em;height:1.05em}
 .sync-panel .setting-row{margin:6px 0 10px}
 .sync-panel p.small{font-size:12px;margin:6px auto}
 #calibrate{width:100%;margin:6px 0}
-#bt-val{min-width:59px;white-space:nowrap}
+#bt-val,#bt-tap-val{min-width:59px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sync-panel input[type=range]{height:30px;accent-color:#087a73}
+.sync-panel :is(#calibrate,#bt-flash){touch-action:manipulation;min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border-radius:14px;background:#173348;color:#fff}
+.sync-panel #calibrate{background:#096960}
+#bt-flash i{border:2px solid #89cace;border-radius:100%;height:18px;width:18px}
+#bt-flash.lit i{background:#ffda72;border-color:#fff2bb;box-shadow:0 0 13px #ffbd43}
+.sync-actions{display:flex;gap:5px;margin:8px 0 3px}
+.sync-actions .btn-secondary{flex:auto;padding:8px 4px;font-size:13px}
+#bt-explain,#cal-tip,#output-status{color:#453f3a;text-align:left;line-height:1.48}
 #sway-switch{margin-right:auto;white-space:nowrap}
 #sway-switch[aria-pressed=true]{background:#172239;color:#fff6d3}
 #sway-switch[aria-pressed=true]:before{background:#78f5d1}

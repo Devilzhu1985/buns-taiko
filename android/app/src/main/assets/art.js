@@ -347,6 +347,7 @@
     // A low-cost stage-light rig. Only the dancers' area changes, never the notes.
     // Interpolate the recorded beat grid, including live tempo changes.
     function beatAt(song,t){
+      t=window.BunsEngine.mediaTime(song,t)
       const g=song.grid
       let lo=0,hi=Math.floor((g.length-1)/2)
       while(hi-lo>1){
@@ -572,11 +573,16 @@
       const xAt=ms=>X+(ms-laneMs)*track
       c.fillStyle='#fff4df30'
       const first=Math.max(0,Math.floor(beatAt(song,laneMs-X/track))-1)
-      for(let i=first*2;i<song.grid.length;i+=2){
-        const x=xAt(song.grid[i]);if(x<0)continue
-        if(x>W)break
-        if(i%8===0)c.fillRect(x-1,Y-R*1.21,2,R*2.42)
-        else {circle(c,x,Y,2,'#ffeeb461')}
+      const lap=song.loopMs?Math.max(0,Math.floor((laneMs-X/track-song.practiceAt)/song.loopMs)):0
+      for(let k=lap;k<=lap+(song.loopMs?1:0);k++){
+        const start=k===lap?first*2:song.practiceBeat
+        const end=song.loopMs?Math.min(song.grid.length,song.practiceBeat+16):song.grid.length
+        for(let i=start;i<end;i+=2){
+          const x=xAt(song.grid[i]+k*(song.loopMs||0));if(x<0)continue
+          if(x>W)break
+          if(i%8===0)c.fillRect(x-1,Y-R*1.21,2,R*2.42)
+          else circle(c,x,Y,2,'#ffeeb461')
+        }
       }
       const ok=last && last.kind!=='miss'
       const glow=ok?clamp(1-last.age/.21,0,1):0
@@ -786,16 +792,17 @@
       gogo=s.gogo
       const target=river.active?s.sunshine:(s.arrangement??s.energy)
       showLevel+=(target-showLevel)*(1-Math.exp(-dt*(target>showLevel?3.6:2.4)))
-      if(river.active)river.draw(s,t,dt,pulse,W,top)
+      const mediaMs=window.BunsEngine.mediaTime(song,t)
+      if(river.active)river.draw(s,mediaMs,dt,pulse,W,top)
       else if(blink.active){
         if(blink.only){
-          blink.draw(s,t,dt,pulse,W,top)
+          blink.draw(s,mediaMs,dt,pulse,W,top)
           if(dust.length)dust.length=0
           last=null
           return
         }
         c.clearRect(0,0,W+1,H+1)
-        blink.draw(s,t,dt,pulse,W,top)
+        blink.draw(s,mediaMs,dt,pulse,W,top)
       }
       else{
         scenery(song)
@@ -833,7 +840,7 @@
     }
     return {
       impact,
-      startFilm(id,speed,auto){river.start(id==='river',speed);blink.start(id==='blink',speed,auto)},
+      startFilm(id,speed,auto){river.start(id==='river',speed);blink.start(id,speed,auto)},
       stopFilm(){river.stop();blink.stop()},
       pauseFilm(){river.pause();blink.pause()},
       resumeFilm(){river.resume();blink.resume()},
